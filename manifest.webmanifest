@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Jetour Connect — StarLine",
+  "short_name": "Jetour Connect",
+  "description": "Личный интерфейс автомобиля Jetour X70 Plus",
+  "lang": "ru",
+  "start_url": "./?source=homescreen",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071016",
+  "theme_color": "#071016",
+  "icons": [
+    {
+      "src": "./assets/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
+

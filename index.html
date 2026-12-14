@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071016">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jetour Connect">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon.png">
   <title>Jetour Connect — StarLine</title>
   <style>
     :root{color-scheme:dark;--bg:#071016;--panel:#0d1820;--panel2:#111f28;--line:#22343e;--muted:#91a4af;--text:#f2f7f8;--green:#00e88a;--cyan:#19cbe0;--amber:#ffbd45;--red:#ff6677}
@@ -50,6 +55,7 @@
   buttons();render();
 })();
 </script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}</script>
 </body>
 </html>
 
