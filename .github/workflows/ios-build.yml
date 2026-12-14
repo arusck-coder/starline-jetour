@@ -1,4 +1,4 @@
-name: iOS Simulator Build
+name: iOS Build
 
 on:
   push:
@@ -36,4 +36,19 @@ jobs:
         with:
           name: JetourConnect-iOS-Simulator
           path: ios/DerivedData/Build/Products/Debug-iphonesimulator/JetourConnect.app
+          if-no-files-found: error
+      - name: Build iOS device app (unsigned)
+        working-directory: ios
+        run: xcodebuild -project JetourConnect.xcodeproj -scheme JetourConnect -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath DeviceDerived CODE_SIGNING_ALLOWED=NO build
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R DeviceDerived/Build/Products/Debug-iphoneos/JetourConnect.app Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload JetourConnect-unsigned.zip
+          mv JetourConnect-unsigned.zip JetourConnect-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JetourConnect-iPhone-IPA-Unsigned
+          path: ios/JetourConnect-unsigned.ipa
           if-no-files-found: error
