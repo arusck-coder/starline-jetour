@@ -89,13 +89,25 @@ async function getStatus(env) {
       if(!basicDevice) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
       stage="device_data_fallback";
       const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`}});
-      let detail;
-      try { detail=await detailResponse.json(); } catch { throw Object.assign(new Error("device_data_fallback"),{stage:"device_data_fallback",providerCode:detailResponse.status,providerMessage:"Invalid response"}); }
-      if(!detailResponse.ok||Number(detail?.code)!==200||!detail.data) {
-        const providerMessage=String(detail?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
-        throw Object.assign(new Error("device_data_fallback"),{stage:"device_data_fallback",providerCode:detail?.code??detailResponse.status,providerMessage});
+      let detail=null, detailError={providerCode:detailResponse.status,providerMessage:"Invalid response"};
+      try { detail=await detailResponse.json(); } catch {}
+      let data=null, state=null, common=null;
+      if(detailResponse.ok&&Number(detail?.code)===200&&detail.data) {
+        data=detail.data; state=data.state||{}; common=data.common||{};
+      } else {
+        detailError={providerCode:detail?.code??detailResponse.status,providerMessage:String(detail?.codestring||detailError.providerMessage).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120)};
+        const legacyResponse=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(basicDevice.device_id)}`,{headers:{cookie:`slnet=${cookie}`}});
+        let legacy=null;
+        try { legacy=await legacyResponse.json(); } catch {}
+        if(legacyResponse.ok&&Number(legacy?.code)===200&&legacy.device) {
+          data=legacy.device;
+          state=data.car_state||{};
+          common={battery_type:"volt",battery:data.battery,ctemp:data.ctemp,etemp:data.etemp,ts:data.ts_activity};
+        } else {
+          const providerMessage=String(legacy?.codestring||detailError.providerMessage).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+          throw Object.assign(new Error("device_data_fallback"),{stage:"device_data_fallback",providerCode:legacy?.code??legacyResponse.status,providerMessage});
+        }
       }
-      const data=detail.data, state=data.state||{}, common=data.common||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       return {
         deviceName:typeof data.alias==="string"?data.alias:(typeof basicDevice.alias==="string"?basicDevice.alias:null),
@@ -106,7 +118,7 @@ async function getStatus(env) {
         battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
         cabinTemperature:numeric(common.ctemp),
         engineTemperature:numeric(common.etemp),
-        lastUpdate:numeric(common.ts)||numeric(data.activity_ts)
+        lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity)
       };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
