@@ -75,14 +75,17 @@ async function getStatus(env) {
       const rejected=String(info?.codestring||"").toLowerCase()==="bad user id";
       if(rejected) throw Object.assign(new Error("user_id_rejected"),{stage:"user_id_rejected"});
       stage="user_devices_fallback";
-      const fallbackResponse=await fetch(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/devices`,{headers:{cookie:`slnet=${cookie}`}});
+      const fallbackUrl=new URL(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/deviceList`);
+      fallbackUrl.search=new URLSearchParams({alias:"true",status:"true"});
+      const fallbackResponse=await fetch(fallbackUrl,{headers:{cookie:`slnet=${cookie}`}});
       let fallbackInfo;
       try { fallbackInfo=await fallbackResponse.json(); } catch { throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackResponse.status,providerMessage:"Invalid response"}); }
-      if(!fallbackResponse.ok||Number(fallbackInfo?.code)!==200||!Array.isArray(fallbackInfo.devices)) {
+      const fallbackDevices=fallbackInfo?.data?.devices;
+      if(!fallbackResponse.ok||Number(fallbackInfo?.code)!==200||!Array.isArray(fallbackDevices)) {
         const providerMessage=String(fallbackInfo?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
         throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackInfo?.code??fallbackResponse.status,providerMessage});
       }
-      const basicDevice=fallbackInfo.devices[0];
+      const basicDevice=fallbackDevices[0];
       if(!basicDevice) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
       stage="device_data_fallback";
       const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`}});
@@ -95,8 +98,8 @@ async function getStatus(env) {
       const data=detail.data, state=data.state||{}, common=data.common||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       return {
-        deviceName:typeof data.alias==="string"?data.alias:(typeof basicDevice.name==="string"?basicDevice.name:null),
-        online:Number(data.status)===1?true:Number(data.status)===2?false:Number(basicDevice.online)===1?true:Number(basicDevice.online)===0?false:null,
+        deviceName:typeof data.alias==="string"?data.alias:(typeof basicDevice.alias==="string"?basicDevice.alias:null),
+        online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,
         armed:boolValue(state.arm),
         alarm:boolValue(state.alarm),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
