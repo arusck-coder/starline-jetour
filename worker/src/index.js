@@ -23,48 +23,59 @@ async function slResponse(response, stage) {
   return body.desc;
 }
 async function getStatus(env) {
-  const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
-  codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-  const code=await slResponse(await fetch(codeUrl),"app_code");
-  const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
-  tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-  const app=await slResponse(await fetch(tokenUrl),"app_token");
-  const loginUrl=new URL(STARLINE_ID+"/user/login/");
-  loginUrl.searchParams.set("token",app.token);
-  const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-  const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),"user_login");
-  const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({slid_token:user.user_token})});
-  if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage:"api_auth"});
-  let authData;
-  try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage:"api_auth"}); }
-  const userId=authData.user_id;
-  const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-  if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage:"api_session"});
-  const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
-  if(!r.ok) throw Object.assign(new Error("user_info"),{stage:"user_info"});
-  const info=await r.json();
-  const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
-  const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
-  if(!device) throw new Error("No StarLine devices found");
-  const state=device.car_state||{};
-  const boolValue=value=>{
-    if(value===true||value===1||value==="1") return true;
-    if(value===false||value===0||value==="0"||value===2||value==="2") return false;
-    return null;
-  };
-  const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
-  const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
-  return {
-    deviceName:typeof device.alias==="string"?device.alias:null,
-    online:Number(device.status)===1?true:Number(device.status)===2?false:null,
-    armed:boolValue(state.arm),
-    alarm:boolValue(state.alarm),
-    engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
-    battery:numeric(device.battery),
-    cabinTemperature:numeric(device.ctemp),
-    engineTemperature:numeric(device.etemp),
-    lastUpdate:numeric(device.ts_activity)
-  };
+  let stage="app_code";
+  try {
+    const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
+    codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
+    const code=await slResponse(await fetch(codeUrl),stage);
+    stage="app_token";
+    const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
+    tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
+    const app=await slResponse(await fetch(tokenUrl),stage);
+    stage="user_login";
+    const loginUrl=new URL(STARLINE_ID+"/user/login/");
+    loginUrl.searchParams.set("token",app.token);
+    const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
+    const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),stage);
+    stage="api_auth";
+    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({slid_token:user.user_token})});
+    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage});
+    let authData;
+    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
+    stage="api_session";
+    const userId=authData.user_id;
+    const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
+    if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    stage="user_info";
+    const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
+    if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
+    const info=await r.json();
+    const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
+    const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
+    if(!device) throw Object.assign(new Error("user_info"),{stage});
+    const state=device.car_state||{};
+    const boolValue=value=>{
+      if(value===true||value===1||value==="1") return true;
+      if(value===false||value===0||value==="0"||value===2||value==="2") return false;
+      return null;
+    };
+    const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
+    const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+    return {
+      deviceName:typeof device.alias==="string"?device.alias:null,
+      online:Number(device.status)===1?true:Number(device.status)===2?false:null,
+      armed:boolValue(state.arm),
+      alarm:boolValue(state.alarm),
+      engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+      battery:numeric(device.battery),
+      cabinTemperature:numeric(device.ctemp),
+      engineTemperature:numeric(device.etemp),
+      lastUpdate:numeric(device.ts_activity)
+    };
+  } catch(error) {
+    if(error?.stage) throw error;
+    throw Object.assign(new Error(stage),{stage});
+  }
 }
 export default {
   async fetch(request,env) {
