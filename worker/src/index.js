@@ -50,11 +50,61 @@ async function getStatus(env) {
     const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
     if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
     const info=await r.json();
+    const boolValue=value=>{
+      if(value===true||value===1||value==="1") return true;
+      if(value===false||value===0||value==="0"||value===2||value==="2") return false;
+      return null;
+    };
+    const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
+    const fromUserInfo=device=>{
+      const state=device.car_state||{};
+      const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+      return {
+        deviceName:typeof device.alias==="string"?device.alias:null,
+        online:Number(device.status)===1?true:Number(device.status)===2?false:null,
+        armed:boolValue(state.arm),
+        alarm:boolValue(state.alarm),
+        engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+        battery:numeric(device.battery),
+        cabinTemperature:numeric(device.ctemp),
+        engineTemperature:numeric(device.etemp),
+        lastUpdate:numeric(device.ts_activity)
+      };
+    };
     if(Number(info?.code)!==200) {
       const rejected=String(info?.codestring||"").toLowerCase()==="bad user id";
-      const providerMessage=String(info?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
-      const errorStage=rejected?"user_id_rejected":"user_info_api";
-      throw Object.assign(new Error(errorStage),{stage:errorStage,providerCode:info?.code??null,providerMessage});
+      if(rejected) throw Object.assign(new Error("user_id_rejected"),{stage:"user_id_rejected"});
+      stage="user_devices_fallback";
+      const fallbackResponse=await fetch(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/devices`,{headers:{cookie:`slnet=${cookie}`}});
+      let fallbackInfo;
+      try { fallbackInfo=await fallbackResponse.json(); } catch { throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackResponse.status,providerMessage:"Invalid response"}); }
+      if(!fallbackResponse.ok||Number(fallbackInfo?.code)!==200||!Array.isArray(fallbackInfo.devices)) {
+        const providerMessage=String(fallbackInfo?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+        throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackInfo?.code??fallbackResponse.status,providerMessage});
+      }
+      const basicDevice=fallbackInfo.devices[0];
+      if(!basicDevice) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
+      stage="device_data_fallback";
+      const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`}});
+      let detail;
+      try { detail=await detailResponse.json(); } catch { throw Object.assign(new Error("device_data_fallback"),{stage:"device_data_fallback",providerCode:detailResponse.status,providerMessage:"Invalid response"}); }
+      if(!detailResponse.ok||Number(detail?.code)!==200||!detail.data) {
+        const providerMessage=String(detail?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+        throw Object.assign(new Error("device_data_fallback"),{stage:"device_data_fallback",providerCode:detail?.code??detailResponse.status,providerMessage});
+      }
+      const data=detail.data, state=data.state||{}, common=data.common||{};
+      const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+      return {
+        deviceName:typeof data.alias==="string"?data.alias:(typeof basicDevice.name==="string"?basicDevice.name:null),
+        online:Number(data.status)===1?true:Number(data.status)===2?false:Number(basicDevice.online)===1?true:Number(basicDevice.online)===0?false:null,
+        armed:boolValue(state.arm),
+        alarm:boolValue(state.alarm),
+        engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+        battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
+        cabinTemperature:numeric(common.ctemp),
+        engineTemperature:numeric(common.etemp),
+        lastUpdate:numeric(common.ts)||numeric(data.activity_ts)
+      };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
       throw Object.assign(new Error("user_info_format"),{stage:"user_info_format"});
@@ -62,25 +112,7 @@ async function getStatus(env) {
     const candidates=[...info.devices,...info.shared_devices];
     const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
     if(!device) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
-    const state=device.car_state||{};
-    const boolValue=value=>{
-      if(value===true||value===1||value==="1") return true;
-      if(value===false||value===0||value==="0"||value===2||value==="2") return false;
-      return null;
-    };
-    const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
-    const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
-    return {
-      deviceName:typeof device.alias==="string"?device.alias:null,
-      online:Number(device.status)===1?true:Number(device.status)===2?false:null,
-      armed:boolValue(state.arm),
-      alarm:boolValue(state.alarm),
-      engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
-      battery:numeric(device.battery),
-      cabinTemperature:numeric(device.ctemp),
-      engineTemperature:numeric(device.etemp),
-      lastUpdate:numeric(device.ts_activity)
-    };
+    return fromUserInfo(device);
   } catch(error) {
     if(error?.stage) throw error;
     throw Object.assign(new Error(stage),{stage});
