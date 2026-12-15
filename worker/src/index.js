@@ -50,9 +50,16 @@ async function getStatus(env) {
     const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
     if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
     const info=await r.json();
-    const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
+    if(Number(info?.code)!==200) {
+      const rejected=String(info?.codestring||"").toLowerCase()==="bad user id";
+      throw Object.assign(new Error(rejected?"user_id_rejected":"user_info_api"),{stage:rejected?"user_id_rejected":"user_info_api"});
+    }
+    if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
+      throw Object.assign(new Error("user_info_format"),{stage:"user_info_format"});
+    }
+    const candidates=[...info.devices,...info.shared_devices];
     const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
-    if(!device) throw Object.assign(new Error("user_info"),{stage});
+    if(!device) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
     const state=device.car_state||{};
     const boolValue=value=>{
       if(value===true||value===1||value==="1") return true;
