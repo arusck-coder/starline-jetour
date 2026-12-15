@@ -201,7 +201,7 @@ async function sendCommand(env, action) {
     let library=null;
     try { library=await libraryResponse.json(); } catch {}
     if(!libraryResponse.ok||Number(library?.code)!==200||!library?.controls) {
-      const providerMessage=String(library?.codestring||"Unable to read supported controls").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
+      const providerMessage=String(library?.codestring||"Unable to read supported controls").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120);
       throw Object.assign(new Error("command_capabilities"),{stage,providerCode:library?.code??libraryResponse.status,providerMessage});
     }
     if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)) {
