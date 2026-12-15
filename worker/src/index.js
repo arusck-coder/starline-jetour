@@ -52,7 +52,9 @@ async function getStatus(env) {
     const info=await r.json();
     if(Number(info?.code)!==200) {
       const rejected=String(info?.codestring||"").toLowerCase()==="bad user id";
-      throw Object.assign(new Error(rejected?"user_id_rejected":"user_info_api"),{stage:rejected?"user_id_rejected":"user_info_api"});
+      const providerMessage=String(info?.codestring||"").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+      const errorStage=rejected?"user_id_rejected":"user_info_api";
+      throw Object.assign(new Error(errorStage),{stage:errorStage,providerCode:info?.code??null,providerMessage});
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
       throw Object.assign(new Error("user_info_format"),{stage:"user_info_format"});
@@ -99,7 +101,8 @@ export default {
     try { return json(await getStatus(env),200,allowed); }
     catch(error) {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
-      return json({error:"StarLine connection failed",stage},502,allowed);
+      const diagnostic=stage==="user_info_api"?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+      return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
     }
   }
 };
