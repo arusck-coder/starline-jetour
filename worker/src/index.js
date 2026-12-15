@@ -164,7 +164,9 @@ async function sendSignal(env) {
     try { info=await infoResponse.json(); } catch {}
     let deviceId=null;
     if(infoResponse.ok&&Number(info?.code)===200) {
-      const candidate=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])][0];
+      const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
+      if(candidates.length!==1) throw Object.assign(new Error("multiple_devices"),{stage:"multiple_devices",providerMessage:"Command cancelled: select a single vehicle first"});
+      const candidate=candidates[0];
       deviceId=candidate?.device_id??candidate?.id??null;
     }
     if(!deviceId) {
@@ -177,6 +179,7 @@ async function sendSignal(env) {
         const providerMessage=String(list?.codestring||"Unable to list devices").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
         throw Object.assign(new Error("command_device_list"),{stage,providerCode:list?.code??listResponse.status,providerMessage});
       }
+      if(list.data.devices.length!==1) throw Object.assign(new Error("multiple_devices"),{stage:"multiple_devices",providerMessage:"Command cancelled: select a single vehicle first"});
       deviceId=list.data.devices[0]?.device_id??null;
     }
     if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
