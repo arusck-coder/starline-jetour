@@ -12,7 +12,7 @@ function json(data, status, origin) {
     "cache-control":"no-store",
     "access-control-allow-origin":origin,
     "access-control-allow-headers":"authorization,content-type",
-    "access-control-allow-methods":"GET,OPTIONS",
+    "access-control-allow-methods":"GET,POST,OPTIONS",
     "vary":"Origin"
   }});
 }
@@ -133,23 +133,101 @@ async function getStatus(env) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
+async function sendSignal(env) {
+  let stage="app_code";
+  try {
+    const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
+    codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
+    const code=await slResponse(await fetch(codeUrl),stage);
+    stage="app_token";
+    const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
+    tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
+    const app=await slResponse(await fetch(tokenUrl),stage);
+    stage="user_login";
+    const loginUrl=new URL(STARLINE_ID+"/user/login/");
+    loginUrl.searchParams.set("token",app.token);
+    const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
+    const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),stage);
+    stage="api_auth";
+    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
+    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
+    let authData;
+    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"Invalid response"}); }
+    stage="api_session";
+    const userId=authData.user_id;
+    const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
+    if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
+    stage="command_device_list";
+    const infoResponse=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
+    let info=null;
+    try { info=await infoResponse.json(); } catch {}
+    let deviceId=null;
+    if(infoResponse.ok&&Number(info?.code)===200) {
+      const candidate=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])][0];
+      deviceId=candidate?.device_id??candidate?.id??null;
+    }
+    if(!deviceId) {
+      const listUrl=new URL(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/deviceList`);
+      listUrl.search=new URLSearchParams({alias:"true",status:"true"});
+      const listResponse=await fetch(listUrl,{headers});
+      let list=null;
+      try { list=await listResponse.json(); } catch {}
+      if(!listResponse.ok||Number(list?.code)!==200||!Array.isArray(list?.data?.devices)) {
+        const providerMessage=String(list?.codestring||"Unable to list devices").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+        throw Object.assign(new Error("command_device_list"),{stage,providerCode:list?.code??listResponse.status,providerMessage});
+      }
+      deviceId=list.data.devices[0]?.device_id??null;
+    }
+    if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
+    stage="command_send";
+    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/async`,{
+      method:"POST",
+      headers:{...headers,"content-type":"application/json"},
+      body:JSON.stringify({type:"poke",value:1})
+    });
+    let result=null;
+    try { result=await response.json(); } catch {}
+    if(!response.ok||Number(String(result?.code??"").replace(",",""))!==200) {
+      const providerMessage=String(result?.codestring||"Invalid command response").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
+      throw Object.assign(new Error("command_send"),{stage,providerCode:result?.code??response.status,providerMessage});
+    }
+    return {accepted:true,commandId:typeof result.cmd_id==="string"?result.cmd_id:null};
+  } catch(error) {
+    if(error?.stage) throw error;
+    throw Object.assign(new Error(stage),{stage});
+  }
+}
 export default {
   async fetch(request,env) {
     const origin=request.headers.get("origin")||"";
     const allowed=env.ALLOWED_ORIGIN||"";
     if(origin!==allowed) return new Response("Forbidden",{status:403});
     if(request.method==="OPTIONS") return json({},204,allowed);
-    if(request.method==="GET"&&new URL(request.url).pathname==="/health") return json({ok:true},200,allowed);
-    if(request.method!=="GET"||new URL(request.url).pathname!=="/api/status") return json({error:"Not found"},404,allowed);
+    const url=new URL(request.url), path=url.pathname;
+    if(request.method==="GET"&&path==="/health") return json({ok:true},200,allowed);
+    const statusRoute=request.method==="GET"&&path==="/api/status";
+    const commandRoute=request.method==="POST"&&path==="/api/command";
+    if(!statusRoute&&!commandRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
     if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
-    try { return json(await getStatus(env),200,allowed); }
+    if(statusRoute) {
+      try { return json(await getStatus(env),200,allowed); }
+      catch(error) {
+        const stage=typeof error?.stage==="string"?error.stage:"unknown";
+        const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+        return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
+      }
+    }
+    let body;
+    try { body=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
+    if(body?.action!=="signal") return json({error:"Unsupported command"},400,allowed);
+    try { return json(await sendSignal(env),200,allowed); }
     catch(error) {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
-      const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
-      return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
+      return json({error:"StarLine command failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
     }
   }
 };
