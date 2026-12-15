@@ -7,7 +7,7 @@ async function digest(algorithm, value) {
   return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 function json(data, status, origin) {
-  return new Response(JSON.stringify(data), {status, headers: {
+  return new Response(status === 204 ? null : JSON.stringify(data), {status, headers: {
     "content-type":"application/json; charset=utf-8",
     "cache-control":"no-store",
     "access-control-allow-origin":origin,
