@@ -133,7 +133,7 @@ export default {
     try { return json(await getStatus(env),200,allowed); }
     catch(error) {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
-      const diagnostic=stage==="user_info_api"?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+      const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
       return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
     }
   }
