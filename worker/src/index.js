@@ -170,11 +170,12 @@ async function sendCommand(env, action) {
     const infoResponse=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
     let info=null;
     try { info=await infoResponse.json(); } catch {}
-    let deviceId=null;
+    let deviceId=null, selectedDevice=null;
     if(infoResponse.ok&&Number(info?.code)===200) {
       const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
       if(candidates.length!==1) throw Object.assign(new Error("multiple_devices"),{stage:"multiple_devices",providerMessage:"Command cancelled: select a single vehicle first"});
       const candidate=candidates[0];
+      selectedDevice=candidate;
       deviceId=candidate?.device_id??candidate?.id??null;
     }
     if(!deviceId) {
@@ -188,16 +189,12 @@ async function sendCommand(env, action) {
         throw Object.assign(new Error("command_device_list"),{stage,providerCode:list?.code??listResponse.status,providerMessage});
       }
       if(list.data.devices.length!==1) throw Object.assign(new Error("multiple_devices"),{stage:"multiple_devices",providerMessage:"Command cancelled: select a single vehicle first"});
-      deviceId=list.data.devices[0]?.device_id??null;
+      selectedDevice=list.data.devices[0];
+      deviceId=selectedDevice?.device_id??null;
     }
     if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
-    const selectedDevice=(infoResponse.ok&&Number(info?.code)===200)
-      ? [...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])][0]
-      : null;
-    const listedDevice=selectedDevice||null;
-    const reportedOnline=listedDevice
-      ? Number(listedDevice.status)===1
-      : false;
+    const reportedOnline=Number(selectedDevice?.status)===1
+      || String(selectedDevice?.status||"").toLowerCase()==="online";
     if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
     stage="command_capabilities";
     const libraryResponse=await fetch(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
