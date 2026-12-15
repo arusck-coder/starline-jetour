@@ -40,7 +40,29 @@ async function getStatus(env) {
   if(!userId||!cookie) throw new Error("StarLine API token missing");
   const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
   if(!r.ok) throw new Error("StarLine status request failed");
-  return await r.json();
+  const info=await r.json();
+  const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
+  const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
+  if(!device) throw new Error("No StarLine devices found");
+  const state=device.car_state||{};
+  const boolValue=value=>{
+    if(value===true||value===1||value==="1") return true;
+    if(value===false||value===0||value==="0"||value===2||value==="2") return false;
+    return null;
+  };
+  const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
+  const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+  return {
+    deviceName:typeof device.alias==="string"?device.alias:null,
+    online:Number(device.status)===1?true:Number(device.status)===2?false:null,
+    armed:boolValue(state.arm),
+    alarm:boolValue(state.alarm),
+    engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+    battery:numeric(device.battery),
+    cabinTemperature:numeric(device.ctemp),
+    engineTemperature:numeric(device.etemp),
+    lastUpdate:numeric(device.ts_activity)
+  };
 }
 export default {
   async fetch(request,env) {
