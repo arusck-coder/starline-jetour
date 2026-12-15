@@ -16,30 +16,32 @@ function json(data, status, origin) {
     "vary":"Origin"
   }});
 }
-async function slResponse(response) {
-  const body=await response.json();
-  if(!response.ok || Number(body.state)!==1) throw new Error("StarLine authorization failed");
+async function slResponse(response, stage) {
+  let body;
+  try { body=await response.json(); } catch { throw Object.assign(new Error(stage),{stage}); }
+  if(!response.ok || Number(body?.state)!==1) throw Object.assign(new Error(stage),{stage});
   return body.desc;
 }
 async function getStatus(env) {
   const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
   codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-  const code=await slResponse(await fetch(codeUrl));
+  const code=await slResponse(await fetch(codeUrl),"app_code");
   const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
   tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-  const app=await slResponse(await fetch(tokenUrl));
+  const app=await slResponse(await fetch(tokenUrl),"app_token");
   const loginUrl=new URL(STARLINE_ID+"/user/login/");
   loginUrl.searchParams.set("token",app.token);
   const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-  const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}));
+  const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),"user_login");
   const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({slid_token:user.user_token})});
-  if(!auth.ok) throw new Error("StarLine API authorization failed");
-  const authData=await auth.json();
+  if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage:"api_auth"});
+  let authData;
+  try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage:"api_auth"}); }
   const userId=authData.user_id;
   const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-  if(!userId||!cookie) throw new Error("StarLine API token missing");
+  if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage:"api_session"});
   const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
-  if(!r.ok) throw new Error("StarLine status request failed");
+  if(!r.ok) throw Object.assign(new Error("user_info"),{stage:"user_info"});
   const info=await r.json();
   const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
   const device=candidates.find(item=>item&&Object.keys(item.car_state||{}).length>0)||candidates[0];
@@ -73,7 +75,13 @@ export default {
     if(request.method==="GET"&&new URL(request.url).pathname==="/health") return json({ok:true},200,allowed);
     if(request.method!=="GET"||new URL(request.url).pathname!=="/api/status") return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
+    const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
+    const missing=required.filter(name=>!env[name]);
+    if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
     try { return json(await getStatus(env),200,allowed); }
-    catch { return json({error:"StarLine connection failed; check Worker secrets and API access"},502,allowed); }
+    catch(error) {
+      const stage=typeof error?.stage==="string"?error.stage:"unknown";
+      return json({error:"StarLine connection failed",stage},502,allowed);
+    }
   }
 };
