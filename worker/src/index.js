@@ -133,7 +133,15 @@ async function getStatus(env) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
-async function sendSignal(env) {
+async function sendCommand(env, action) {
+  const commands={
+    signal:{type:"poke",value:1,capability:"poke"},
+    arm:{type:"arm_start",value:1,capability:"arm_start"},
+    disarm:{type:"arm_stop",value:1,capability:"arm_stop"},
+    start:{type:"ign_start",value:1,capability:"ign_start"}
+  };
+  const command=commands[action];
+  if(!command) throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -183,11 +191,30 @@ async function sendSignal(env) {
       deviceId=list.data.devices[0]?.device_id??null;
     }
     if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
+    const selectedDevice=(infoResponse.ok&&Number(info?.code)===200)
+      ? [...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])][0]
+      : null;
+    const listedDevice=selectedDevice||null;
+    const reportedOnline=listedDevice
+      ? Number(listedDevice.status)===1
+      : false;
+    if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
+    stage="command_capabilities";
+    const libraryResponse=await fetch(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
+    let library=null;
+    try { library=await libraryResponse.json(); } catch {}
+    if(!libraryResponse.ok||Number(library?.code)!==200||!library?.controls) {
+      const providerMessage=String(library?.codestring||"Unable to read supported controls").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
+      throw Object.assign(new Error("command_capabilities"),{stage,providerCode:library?.code??libraryResponse.status,providerMessage});
+    }
+    if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)) {
+      throw Object.assign(new Error("command_unsupported"),{stage:"command_unsupported",providerMessage:"This StarLine device does not advertise this command"});
+    }
     stage="command_send";
     const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/async`,{
       method:"POST",
       headers:{...headers,"content-type":"application/json"},
-      body:JSON.stringify({type:"poke",value:1})
+      body:JSON.stringify({type:command.type,value:command.value})
     });
     let result=null;
     try { result=await response.json(); } catch {}
@@ -195,7 +222,10 @@ async function sendSignal(env) {
       const providerMessage=String(result?.codestring||"Invalid command response").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
       throw Object.assign(new Error("command_send"),{stage,providerCode:result?.code??response.status,providerMessage});
     }
-    return {accepted:true,commandId:typeof result.cmd_id==="string"?result.cmd_id:null};
+    if(result?.type!==command.type||Number(result?.value)!==command.value) {
+      throw Object.assign(new Error("command_mismatch"),{stage:"command_mismatch",providerMessage:"StarLine returned a different active command; verify status before retrying"});
+    }
+    return {accepted:true,action,commandId:typeof result.cmd_id==="string"?result.cmd_id:null};
   } catch(error) {
     if(error?.stage) throw error;
     throw Object.assign(new Error(stage),{stage});
@@ -226,8 +256,8 @@ export default {
     }
     let body;
     try { body=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
-    if(body?.action!=="signal") return json({error:"Unsupported command"},400,allowed);
-    try { return json(await sendSignal(env),200,allowed); }
+    if(!["signal","arm","disarm","start"].includes(body?.action)) return json({error:"Unsupported command"},400,allowed);
+    try { return json(await sendCommand(env,body.action),200,allowed); }
     catch(error) {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
       return json({error:"StarLine command failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
