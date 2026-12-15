@@ -1,0 +1,6 @@
+name = "white-art-eae0"
+main = "worker/src/index.js"
+compatibility_date = "2026-12-15"
+
+[vars]
+ALLOWED_ORIGIN = "https://arusck-coder.github.io"
