@@ -1,0 +1,6 @@
+name = "jetour-connect-api"
+main = "src/index.js"
+compatibility_date = "2026-12-15"
+
+[vars]
+ALLOWED_ORIGIN = "https://arusck-coder.github.io"
