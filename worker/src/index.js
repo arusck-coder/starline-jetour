@@ -38,7 +38,7 @@ async function getStatus(env) {
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
     const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),stage);
     stage="api_auth";
-    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({slid_token:user.user_token})});
+    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
     if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage});
     let authData;
     try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
@@ -47,7 +47,7 @@ async function getStatus(env) {
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
     stage="user_info";
-    const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`}});
+    const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
     if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
     const info=await r.json();
     const boolValue=value=>{
@@ -77,7 +77,7 @@ async function getStatus(env) {
       stage="user_devices_fallback";
       const fallbackUrl=new URL(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/deviceList`);
       fallbackUrl.search=new URLSearchParams({alias:"true",status:"true"});
-      const fallbackResponse=await fetch(fallbackUrl,{headers:{cookie:`slnet=${cookie}`}});
+      const fallbackResponse=await fetch(fallbackUrl,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
       let fallbackInfo;
       try { fallbackInfo=await fallbackResponse.json(); } catch { throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackResponse.status,providerMessage:"Invalid response"}); }
       const fallbackDevices=fallbackInfo?.data?.devices;
@@ -88,7 +88,7 @@ async function getStatus(env) {
       const basicDevice=fallbackDevices[0];
       if(!basicDevice) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
       stage="device_data_fallback";
-      const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`}});
+      const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
       let detail=null, detailError={providerCode:detailResponse.status,providerMessage:"Invalid response"};
       try { detail=await detailResponse.json(); } catch {}
       let data=null, state=null, common=null;
@@ -96,7 +96,7 @@ async function getStatus(env) {
         data=detail.data; state=data.state||{}; common=data.common||{};
       } else {
         detailError={providerCode:detail?.code??detailResponse.status,providerMessage:String(detail?.codestring||detailError.providerMessage).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120)};
-        const legacyResponse=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(basicDevice.device_id)}`,{headers:{cookie:`slnet=${cookie}`}});
+        const legacyResponse=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(basicDevice.device_id)}`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
         let legacy=null;
         try { legacy=await legacyResponse.json(); } catch {}
         if(legacyResponse.ok&&Number(legacy?.code)===200&&legacy.device) {
