@@ -128,8 +128,11 @@
     connectionMessage=silent?'Автоматически обновляю данные StarLine…':'Проверяю связь с Worker…';
     statusRequest=(async()=>{
       try{
-        const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(new Date().getTimezoneOffset()));const response=await fetch(statusUrl.toString(),{headers:{Authorization:'Bearer '+entered},cache:'no-store'});
-        const data=await response.json().catch(()=>({}));
+        const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(new Date().getTimezoneOffset()));
+        const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);let response,data;
+        try{response=await fetch(statusUrl.toString(),{headers:{Authorization:'Bearer '+entered},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}
+        catch(error){if(controller.signal.aborted)throw new Error('Worker не ответил за 20 секунд. Проверьте подключение телефона к интернету.');throw error}
+        finally{clearTimeout(timeout)}
         if(!response.ok){
           const safeMessages={app_code:'StarLine не подтвердил App ID/Secret. Проверьте STARLINE_APP_ID и STARLINE_APP_SECRET.',app_token:'StarLine не выдал токен приложения. Проверьте доступ приложения к API.',user_login:'StarLine не принял логин или пароль StarLine Online. Проверьте STARLINE_LOGIN и STARLINE_PASSWORD.',api_auth:'Не удалось создать сессию чтения StarLine. Проверьте доступ приложения к API.',api_session:'StarLine не выдал сессию пользователя.',user_id_rejected:'StarLine API отклонил идентификатор пользователя. Проверьте, что STARLINE_LOGIN и STARLINE_PASSWORD принадлежат аккаунту StarLine Online, где зарегистрирован автомобиль.',no_devices:'StarLine не вернул автомобили этому аккаунту. Проверьте, что автомобиль есть в StarLine Online под этим логином или доступ к нему расшарен.',user_info_api:'StarLine сообщил об ошибке при чтении списка устройств.',user_info_format:'StarLine вернул неизвестный формат списка устройств.'};
           const diagnosticStages={user_info_api:'списка устройств',user_devices_fallback:'резервного списка устройств',device_data_fallback:'данных автомобиля'};
