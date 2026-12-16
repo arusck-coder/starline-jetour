@@ -64,7 +64,7 @@
 <body>
 <div class="app">
   <aside><div class="brand">Jetour <b>Connect</b></div><div class="subbrand">X70 Plus · StarLine S96 v2</div><nav class="nav" id="nav"></nav><div class="demo"><strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.</div></aside>
-  <main class="main"><header class="top"><button class="back-button" id="back-button" aria-label="Назад" hidden><span>‹</span></button><div><div class="eyebrow">JETOUR X70 PLUS · STARLINE S96 V2</div><h1 id="title">Мой автомобиль</h1></div><div class="top-actions"><span class="badge">● Демо · без подключения</span><button class="secondary" id="refresh-status" type="button" style="padding:8px 10px;white-space:nowrap">↻ Обновить</button></div></header><div id="content"></div><div class="footer">Демонстрационный интерфейс · не получает данные и не отправляет команды автомобилю</div></main>
+  <main class="main"><header class="top"><button class="back-button" id="back-button" aria-label="Назад" hidden><span>‹</span></button><div><div class="eyebrow">JETOUR X70 PLUS · STARLINE S96 V2</div><h1 id="title">Мой автомобиль</h1></div><div class="top-actions"><span class="badge">● Демо · без подключения</span><button class="secondary" id="refresh-status" type="button" aria-label="Обновить показания" title="Обновить показания" style="width:40px;height:40px;padding:0;display:grid;place-items:center;flex:none">↻</button></div></header><div id="content"></div><div class="footer">Демонстрационный интерфейс · не получает данные и не отправляет команды автомобилю</div></main>
 </div>
 <nav class="bottom-nav" id="mobile-nav"></nav>
 <script>
@@ -107,7 +107,7 @@
     const entered=(field?.value||apiKey).trim();
     if(!entered){connectionMessage='Введите APP_ACCESS_KEY из Cloudflare.';render();return false}
     if([...entered].some(char=>char.charCodeAt(0)<=32||char.charCodeAt(0)>126)){connectionMessage='В ключе есть недопустимый символ или перенос строки. Очистите поле и вставьте только ключ, без кавычек.';render();return false}
-    if(button){button.disabled=true;button.textContent=silent?'Обновляю…':'Проверяю…'}
+    if(button){button.disabled=true;if(button.id==='refresh-status')button.setAttribute('aria-busy','true');else button.textContent=silent?'Обновляю…':'Проверяю…'}
     connectionMessage=silent?'Автоматически обновляю данные StarLine…':'Проверяю связь с Worker…';
     statusRequest=(async()=>{
       try{
@@ -131,6 +131,7 @@
       }catch(error){
         apiConnected=false;
         connectionMessage=error.message==='Failed to fetch'?'Не удалось связаться с Worker. Проверьте адрес и доступность Worker.':'Не удалось обновить данные: '+error.message;
+        if(!silent)toast(connectionMessage);
         return false
       }finally{
         lastStatusAt=Date.now();
@@ -138,7 +139,7 @@
         render();
         const activeButton=document.querySelector('#check-api'),refreshButton=document.querySelector('#refresh-status');
         if(activeButton){activeButton.disabled=false;activeButton.textContent='Проверить подключение'}
-        if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='↻ Обновить'}
+        if(refreshButton){refreshButton.disabled=false;refreshButton.removeAttribute('aria-busy')}
       }
     })();
     return statusRequest
