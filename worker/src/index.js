@@ -56,7 +56,31 @@ async function getStatus(env) {
       return null;
     };
     const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
-    const fromUserInfo=device=>{
+    const normalizeFuel=obd=>{
+      const liters=numeric(obd?.fuel_litres);
+      const percent=numeric(obd?.fuel_percent);
+      const legacyValue=numeric(obd?.fuel?.val);
+      const legacyType=String(obd?.fuel?.type||"").toLowerCase();
+      return {
+        fuelLiters:liters!==null&&liters>=0?liters:legacyType==="liters"&&legacyValue!==null&&legacyValue>=0?legacyValue:null,
+        fuelPercent:percent!==null&&percent>=0&&percent<=100?percent:legacyType==="percents"&&legacyValue!==null&&legacyValue>=0&&legacyValue<=100?legacyValue:null,
+        fuelTimestamp:numeric(obd?.ts)||numeric(obd?.fuel?.ts)
+      };
+    };
+    const readFuel=async(deviceId,cookie,obd)=>{
+      const normalized=normalizeFuel(obd);
+      if(normalized.fuelLiters!==null)return normalized;
+      try{
+        const response=await fetch(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/obd_params`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+        const payload=await response.json();
+        if(response.ok&&Number(String(payload?.code??"").replace(",",""))===200){
+          const cached=normalizeFuel(payload.obd_params);
+          return {fuelLiters:cached.fuelLiters,fuelPercent:normalized.fuelPercent??cached.fuelPercent,fuelTimestamp:cached.fuelTimestamp||normalized.fuelTimestamp};
+        }
+      }catch{}
+      return normalized;
+    };
+    const fromUserInfo=async device=>{
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       return {
@@ -68,7 +92,8 @@ async function getStatus(env) {
         battery:numeric(device.battery),
         cabinTemperature:numeric(device.ctemp),
         engineTemperature:numeric(device.etemp),
-        lastUpdate:numeric(device.ts_activity)
+        lastUpdate:numeric(device.ts_activity),
+        ...(await readFuel(device.device_id??device.id,cookie,device.obd||{}))
       };
     };
     if(Number(info?.code)!==200) {
@@ -118,7 +143,8 @@ async function getStatus(env) {
         battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
         cabinTemperature:numeric(common.ctemp),
         engineTemperature:numeric(common.etemp),
-        lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity)
+        lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),
+        ...(await readFuel(data.device_id??basicDevice.device_id,cookie,data.obd||{}))
       };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
