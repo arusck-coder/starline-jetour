@@ -69,15 +69,21 @@ async function getStatus(env) {
     };
     const readFuel=async(deviceId,cookie,obd)=>{
       const normalized=normalizeFuel(obd);
-      if(normalized.fuelLiters!==null)return normalized;
-      try{
-        const response=await fetch(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/obd_params`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
-        const payload=await response.json();
-        if(response.ok&&Number(String(payload?.code??"").replace(",",""))===200){
+      if(normalized.fuelLiters!==null||!deviceId)return normalized;
+      const encodedId=encodeURIComponent(deviceId);
+      const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
+      const paths=[`/json/device/${encodedId}/obd_params`,`/json/v1/device/${encodedId}/obd_params`];
+      for(const path of paths){
+        try{
+          const response=await fetch(STARLINE_API+path,{headers});
+          const payload=await response.json();
+          if(!response.ok||Number(String(payload?.code??"").replace(",",""))!==200)continue;
           const cached=normalizeFuel(payload.obd_params);
-          return {fuelLiters:cached.fuelLiters,fuelPercent:normalized.fuelPercent??cached.fuelPercent,fuelTimestamp:cached.fuelTimestamp||normalized.fuelTimestamp};
-        }
-      }catch{}
+          if(cached.fuelLiters!==null||cached.fuelPercent!==null){
+            return {fuelLiters:cached.fuelLiters,fuelPercent:normalized.fuelPercent??cached.fuelPercent,fuelTimestamp:cached.fuelTimestamp||normalized.fuelTimestamp};
+          }
+        }catch{}
+      }
       return normalized;
     };
     const fromUserInfo=async device=>{
@@ -93,7 +99,7 @@ async function getStatus(env) {
         cabinTemperature:numeric(device.ctemp),
         engineTemperature:numeric(device.etemp),
         lastUpdate:numeric(device.ts_activity),
-        ...(await readFuel(device.device_id??device.id,cookie,device.obd||{}))
+        ...(await readFuel(device.device_id??device.id,cookie,device.obd_params||device.obd||device))
       };
     };
     if(Number(info?.code)!==200) {
