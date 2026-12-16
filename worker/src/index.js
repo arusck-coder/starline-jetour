@@ -36,7 +36,7 @@ async function getStatus(env, timezoneOffset=0) {
     const loginUrl=new URL(STARLINE_ID+"/user/login/");
     loginUrl.searchParams.set("token",app.token);
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),stage);
+    const user=await slResponse(await fetch(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
     stage="api_auth";
     const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
     if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage});
