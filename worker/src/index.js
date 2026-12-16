@@ -110,11 +110,11 @@ async function getStatus(env, timezoneOffset=0) {
         });
         const payload=await response.json();
         if(!response.ok||Number(String(payload?.code??"").replace(",",""))!==200||!Array.isArray(payload?.data))return {dailyMileage:null};
-        const records=payload.data.map(item=>({begin:numeric(item?.begin_ts),value:numeric(item?.value)})).filter(item=>item.begin!==null&&item.value!==null).sort((a,b)=>a.begin-b.begin);
+        const records=payload.data.map(item=>({begin:numeric(item?.begin_ts),end:numeric(item?.end_ts),value:numeric(item?.value)})).filter(item=>item.begin!==null&&item.end!==null&&item.value!==null).sort((a,b)=>a.begin-b.begin);
         let today=null,previous=null;
         for(const record of records){
           if(record.begin>=todayStart)today=record;
-          else previous=record;
+          else if(record.end<=todayStart)previous=record;
         }
         return {dailyMileage:today&&previous&&today.value>=previous.value?today.value-previous.value:null};
       }catch{return {dailyMileage:null};}
