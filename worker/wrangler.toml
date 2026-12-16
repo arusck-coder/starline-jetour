@@ -4,3 +4,12 @@ compatibility_date = "2026-12-15"
 
 [vars]
 ALLOWED_ORIGIN = "https://arusck-coder.github.io"
+
+[triggers]
+crons = ["5 * * * *"]
+
+# Create a D1 database, then uncomment and fill in its database_id:
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "jetour-battery-history"
+# database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"

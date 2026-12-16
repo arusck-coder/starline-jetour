@@ -206,6 +206,25 @@ async function getStatus(env, timezoneOffset=0) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
+async function storeBatteryReading(env, status) {
+  if(!env.DB) throw new Error("D1 database binding DB is not configured");
+  const voltage=Number(status?.battery);
+  if(!Number.isFinite(voltage)||voltage<5||voltage>20) return false;
+  const now=new Date();
+  const hourKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),now.getUTCHours())).toISOString();
+  await env.DB.prepare("INSERT INTO battery_readings (hour_key, voltage, recorded_at) VALUES (?, ?, ?) ON CONFLICT(hour_key) DO UPDATE SET voltage=excluded.voltage, recorded_at=excluded.recorded_at")
+    .bind(hourKey,Number(voltage.toFixed(2)),now.toISOString()).run();
+  const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
+  await env.DB.prepare("DELETE FROM battery_readings WHERE hour_key < ?").bind(cutoff).run();
+  return true;
+}
+async function readBatteryHistory(env, hours=24) {
+  if(!env.DB) throw new Error("D1 database binding DB is not configured");
+  const bounded=Math.max(1,Math.min(720,Number(hours)||24));
+  const since=new Date(Date.now()-bounded*60*60*1000).toISOString();
+  const result=await env.DB.prepare("SELECT hour_key AS hour, voltage, recorded_at AS recordedAt FROM battery_readings WHERE hour_key >= ? ORDER BY hour_key DESC LIMIT 720").bind(since).all();
+  return (result.results||[]).reverse();
+}
 async function sendCommand(env, action) {
   const commands={
     signal:{type:"poke",value:1,capability:"poke"},
@@ -311,14 +330,19 @@ export default {
     if(request.method==="GET"&&path==="/health") return json({ok:true},200,allowed);
     const statusRoute=request.method==="GET"&&path==="/api/status";
     const commandRoute=request.method==="POST"&&path==="/api/command";
-    if(!statusRoute&&!commandRoute) return json({error:"Not found"},404,allowed);
+    const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
+    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
     if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
+    if(batteryHistoryRoute) {
+      try { return json({readings:await readBatteryHistory(env,url.searchParams.get("hours"))},200,allowed); }
+      catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }
+    }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { return json(await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0),200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) await storeBatteryReading(env,status); return json(status,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -333,5 +357,14 @@ export default {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
       return json({error:"StarLine command failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
     }
+  },
+  async scheduled(controller,env,ctx) {
+    ctx.waitUntil((async()=>{
+      const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
+      const missing=required.filter(name=>!env[name]);
+      if(missing.length) throw new Error("Missing required StarLine Worker secrets");
+      const status=await getStatus(env,0);
+      await storeBatteryReading(env,status);
+    })());
   }
 };
