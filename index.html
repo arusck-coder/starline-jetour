@@ -79,7 +79,7 @@
   let liveVehicle=null;
   try{liveVehicle=JSON.parse(localStorage.getItem(liveStoreKey)||'null')}catch{liveVehicle=null}
   let connectionMessage=apiKey?'Ключ сохранён только в этом браузере. Нажмите проверку.':'Ключ будет храниться только в этом браузере.';
-  let apiConnected=Boolean(liveVehicle);
+  let apiConnected=false;
   const defaultSettings={enabled:false,threshold:-18,duration:15};
   let settings={...defaultSettings,...JSON.parse(localStorage.getItem(storeKey)||'{}')};
   let current='Обзор', noticeTimer;
