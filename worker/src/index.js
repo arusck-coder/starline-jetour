@@ -22,7 +22,7 @@ async function slResponse(response, stage) {
   if(!response.ok || Number(body?.state)!==1) throw Object.assign(new Error(stage),{stage});
   return body.desc;
 }
-async function getStatus(env) {
+async function getStatus(env, timezoneOffset=0) {
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -56,7 +56,7 @@ async function getStatus(env) {
       return null;
     };
     const numeric=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value))?Number(value):null;
-    const normalizeFuel=obd=>{
+    const normalizeObd=obd=>{
       const liters=numeric(obd?.fuel_litres);
       const percent=numeric(obd?.fuel_percent);
       const legacyValue=numeric(obd?.fuel?.val);
@@ -64,12 +64,15 @@ async function getStatus(env) {
       return {
         fuelLiters:liters!==null&&liters>=0?liters:legacyType==="liters"&&legacyValue!==null&&legacyValue>=0?legacyValue:null,
         fuelPercent:percent!==null&&percent>=0&&percent<=100?percent:legacyType==="percents"&&legacyValue!==null&&legacyValue>=0&&legacyValue<=100?legacyValue:null,
-        fuelTimestamp:numeric(obd?.ts)||numeric(obd?.fuel?.ts)
+        fuelTimestamp:numeric(obd?.ts)||numeric(obd?.fuel?.ts),
+        mileage:numeric(obd?.mileage?.val??obd?.mileage),
+        obdErrors:numeric(obd?.errors?.val??obd?.errors),
+        obdTimestamp:numeric(obd?.ts)||numeric(obd?.fuel?.ts)||numeric(obd?.mileage?.ts)||numeric(obd?.errors?.ts)
       };
     };
     const readFuel=async(deviceId,cookie,obd)=>{
-      const normalized=normalizeFuel(obd);
-      if(normalized.fuelLiters!==null||!deviceId)return normalized;
+      const normalized=normalizeObd(obd);
+      if(!deviceId||(normalized.fuelLiters!==null&&normalized.mileage!==null&&normalized.obdErrors!==null))return normalized;
       const encodedId=encodeURIComponent(deviceId);
       const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
       const paths=[`/json/device/${encodedId}/obd_params`,`/json/v1/device/${encodedId}/obd_params`];
@@ -78,17 +81,50 @@ async function getStatus(env) {
           const response=await fetch(STARLINE_API+path,{headers});
           const payload=await response.json();
           if(!response.ok||Number(String(payload?.code??"").replace(",",""))!==200)continue;
-          const cached=normalizeFuel(payload.obd_params);
-          if(cached.fuelLiters!==null||cached.fuelPercent!==null){
-            return {fuelLiters:cached.fuelLiters,fuelPercent:normalized.fuelPercent??cached.fuelPercent,fuelTimestamp:cached.fuelTimestamp||normalized.fuelTimestamp};
+          const cached=normalizeObd(payload.obd_params);
+          if(cached.fuelLiters!==null||cached.fuelPercent!==null||cached.mileage!==null||cached.obdErrors!==null){
+            return {
+              fuelLiters:normalized.fuelLiters??cached.fuelLiters,
+              fuelPercent:normalized.fuelPercent??cached.fuelPercent,
+              fuelTimestamp:normalized.fuelTimestamp||cached.fuelTimestamp,
+              mileage:normalized.mileage??cached.mileage,
+              obdErrors:normalized.obdErrors??cached.obdErrors,
+              obdTimestamp:normalized.obdTimestamp||cached.obdTimestamp
+            };
           }
         }catch{}
       }
       return normalized;
     };
+    const readDailyMileage=async(deviceId,cookie,offsetMinutes)=>{
+      if(!deviceId)return {dailyMileage:null};
+      try{
+        const offset=Number.isFinite(Number(offsetMinutes))?Math.max(-840,Math.min(840,Number(offsetMinutes))):0;
+        const nowMs=Date.now();
+        const localNow=new Date(nowMs-offset*60*1000);
+        const todayStart=Math.floor((Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),localNow.getUTCDate())+offset*60*1000)/1000);
+        const response=await fetch(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/getObdData`,{
+          method:"POST",
+          headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
+          body:JSON.stringify({begin:todayStart-86400,end:Math.floor(nowMs/1000),type:"mileage"})
+        });
+        const payload=await response.json();
+        if(!response.ok||Number(String(payload?.code??"").replace(",",""))!==200||!Array.isArray(payload?.data))return {dailyMileage:null};
+        const records=payload.data.map(item=>({begin:numeric(item?.begin_ts),value:numeric(item?.value)})).filter(item=>item.begin!==null&&item.value!==null).sort((a,b)=>a.begin-b.begin);
+        let today=null,previous=null;
+        for(const record of records){
+          if(record.begin>=todayStart)today=record;
+          else previous=record;
+        }
+        return {dailyMileage:today&&previous&&today.value>=previous.value?today.value-previous.value:null};
+      }catch{return {dailyMileage:null};}
+    };
     const fromUserInfo=async device=>{
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+      const deviceId=device.device_id??device.id;
+      const obd=await readFuel(deviceId,cookie,device.obd_params||device.obd||device);
+      const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
         deviceName:typeof device.alias==="string"?device.alias:null,
         online:Number(device.status)===1?true:Number(device.status)===2?false:null,
@@ -99,7 +135,8 @@ async function getStatus(env) {
         cabinTemperature:numeric(device.ctemp),
         engineTemperature:numeric(device.etemp),
         lastUpdate:numeric(device.ts_activity),
-        ...(await readFuel(device.device_id??device.id,cookie,device.obd_params||device.obd||device))
+        ...obd,
+        ...history
       };
     };
     if(Number(info?.code)!==200) {
@@ -140,6 +177,9 @@ async function getStatus(env) {
         }
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
+      const deviceId=data.device_id??basicDevice.device_id;
+      const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
+      const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
         deviceName:typeof data.alias==="string"?data.alias:(typeof basicDevice.alias==="string"?basicDevice.alias:null),
         online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,
@@ -150,7 +190,8 @@ async function getStatus(env) {
         cabinTemperature:numeric(common.ctemp),
         engineTemperature:numeric(common.etemp),
         lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),
-        ...(await readFuel(data.device_id??basicDevice.device_id,cookie,data.obd||{}))
+        ...obd,
+        ...history
       };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
@@ -276,7 +317,8 @@ export default {
     const missing=required.filter(name=>!env[name]);
     if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
     if(statusRoute) {
-      try { return json(await getStatus(env),200,allowed); }
+      const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
+      try { return json(await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0),200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
