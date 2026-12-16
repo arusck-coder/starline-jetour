@@ -106,7 +106,7 @@
     const voltage=numericReading(vehicle?.battery);
     if(voltage===null||voltage<5||voltage>20)return;
     const now=new Date();
-    const hour=new Date(now);hour.setMinutes(0,0,0);
+    const hour=new Date(now);hour.setUTCMinutes(0,0,0);
     const hourKey=hour.toISOString();
     const items=readBatteryHistory();
     const entry={hour:hourKey,voltage:Number(voltage.toFixed(2)),recordedAt:now.toISOString()};
