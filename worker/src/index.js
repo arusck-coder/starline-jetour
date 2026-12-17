@@ -26,17 +26,68 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
   if(!deviceId)return [];
   const now=Math.floor(Date.now()/1000),start=now-lookbackHours*3600;
   try {
-    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{method:"POST",headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({period_start:start,period_end:now})});
+    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{
+      method:"POST",
+      headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
+      body:JSON.stringify({period_start:start,period_end:now})
+    });
     const payload=await response.json();
     if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
+
+    // StarLine documents a separate lookup endpoint for each event code:
+    // GET /json/v3/library/events/{id}. The collection response is not
+    // consistently shaped across API versions, so resolve by ID and parse
+    // the documented description fields defensively.
+    const rawEvents=payload.events;
+    const eventIds=[...new Set(rawEvents.map(event=>Number(event.event_id??event.eventId??event.id??event.type)).filter(Number.isFinite))];
     const descriptions=new Map();
-    try { const lr=await fetch(`${STARLINE_API}/json/v3/library/events`); const lib=await lr.json(); for(const item of lib?.eventDescriptions||[])descriptions.set(Number(item.code),{description:item.desc,groupId:item.group_id}); } catch {}
-    return payload.events.map(event=>{
-      const timestamp=Number(event.timestamp??event.ts),eventId=Number(event.type??event.event_id??event.eventId),groupId=Number(event.groupId??event.group_id),meta=descriptions.get(eventId);
+    const extractDescription=value=>{
+      if(!value||typeof value!=="object")return null;
+      const direct=value.description??value.desc??value.name??value.title??value.event_description??value.eventDescription;
+      if(typeof direct==="string"&&direct.trim())return direct.trim();
+      for(const key of ["event","data","result","description_data"]){
+        const found=extractDescription(value[key]);
+        if(found)return found;
+      }
+      return null;
+    };
+    const extractGroup=value=>{
+      const candidates=[value?.group_id,value?.groupId,value?.event?.group_id,value?.data?.group_id];
+      const found=candidates.map(Number).find(Number.isFinite);
+      return found??null;
+    };
+    await Promise.all(eventIds.map(async id=>{
+      try{
+        const response=await fetch(`${STARLINE_API}/json/v3/library/events/${encodeURIComponent(id)}`,{
+          headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
+        });
+        if(!response.ok)return;
+        const body=await response.json();
+        if(Number(body?.code)!==200&&body?.code!==undefined)return;
+        const description=extractDescription(body);
+        if(description)descriptions.set(id,{description,groupId:extractGroup(body)});
+      }catch(error){console.warn("StarLine event description lookup failed",id,error?.message||"unknown error");}
+    }));
+
+    return rawEvents.map(event=>{
+      const timestamp=Number(event.timestamp??event.ts??event.time);
+      const eventId=Number(event.event_id??event.eventId??event.id??event.type);
+      const meta=descriptions.get(eventId);
+      const rawGroup=Number(event.group_id??event.groupId);
       if(!Number.isFinite(timestamp)||!Number.isFinite(eventId))return null;
-      return {eventKey:`${deviceId}:${timestamp}:${eventId}`,timestamp,eventId,groupId:Number.isFinite(groupId)?groupId:(meta?.groupId??null),description:meta?.description||`Событие StarLine №${eventId}`};
+      const fallback=event.description??event.desc??event.name??event.title;
+      const description=(typeof fallback==="string"&&fallback.trim())?fallback.trim():(meta?.description||`Событие StarLine №${eventId}`);
+      return {
+        eventKey:`${deviceId}:${timestamp}:${eventId}`,
+        timestamp,eventId,
+        groupId:Number.isFinite(rawGroup)?rawGroup:(meta?.groupId??null),
+        description
+      };
     }).filter(Boolean);
-  } catch(error) { console.error("StarLine events fetch failed",error?.message||"unknown error"); return []; }
+  } catch(error) {
+    console.error("StarLine events fetch failed",error?.message||"unknown error");
+    return [];
+  }
 }
 async function storeStarlineEvents(env,events) {
   if(!env.DB||!Array.isArray(events)||!events.length)return 0;
