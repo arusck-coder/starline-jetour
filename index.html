@@ -520,6 +520,18 @@
       .security-progress i{height:6px!important}
     }
 
+
+    /* Refined crisp vector icon system */
+    .dashboard-shortcuts button span svg,.dashboard-shortcut span svg{width:32px!important;height:32px!important;stroke-width:1.65!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+    .security-shield svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .security-summary-metrics span{display:flex;align-items:center;justify-content:center;gap:6px}
+    .security-summary-metrics span svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:#bfc5ca;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    .security-summary-metrics>div:first-child span svg{stroke:#c8d0d5}
+    .dashboard-event-icon{font-size:0!important}
+    .dashboard-event-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .bottom-nav button span svg{width:30px!important;height:30px!important;stroke-width:1.8!important}
+    @media(max-width:650px){.security-shield svg{width:23px;height:23px}.security-summary-metrics span svg{width:15px;height:15px;flex-basis:15px}.dashboard-shortcuts button span svg,.dashboard-shortcut span svg{width:27px!important;height:27px!important}}
+
 </style>
 </head>
 <body>
@@ -788,11 +800,15 @@
   }
   function securitySummary(){
     const n=v=>{const x=numericReading(v);return x===null?'—':String(Math.round(x*10)/10)};
-    const fuel=n(liveVehicle?.fuelLiters);
-    const cabin=n(liveVehicle?.cabinTemperature);
-    const engine=n(liveVehicle?.engineTemperature);
+    const fuel=n(liveVehicle?.fuelLiters),cabin=n(liveVehicle?.cabinTemperature),engine=n(liveVehicle?.engineTemperature);
     const updated=liveVehicle?.lastUpdate?formatTime(liveVehicle.lastUpdate):'Ожидание данных';
-    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">♧</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>⛽ Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>♧ Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>⚙ Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
+    const icons={
+      shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.9 8.2-7 10-4.1-1.8-7-5.3-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+      fuel:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 21h14M7 7h6v5H7zM16 8h2l2 3v6a2 2 0 0 0 4 0v-5l-3-3"/></svg>',
+      cabin:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5M3 14h18v5H3zM6 19v2m12-2v2M7 11h.01M17 11h.01"/></svg>',
+      engine:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-3h6l2 3h3v10H4zM2 12H4m16 0h2M8 6V4h3m4 0h2v2M8 13h8v3H8z"/></svg>'
+    };
+    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>${icons.fuel}Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>${icons.cabin}Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>${icons.engine}Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
