@@ -374,6 +374,16 @@
       .dashboard-actions button{min-height:54px!important}
     }
 
+
+    /* Fix car image overlap and keep controls in normal document flow */
+    @media(max-width:650px){
+      .dashboard-car{height:118px!important;min-height:118px!important;margin:4px 0 16px!important;overflow:hidden!important;position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important}
+      .dashboard-car img{display:block!important;width:100%!important;height:100%!important;max-height:118px!important;object-fit:contain!important;position:relative!important;z-index:1!important}
+      .dashboard-actions{position:relative!important;z-index:2!important;margin:0 2px 9px!important}
+      .dashboard-actions button{min-height:62px!important}
+    }
+    @media(max-width:650px) and (max-height:740px){.dashboard-car{height:104px!important;min-height:104px!important;margin-bottom:13px!important}.dashboard-car img{max-height:104px!important}}
+
 </style>
 </head>
 <body>
