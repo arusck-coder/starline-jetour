@@ -59,6 +59,115 @@
     .back-button{display:none;width:38px;height:38px;flex:none;place-items:center;border:1px solid var(--line);border-radius:13px;background:#10202a;color:var(--text);font-size:28px;line-height:1}
     .back-button span{transform:translateY(-1px)}
     @media(max-width:650px){.back-button:not([hidden]){display:grid}.back-button[hidden]{display:none}}
+  
+    /* Jetour Connect — premium graphite redesign */
+    :root{
+      color-scheme:dark;
+      --bg:#090b0e;--panel:#11151a;--panel2:#171d23;--line:#2a3037;
+      --muted:#9ba3ad;--text:#f4f2ee;--green:#d6a36a;--cyan:#d6a36a;
+      --amber:#e8b879;--red:#e46d63;
+    }
+    body{
+      background:
+        radial-gradient(ellipse at 82% -18%,rgba(151,91,55,.20),transparent 38%),
+        radial-gradient(ellipse at 0% 55%,rgba(105,67,48,.10),transparent 34%),
+        #090b0e;
+      letter-spacing:.01em;
+    }
+    .app{grid-template-columns:258px minmax(0,1fr)}
+    aside{
+      background:linear-gradient(180deg,#101317 0%,#0b0e12 100%);
+      border-right:1px solid #292d32;padding:27px 17px;
+      box-shadow:12px 0 40px #0002;
+    }
+    .brand{font-size:23px;letter-spacing:-.7px}
+    .brand b{color:#e2b27e}
+    .subbrand{letter-spacing:.08em;text-transform:uppercase;font-size:10px;margin:5px 0 34px}
+    .nav{gap:7px}
+    .nav button{
+      padding:13px 14px;border:1px solid transparent;border-radius:13px;
+      color:#aab0b8;transition:background .18s,border-color .18s,color .18s;
+    }
+    .nav button:hover{background:#1a1e23;border-color:#343940;color:#fff}
+    .nav button.active{
+      background:linear-gradient(100deg,#30251d,#1b1b1a);
+      border-color:#614a35;color:#f6d5b0;
+      box-shadow:inset 3px 0 #d6a36a,0 6px 20px #0003;
+    }
+    .demo{
+      background:linear-gradient(145deg,#241d17,#171512);
+      border-color:#59442f;color:#e5bd91;border-radius:14px;padding:14px;
+    }
+    .main{width:min(1500px,100%);padding:32px 38px 64px}
+    .top{margin-bottom:25px}
+    .eyebrow{letter-spacing:.15em;font-size:10px;text-transform:uppercase;color:#b38b67}
+    .top h1{font-size:30px;font-weight:720;letter-spacing:-.8px}
+    .badge,.tag{
+      background:#211b16;border:1px solid #634a33;color:#e8bd91;
+      border-radius:999px;padding:8px 13px;
+    }
+    .card,.screen-card{
+      background:linear-gradient(145deg,rgba(26,31,37,.98),rgba(15,18,22,.98));
+      border:1px solid #30363d;border-radius:20px;
+      box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.025);
+    }
+    .card h2,.screen-card h2{letter-spacing:-.25px}
+    .hero{border-color:#3a3b3b}
+    .hero:after{background:rgba(195,133,81,.16)}
+    .car-art:before{background:rgba(196,139,92,.24)}
+    .secure{color:#e4bd91}
+    .controls button{
+      background:linear-gradient(180deg,#20262c,#151a1f);
+      border:1px solid #3a424a;border-radius:14px;padding:12px 5px;
+      transition:transform .18s,border-color .18s,background .18s;
+    }
+    .controls button:first-child{border-color:#8a6544;color:#f0c79d}
+    .controls button:hover{border-color:#d6a36a;background:#29231e;transform:translateY(-2px)}
+    .controls button .control-icon{color:inherit}
+    .refresh-icon:hover{background:#29231e;color:#e7b987}
+    .icon{border-color:#594632;color:#e2b27e;background:#211c17}
+    .stat{border-radius:16px}
+    .stat:hover{border-color:#a47b54}
+    .track{background:#34383c}
+    .track i{background:linear-gradient(90deg,#a8754d,#e6bd91)}
+    .scenario,.event,.item{border-color:#2b3036}
+    .action-btn,.secondary{
+      background:linear-gradient(180deg,#22282e,#171c21);
+      border-color:#414850;border-radius:12px;
+    }
+    .action-btn:hover,.secondary:hover{border-color:#c49365}
+    .primary{
+      background:linear-gradient(135deg,#edc394,#b77e50);
+      color:#17110c;border-radius:12px;
+      box-shadow:0 8px 22px rgba(174,119,72,.18);
+    }
+    .primary:hover{filter:brightness(1.07);transform:translateY(-1px)}
+    .switch{background:#2b2118;border-color:#795b3e;color:#f0c79d}
+    .switch.off{background:#1a2025;border-color:#424950;color:#aab1b8}
+    .field{background:#0d1115;border-color:#414950;border-radius:10px}
+    .chart{background-color:#10151a;border-color:#333b42}
+    .hour{background:#1a2026;border:1px solid #2e353c;border-radius:10px}
+    .notice{background:#211c17;border-color:#775b40}
+    .bottom-nav{
+      background:rgba(12,15,18,.96);border-color:#30363d;
+      backdrop-filter:blur(20px);
+    }
+    .bottom-nav button.active{color:#e4b887}
+    .more-icon{background:#282017;color:#e1b17e}
+    .footer{color:#707984}
+    @media(max-width:980px){
+      .app{grid-template-columns:218px minmax(0,1fr)}
+      .main{padding:25px 22px 50px}
+    }
+    @media(max-width:650px){
+      .main{padding:calc(12px + env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom))}
+      .top h1{font-size:23px}
+      .hero{border-radius:20px}
+      .card,.screen-card{border-radius:17px}
+      .controls button{background:linear-gradient(180deg,#242a30,#171c21);border-color:#3b4249}
+      .bottom-nav button.active{color:#e7b987}
+    }
+
   </style>
 </head>
 <body>
