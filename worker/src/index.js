@@ -450,8 +450,16 @@ export default {
       catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }
     }
     if(eventsRoute) {
-      try { return json({events:await readStoredEvents(env,url.searchParams.get("days"))},200,allowed); }
-      catch(error) { return json({error:"Events storage is not configured"},503,allowed); }
+      try {
+        // Refresh from StarLine on demand so the user does not have to wait for the hourly cron.
+        const status=await getStatus(env,0);
+        if(env.DB)await storeStarlineEvents(env,status._events);
+        const events=await readStoredEvents(env,url.searchParams.get("days"));
+        return json({events,refreshedAt:new Date().toISOString()},200,allowed);
+      } catch(error) {
+        console.error("StarLine event refresh failed",error?.message||"unknown error");
+        return json({error:"Unable to refresh StarLine events",stage:error?.stage||"events_refresh"},502,allowed);
+      }
     }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
