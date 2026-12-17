@@ -4,3 +4,11 @@ compatibility_date = "2026-12-15"
 
 [vars]
 ALLOWED_ORIGIN = "https://arusck-coder.github.io"
+
+[triggers]
+crons = ["5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jetour-battery-history"
+database_id = "b8cf4a62-667c-4e86-997e-0fb86e93a66a"
