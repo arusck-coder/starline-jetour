@@ -33,55 +33,27 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
     });
     const payload=await response.json();
     if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
-
-    // StarLine documents a separate lookup endpoint for each event code:
-    // GET /json/v3/library/events/{id}. The collection response is not
-    // consistently shaped across API versions, so resolve by ID and parse
-    // the documented description fields defensively.
-    const rawEvents=payload.events;
-    const eventIds=[...new Set(rawEvents.map(event=>Number(event.event_id??event.eventId??event.id??event.type)).filter(Number.isFinite))];
     const descriptions=new Map();
-    const extractDescription=value=>{
-      if(!value||typeof value!=="object")return null;
-      const direct=value.description??value.desc??value.name??value.title??value.event_description??value.eventDescription;
-      if(typeof direct==="string"&&direct.trim())return direct.trim();
-      for(const key of ["event","data","result","description_data"]){
-        const found=extractDescription(value[key]);
-        if(found)return found;
-      }
-      return null;
-    };
-    const extractGroup=value=>{
-      const candidates=[value?.group_id,value?.groupId,value?.event?.group_id,value?.data?.group_id];
-      const found=candidates.map(Number).find(Number.isFinite);
-      return found??null;
-    };
-    await Promise.all(eventIds.map(async id=>{
-      try{
-        const response=await fetch(`${STARLINE_API}/json/v3/library/events/${encodeURIComponent(id)}`,{
-          headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
-        });
-        if(!response.ok)return;
-        const body=await response.json();
-        if(Number(body?.code)!==200&&body?.code!==undefined)return;
-        const description=extractDescription(body);
-        if(description)descriptions.set(id,{description,groupId:extractGroup(body)});
-      }catch(error){console.warn("StarLine event description lookup failed",id,error?.message||"unknown error");}
-    }));
-
-    return rawEvents.map(event=>{
-      const timestamp=Number(event.timestamp??event.ts??event.time);
-      const eventId=Number(event.event_id??event.eventId??event.id??event.type);
+    try {
+      const libraryResponse=await fetch(`${STARLINE_API}/json/v3/library/events`);
+      const library=await libraryResponse.json();
+      const entries=Array.isArray(library?.eventDescriptions)?library.eventDescriptions:[];
+      for(const item of entries)descriptions.set(Number(item.code),{description:item.desc,groupId:item.group_id});
+    } catch(error) {
+      console.warn("StarLine event library unavailable",error?.message||"unknown error");
+    }
+    return payload.events.map(event=>{
+      const timestamp=Number(event.timestamp??event.ts);
+      const eventId=Number(event.type??event.event_id??event.eventId);
+      const rawGroup=Number(event.groupId??event.group_id);
       const meta=descriptions.get(eventId);
-      const rawGroup=Number(event.group_id??event.groupId);
       if(!Number.isFinite(timestamp)||!Number.isFinite(eventId))return null;
-      const fallback=event.description??event.desc??event.name??event.title;
-      const description=(typeof fallback==="string"&&fallback.trim())?fallback.trim():(meta?.description||`Событие StarLine №${eventId}`);
+      const fallback=event.description??event.desc??event.name;
       return {
         eventKey:`${deviceId}:${timestamp}:${eventId}`,
         timestamp,eventId,
         groupId:Number.isFinite(rawGroup)?rawGroup:(meta?.groupId??null),
-        description
+        description:(typeof fallback==="string"&&fallback.trim())?fallback.trim():(meta?.description||`Событие StarLine №${eventId}`)
       };
     }).filter(Boolean);
   } catch(error) {
