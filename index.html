@@ -486,6 +486,40 @@
     .security-summary-metrics>div:first-child b{color:#7be4cb}
     @media(max-width:650px){.security-summary{margin-top:8px;padding:10px 11px 9px;border-radius:21px}.security-summary-head strong,.security-summary-head>b{font-size:15px}.security-shield{font-size:20px}.security-progress{margin:8px 0;gap:5px}.security-progress i{height:6px}.security-summary-status{font-size:10px;padding-bottom:8px}.security-summary-metrics{padding-top:8px;gap:3px}.security-summary-metrics span{font-size:9px}.security-summary-metrics b{font-size:13px}}
 
+
+    /* Unified graphite visual language across dashboard cards */
+    .security-summary{
+      background:linear-gradient(145deg,#202225 0%,#151719 100%)!important;
+      border:1px solid #414449!important;
+      border-radius:24px!important;
+      box-shadow:inset 0 1px 1px #ffffff12,0 8px 22px #0006!important;
+      color:#f1f2f3;
+    }
+    .security-summary-head{color:#f2f2f2!important}
+    .security-summary-head strong,.security-summary-head>b{font-weight:620;letter-spacing:-.25px}
+    .security-shield{color:#b8c0c5!important}
+    .security-progress i{background:#aeb5ba!important;box-shadow:none!important}
+    .security-summary-status{color:#c3c6ca!important;border-color:#ffffff20!important}
+    .security-summary-status time{color:#92979d!important}
+    .security-summary-metrics span{color:#aeb3b8!important}
+    .security-summary-metrics b,.security-summary-metrics>div:first-child b{color:#f1f2f3!important}
+    .dashboard-shortcuts button,.dashboard-shortcut,.dashboard-warmup,.dashboard-events{
+      background:linear-gradient(145deg,#202225 0%,#151719 100%)!important;
+      border-color:#414449!important;
+      box-shadow:inset 0 1px 1px #ffffff12,0 8px 22px #0006!important;
+    }
+    .dashboard-shortcut.selected{border-color:#59615d!important}
+    .dashboard-shortcut.selected span,.dashboard-shortcut.selected small{color:#c2d0c8!important}
+    .dashboard-shortcut.unlocked{border-color:#795050!important}
+    .dashboard-shortcut.unlocked span,.dashboard-shortcut.unlocked small{color:#ff7777!important}
+    .dashboard-events-head button{color:#b8a58d!important}
+    .bottom-nav{background:linear-gradient(180deg,#242629,#151719)!important;border-color:#414449!important}
+    .bottom-nav button.active{background:linear-gradient(145deg,#505358,#2b2d31)!important;color:#f3f3f3!important}
+    @media(max-width:650px){
+      .security-summary{padding:10px 11px 9px!important;border-radius:21px!important}
+      .security-progress i{height:6px!important}
+    }
+
 </style>
 </head>
 <body>
