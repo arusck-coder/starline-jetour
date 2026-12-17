@@ -22,6 +22,35 @@ async function slResponse(response, stage) {
   if(!response.ok || Number(body?.state)!==1) throw Object.assign(new Error(stage),{stage});
   return body.desc;
 }
+async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
+  if(!deviceId)return [];
+  const now=Math.floor(Date.now()/1000),start=now-lookbackHours*3600;
+  try {
+    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{method:"POST",headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({period_start:start,period_end:now})});
+    const payload=await response.json();
+    if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
+    const descriptions=new Map();
+    try { const lr=await fetch(`${STARLINE_API}/json/v3/library/events`); const lib=await lr.json(); for(const item of lib?.eventDescriptions||[])descriptions.set(Number(item.code),{description:item.desc,groupId:item.group_id}); } catch {}
+    return payload.events.map(event=>{
+      const timestamp=Number(event.timestamp??event.ts),eventId=Number(event.type??event.event_id??event.eventId),groupId=Number(event.groupId??event.group_id),meta=descriptions.get(eventId);
+      if(!Number.isFinite(timestamp)||!Number.isFinite(eventId))return null;
+      return {eventKey:`${deviceId}:${timestamp}:${eventId}`,timestamp,eventId,groupId:Number.isFinite(groupId)?groupId:(meta?.groupId??null),description:meta?.description||`Событие StarLine №${eventId}`};
+    }).filter(Boolean);
+  } catch(error) { console.error("StarLine events fetch failed",error?.message||"unknown error"); return []; }
+}
+async function storeStarlineEvents(env,events) {
+  if(!env.DB||!Array.isArray(events)||!events.length)return 0;
+  let inserted=0;
+  for(const event of events) { const result=await env.DB.prepare("INSERT OR IGNORE INTO starline_events (event_key,event_timestamp,event_id,group_id,description,recorded_at) VALUES (?,?,?,?,?,?)").bind(event.eventKey,event.timestamp,event.eventId,event.groupId,event.description,new Date().toISOString()).run(); inserted+=Number(result.meta?.changes||0); }
+  await env.DB.prepare("DELETE FROM starline_events WHERE event_timestamp < ?").bind(Math.floor(Date.now()/1000)-90*86400).run();
+  return inserted;
+}
+async function readStoredEvents(env,days=30) {
+  if(!env.DB)throw new Error("D1 database binding DB is not configured");
+  const since=Math.floor(Date.now()/1000)-Math.max(1,Math.min(90,Number(days)||30))*86400;
+  const result=await env.DB.prepare("SELECT event_key AS eventKey,event_timestamp AS timestamp,event_id AS eventId,group_id AS groupId,description FROM starline_events WHERE event_timestamp >= ? ORDER BY event_timestamp DESC LIMIT 1000").bind(since).all();
+  return result.results||[];
+}
 async function getStatus(env, timezoneOffset=0) {
   let stage="app_code";
   try {
@@ -136,7 +165,8 @@ async function getStatus(env, timezoneOffset=0) {
         engineTemperature:numeric(device.etemp),
         lastUpdate:numeric(device.ts_activity),
         ...obd,
-        ...history
+        ...history,
+        _events:await readStarlineEvents(deviceId,cookie,2)
       };
     };
     if(Number(info?.code)!==200) {
@@ -191,7 +221,8 @@ async function getStatus(env, timezoneOffset=0) {
         engineTemperature:numeric(common.etemp),
         lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),
         ...obd,
-        ...history
+        ...history,
+        _events:await readStarlineEvents(deviceId,cookie,2)
       };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
@@ -334,7 +365,8 @@ export default {
     const statusRoute=request.method==="GET"&&path==="/api/status";
     const commandRoute=request.method==="POST"&&path==="/api/command";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
-    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute) return json({error:"Not found"},404,allowed);
+    const eventsRoute=request.method==="GET"&&path==="/api/events";
+    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
@@ -343,9 +375,13 @@ export default {
       try { return json({readings:await readBatteryHistory(env,url.searchParams.get("hours"))},200,allowed); }
       catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }
     }
+    if(eventsRoute) {
+      try { return json({events:await readStoredEvents(env,url.searchParams.get("days"))},200,allowed); }
+      catch(error) { return json({error:"Events storage is not configured"},503,allowed); }
+    }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); } catch(error) { console.error("Battery history write failed",error?.message||"unknown error"); } } return json(status,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -368,6 +404,7 @@ export default {
       if(missing.length) throw new Error("Missing required StarLine Worker secrets");
       const status=await getStatus(env,0);
       await storeTelemetryReading(env,status);
+      await storeStarlineEvents(env,status._events);
     })());
   }
 };
