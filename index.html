@@ -469,6 +469,23 @@
     .dashboard-shortcut.unknown span{color:#858990}
     @media(max-width:650px){.dashboard-shortcuts{gap:7px!important;margin:0 2px 8px!important}.dashboard-shortcuts button,.dashboard-shortcut{min-height:68px;border-radius:17px;gap:3px;padding:5px 2px}.dashboard-shortcuts button span,.dashboard-shortcut span{width:25px;height:25px}.dashboard-shortcuts button span svg,.dashboard-shortcut span svg{width:24px;height:24px}.dashboard-shortcuts button b,.dashboard-shortcut b{font-size:10px}.dashboard-shortcut small{font-size:9px}}
 
+
+    .security-summary{margin-top:12px;padding:14px 16px 13px;border:1px solid #3c4651;border-radius:26px;background:linear-gradient(145deg,#202f3d,#17232f);box-shadow:0 10px 24px #0006}
+    .security-summary-head{display:flex;align-items:center;gap:10px;color:#f1f3f5}
+    .security-summary-head strong{font-size:19px;font-weight:650}
+    .security-summary-head>b{margin-left:auto;font-size:19px;font-weight:650}
+    .security-shield{font-size:24px;color:#7be4cb}
+    .security-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0}
+    .security-progress i{height:7px;border-radius:8px;background:#7be4cb;box-shadow:0 0 8px #7be4cb20}
+    .security-summary-status{display:flex;justify-content:space-between;gap:8px;color:#c3ccd5;font-size:13px;padding:0 0 11px;border-bottom:1px solid #ffffff20}
+    .security-summary-status time{white-space:nowrap;color:#aab5bf}
+    .security-summary-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding-top:11px}
+    .security-summary-metrics>div{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center}
+    .security-summary-metrics span{font-size:11px;color:#c2cbd4;white-space:nowrap}
+    .security-summary-metrics b{font-size:17px;font-weight:650;color:#f2f4f6;white-space:nowrap}
+    .security-summary-metrics>div:first-child b{color:#7be4cb}
+    @media(max-width:650px){.security-summary{margin-top:8px;padding:10px 11px 9px;border-radius:21px}.security-summary-head strong,.security-summary-head>b{font-size:15px}.security-shield{font-size:20px}.security-progress{margin:8px 0;gap:5px}.security-progress i{height:6px}.security-summary-status{font-size:10px;padding-bottom:8px}.security-summary-metrics{padding-top:8px;gap:3px}.security-summary-metrics span{font-size:9px}.security-summary-metrics b{font-size:13px}}
+
 </style>
 </head>
 <body>
@@ -731,9 +748,18 @@
           <div class="warmup-caption"><span>⏻ &nbsp;ПРОГРЕВ ДВИГАТЕЛЯ</span><b>${settings.duration} МИН</b></div>
           <div class="warmup-bottom"><strong>${engine?'Двигатель работает':'Автозапуск StarLine'}</strong><button class="warmup-open" data-open="Прогревы">Открыть&nbsp; →</button></div>
         </section>
-        ${dashboardEvents()}
+        ${securitySummary()}\n        ${dashboardEvents()}
         <div class="dashboard-status"><span class="${apiConnected?'online':''}"></span>${escapeHtml(secureText)} · ${liveVehicle?'обновлено '+formatTime(liveVehicle.lastUpdate):'нет связи с автомобилем'}</div>
       </section>`;
+  }
+  function securitySummary(){
+    const n=v=>{const x=numericReading(v);return x===null?'—':String(Math.round(x*10)/10)};
+    const fuel=n(liveVehicle?.fuelLiters);
+    const cabin=n(liveVehicle?.cabinTemperature);
+    const engine=n(liveVehicle?.engineTemperature);
+    const battery=n(liveVehicle?.battery);
+    const updated=liveVehicle?.lastUpdate?formatTime(liveVehicle.lastUpdate):'Ожидание данных';
+    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">♧</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>⛽ Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>♧ Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>⚙ Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div><div><span>▣ АКБ</span><b>${battery==='—'?'—':battery+' В'}</b></div></div></section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
