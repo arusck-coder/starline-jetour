@@ -468,7 +468,7 @@ export default {
     }
     if(trackRoute) {
       const date=String(url.searchParams.get("date")||"");
-      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return json({error:"date must be YYYY-MM-DD"},400,allowed);
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return json({error:"date must be YYYY-MM-DD"},400,allowed);
       const offsetRaw=Number(url.searchParams.get("tzOffset")||0);
       const offset=Number.isFinite(offsetRaw)?Math.max(-840,Math.min(840,offsetRaw)):0;
       const [year,month,day]=date.split("-").map(Number);
