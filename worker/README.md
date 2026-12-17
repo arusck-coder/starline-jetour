@@ -13,9 +13,9 @@ Configure these as Cloudflare Worker **Secrets**, never as [vars] or committed f
 
 Set ALLOWED_ORIGIN to https://arusck-coder.github.io.
 
-## Hourly battery history (Cloudflare D1)
+## Hourly telemetry history (Cloudflare D1)
 
-The Worker collects the battery voltage once per hour using a Cron Trigger, even when the app is closed. It also stores a reading whenever the app requests /api/status. The last 30 days are retained; /api/battery-history?hours=24 returns hourly samples.
+The Worker collects battery voltage and engine temperature once per hour using a Cron Trigger, even when the app is closed. It also stores readings whenever the app requests /api/status. The last 30 days are retained; /api/battery-history?hours=24 returns hourly samples with `voltage` and `engineTemperature` fields.
 
 One-time Cloudflare setup:
 1. Create a D1 database named `jetour-battery-history`.
