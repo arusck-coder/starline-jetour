@@ -36,6 +36,20 @@ async function slResponse(response, stage) {
   if(!response.ok || Number(body?.state)!==1) throw Object.assign(new Error(stage),{stage});
   return body.desc;
 }
+async function readEventDescription(eventId) {
+  try {
+    const response=await fetchWithTimeout(`${STARLINE_API}/json/v3/library/events/${encodeURIComponent(eventId)}`);
+    if(!response.ok)return null;
+    const payload=await response.json();
+    if(Number(payload?.code)!==200)return null;
+    const item=Array.isArray(payload?.eventDescriptions)?payload.eventDescriptions.find(entry=>Number(entry.code)===Number(eventId)):null;
+    if(!item||typeof item.desc!=="string"||!item.desc.trim())return null;
+    return {description:item.desc.trim(),groupId:Number.isFinite(Number(item.group_id))?Number(item.group_id):null};
+  } catch(error) {
+    console.warn("StarLine event description unavailable",eventId,error?.message||"unknown error");
+    return null;
+  }
+}
 async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
   if(!deviceId)return [];
   const now=Math.floor(Date.now()/1000),start=now-lookbackHours*3600;
@@ -47,29 +61,25 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
     });
     const payload=await response.json();
     if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
-    const descriptions=new Map();
-    try {
-      const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/v3/library/events`);
-      const library=await libraryResponse.json();
-      const entries=Array.isArray(library?.eventDescriptions)?library.eventDescriptions:[];
-      for(const item of entries)descriptions.set(Number(item.code),{description:item.desc,groupId:item.group_id});
-    } catch(error) {
-      console.warn("StarLine event library unavailable",error?.message||"unknown error");
-    }
-    return payload.events.map(event=>{
+    const rawEvents=payload.events.map(event=>{
       const timestamp=Number(event.timestamp??event.ts);
       const eventId=Number(event.type??event.event_id??event.eventId);
       const rawGroup=Number(event.groupId??event.group_id);
-      const meta=descriptions.get(eventId);
       if(!Number.isFinite(timestamp)||!Number.isFinite(eventId))return null;
       const fallback=event.description??event.desc??event.name;
-      return {
-        eventKey:`${deviceId}:${timestamp}:${eventId}`,
-        timestamp,eventId,
-        groupId:Number.isFinite(rawGroup)?rawGroup:(meta?.groupId??null),
-        description:(typeof fallback==="string"&&fallback.trim())?fallback.trim():(meta?.description||`Событие StarLine №${eventId}`)
-      };
+      return {eventKey:`${deviceId}:${timestamp}:${eventId}`,timestamp,eventId,groupId:Number.isFinite(rawGroup)?rawGroup:null,description:typeof fallback==="string"&&fallback.trim()?fallback.trim():null};
     }).filter(Boolean);
+    const ids=[...new Set(rawEvents.filter(event=>!event.description).map(event=>event.eventId))];
+    const resolved=new Map();
+    // StarLine documents the per-ID endpoint as the canonical event-description lookup.
+    for(let i=0;i<ids.length;i+=10) {
+      const batch=await Promise.all(ids.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
+      for(const [id,meta] of batch)if(meta)resolved.set(id,meta);
+    }
+    return rawEvents.map(event=>{
+      const meta=resolved.get(event.eventId);
+      return {...event,groupId:event.groupId??meta?.groupId??null,description:event.description??meta?.description??`Событие StarLine №${event.eventId}`};
+    });
   } catch(error) {
     console.error("StarLine events fetch failed",error?.message||"unknown error");
     return [];
@@ -443,7 +453,16 @@ export default {
         // Refresh from StarLine on demand so the user does not have to wait for the hourly cron.
         const status=await getStatus(env,0);
         if(env.DB)await storeStarlineEvents(env,status._events);
-        const events=await readStoredEvents(env,url.searchParams.get("days"));
+        let events=await readStoredEvents(env,url.searchParams.get("days"));
+        // Backfill older generic rows from the official per-event description endpoint.
+        const unresolved=[...new Set(events.filter(event=>String(event.description||"").startsWith("Событие StarLine №")).map(event=>Number(event.eventId)).filter(Number.isFinite))].slice(0,80);
+        for(let i=0;i<unresolved.length;i+=10) {
+          const batch=await Promise.all(unresolved.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
+          for(const [id,meta] of batch)if(meta) {
+            await env.DB.prepare("UPDATE starline_events SET description=?,group_id=COALESCE(group_id,?) WHERE event_id=? AND description LIKE 'Событие StarLine №%'").bind(meta.description,meta.groupId,id).run();
+          }
+        }
+        if(unresolved.length)events=await readStoredEvents(env,url.searchParams.get("days"));
         return json({events,refreshedAt:new Date().toISOString()},200,allowed);
       } catch(error) {
         console.error("StarLine event refresh failed",error?.message||"unknown error");
