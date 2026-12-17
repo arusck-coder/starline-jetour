@@ -443,65 +443,18 @@
     }
 
 
-    /* Extend the event journal down to the top edge of the fixed tab bar */
-    @media(max-width:650px){
-      .dashboard-screen{min-height:calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}
-      .dashboard-events{
-        flex:1 1 auto!important;
-        min-height:250px!important;
-        display:flex!important;
-        flex-direction:column!important;
-        margin-top:12px!important;
-        margin-bottom:4px!important;
-        padding-bottom:14px!important;
-      }
-      .dashboard-event-empty{flex:1 1 auto!important;display:flex!important;align-items:flex-start!important}
-    }
 
-
-    /* Final iPhone viewport balance: larger vehicle, journal edge 1 mm above tabs */
-    @media(max-width:650px){
-      main.main{
-        height:100dvh!important;
-        min-height:100dvh!important;
-        overflow:hidden!important;
-        display:flex!important;
-        flex-direction:column!important;
-        padding-top:calc(4px + env(safe-area-inset-top))!important;
-        padding-bottom:calc(92px + env(safe-area-inset-bottom))!important;
-      }
-      #content{flex:1 1 0!important;height:0!important;min-height:0!important;overflow:hidden!important}
-      .dashboard-screen{
-        height:100%!important;
-        min-height:0!important;
-        max-height:100%!important;
-        display:flex!important;
-        flex-direction:column!important;
-        overflow:hidden!important;
-      }
-      .dashboard-car{
-        height:clamp(225px,29svh,270px)!important;
-        min-height:225px!important;
-        flex:0 0 auto!important;
-        margin:0 0 3px!important;
-        overflow:visible!important;
-      }
-      .dashboard-car img{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important}
-      .dashboard-actions{flex:0 0 auto!important;margin:0 2px 7px!important}
-      .dashboard-warmup{flex:0 0 auto!important;margin:0!important}
-      .dashboard-events{
-        flex:1 1 0!important;
-        min-height:0!important;
-        margin-top:10px!important;
-        margin-bottom:4px!important;
-        padding-bottom:10px!important;
-        overflow:hidden!important;
-      }
-      .dashboard-event-empty{flex:1 1 auto!important}
-    }
-    @media(max-width:650px) and (max-height:800px){
-      .dashboard-car{height:clamp(205px,27svh,235px)!important;min-height:205px!important}
-    }
+    .security-zones{margin:8px 0 10px;padding:12px 14px;border:1px solid #393c40;border-radius:22px;background:linear-gradient(145deg,#1b1d20,#101113);box-shadow:0 8px 20px #0006}
+    .security-zones-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:15px;font-weight:650}
+    .security-zones-head span{font-size:11px;font-weight:500;color:#858990}
+    .security-zone-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    .security-zone{min-width:0;display:flex;align-items:center;gap:6px;color:#c5c8cc;font-size:11px;line-height:1.2}
+    .security-zone i{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#777d84;box-shadow:0 0 0 3px #777d8418}
+    .security-zone.ok i{background:#65c98a;box-shadow:0 0 0 3px #65c98a20}
+    .security-zone.alert{color:#ff6969}
+    .security-zone.alert i{background:#ff4141;box-shadow:0 0 0 3px #ff414126}
+    .security-zone strong{display:block;font-size:11px;font-weight:600}
+    @media(max-width:650px){.security-zones{margin:7px 0 8px;padding:10px 11px}.security-zones-head{font-size:13px;margin-bottom:8px}.security-zone-list{gap:4px}.security-zone{font-size:10px;gap:5px}.security-zone strong{font-size:10px}}
 
 </style>
 </head>
@@ -701,6 +654,19 @@
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
   const car=`<img src="assets/jetour-cover.png" alt="Статичная 3D-иллюстрация Jetour X70 Plus" draggable="false">`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
+  function securityZones(){
+    const doors=liveVehicle?.doors;
+    const trunk=liveVehicle?.trunk;
+    const engine=liveVehicle?.engineRunning;
+    const doorOpen=Array.isArray(doors)?doors.map((v,i)=>v===true?['Передняя левая дверь','Передняя правая дверь','Задняя левая дверь','Задняя правая дверь'][i]||'Дверь открыта':null).filter(Boolean):doors===true?['Дверь открыта']:[];
+    const doorKnown=doors!==undefined&&doors!==null;
+    const trunkKnown=trunk!==undefined&&trunk!==null;
+    const doorLabel=doorOpen.length?doorOpen.join(', '):doorKnown?'Все двери закрыты':'Нет данных';
+    const trunkLabel=trunkKnown?(trunk===true?'Багажник открыт':'Багажник закрыт'):'Нет данных';
+    const engineLabel=engine===true?'Двигатель работает':engine===false?'Двигатель выключен':'Нет данных';
+    const zone=(label,value,alert,known)=>'<div class="security-zone '+(alert?'alert':known?'ok':'')+'"><i></i><div><strong>'+label+'</strong>'+value+'</div></div>';
+    return '<section class="security-zones"><div class="security-zones-head">Зоны охраны <span>'+(doorKnown&&trunkKnown&&engine!==null&&engine!==undefined?'Проверено':'Ожидание данных')+'</span></div><div class="security-zone-list">'+zone('Двери',doorLabel,doorOpen.length>0,doorKnown)+zone('Багажник',trunkLabel,trunk===true,trunkKnown)+zone('Двигатель',engineLabel,engine===true,engine!==null&&engine!==undefined)+'</div></section>';
+  }
   function overview(){
     const obd=obdReadings();
     const batteryValue=numericReading(liveVehicle?.battery);
@@ -739,6 +705,7 @@
           <button type="button" aria-label="Состояние дверей"><span><svg viewBox="0 0 32 32"><path d="M8 27V7l13-3v23zM21 27h5V9l-5-2M16 17h1"/></svg></span><b>${doorState===false?'Закрыты':'Двери'}</b></button>
           <button type="button" aria-label="Состояние багажника"><span><svg viewBox="0 0 32 32"><path d="M5 25l2-10 5-6h9l5 6 2 10zM9 15h14M11 25v-5h10v5M13 9l2-4h3l2 4"/></svg></span><b>Багажник</b></button>
         </div>
+        ${securityZones()}
         <nav class="dashboard-tabs">
           <button class="active" data-page="Обзор"><span>⌂</span>Главная</button>
           <button data-page="Карта"><span>♧</span></button>
