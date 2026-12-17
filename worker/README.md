@@ -1,6 +1,8 @@
 # Jetour Connect API Worker
 
-This Worker keeps StarLine credentials off the public GitHub Pages site. It currently exposes read-only status at GET /api/status.
+This Worker keeps StarLine credentials off the public GitHub Pages site.
+
+## Required Worker secrets
 
 Configure these as Cloudflare Worker **Secrets**, never as [vars] or committed files:
 - STARLINE_APP_ID
@@ -9,6 +11,16 @@ Configure these as Cloudflare Worker **Secrets**, never as [vars] or committed f
 - STARLINE_PASSWORD
 - APP_ACCESS_KEY (a long random private key used by the app)
 
-Set ALLOWED_ORIGIN to https://arusck-coder.github.io. Deploy with Wrangler after creating a Cloudflare Workers account. The frontend is not connected until the Worker URL and private access key are configured in the app.
+Set ALLOWED_ORIGIN to https://arusck-coder.github.io.
 
-The API flow follows StarLine's published auth examples. No credentials or response payloads are logged. Commands are intentionally not exposed yet; first validate read-only status.
+## Hourly battery history (Cloudflare D1)
+
+The Worker collects the battery voltage once per hour using a Cron Trigger, even when the app is closed. It also stores a reading whenever the app requests /api/status. The last 30 days are retained; /api/battery-history?hours=24 returns hourly samples.
+
+One-time Cloudflare setup:
+1. Create a D1 database named `jetour-battery-history`.
+2. Apply `migrations/0001_battery_readings.sql` using the D1 console or Wrangler.
+3. Copy the D1 database ID into the `[[d1_databases]]` binding in `wrangler.toml`, with binding name `DB`.
+4. Deploy the Worker with the existing secrets and the Cron Trigger from `wrangler.toml`.
+
+Until D1 is bound and the migration is applied, the hourly scheduled collector cannot persist readings. The normal StarLine status endpoint remains usable; the app falls back to local history.
