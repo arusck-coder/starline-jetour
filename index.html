@@ -479,7 +479,7 @@
     .security-progress i{height:7px;border-radius:8px;background:#7be4cb;box-shadow:0 0 8px #7be4cb20}
     .security-summary-status{display:flex;justify-content:space-between;gap:8px;color:#c3ccd5;font-size:13px;padding:0 0 11px;border-bottom:1px solid #ffffff20}
     .security-summary-status time{white-space:nowrap;color:#aab5bf}
-    .security-summary-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding-top:11px}
+    .security-summary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:11px}
     .security-summary-metrics>div{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center}
     .security-summary-metrics span{font-size:11px;color:#c2cbd4;white-space:nowrap}
     .security-summary-metrics b{font-size:17px;font-weight:650;color:#f2f4f6;white-space:nowrap}
@@ -757,9 +757,8 @@
     const fuel=n(liveVehicle?.fuelLiters);
     const cabin=n(liveVehicle?.cabinTemperature);
     const engine=n(liveVehicle?.engineTemperature);
-    const battery=n(liveVehicle?.battery);
     const updated=liveVehicle?.lastUpdate?formatTime(liveVehicle.lastUpdate):'Ожидание данных';
-    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">♧</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>⛽ Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>♧ Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>⚙ Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div><div><span>▣ АКБ</span><b>${battery==='—'?'—':battery+' В'}</b></div></div></section>`;
+    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">♧</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>⛽ Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>♧ Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>⚙ Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
