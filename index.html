@@ -470,7 +470,7 @@
     @media(max-width:650px){.dashboard-shortcuts{gap:7px!important;margin:0 2px 8px!important}.dashboard-shortcuts button,.dashboard-shortcut{min-height:68px;border-radius:17px;gap:3px;padding:5px 2px}.dashboard-shortcuts button span,.dashboard-shortcut span{width:25px;height:25px}.dashboard-shortcuts button span svg,.dashboard-shortcut span svg{width:19px;height:19px}.dashboard-shortcuts button b,.dashboard-shortcut b{font-size:10px}.dashboard-shortcut small{font-size:9px}}
 
 
-    .security-summary{margin-top:12px;padding:14px 16px 13px;border:1px solid #3c4651;border-radius:26px;background:linear-gradient(145deg,#202f3d,#17232f);box-shadow:0 10px 24px #0006}
+    .security-summary{margin-top:16px;padding:22px 20px 20px;min-height:190px;border:1px solid #3c4651;border-radius:28px;background:linear-gradient(145deg,#202f3d,#17232f);box-shadow:0 10px 24px #0006}
     .security-summary-head{display:flex;align-items:center;gap:10px;color:#f1f3f5}
     .security-summary-head strong{font-size:19px;font-weight:650}
     .security-summary-head>b{margin-left:auto;font-size:19px;font-weight:650}
@@ -482,9 +482,9 @@
     .security-summary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:11px}
     .security-summary-metrics>div{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center}
     .security-summary-metrics span{font-size:11px;color:#c2cbd4;white-space:nowrap}
-    .security-summary-metrics b{font-size:17px;font-weight:650;color:#f2f4f6;white-space:nowrap}
+    .security-summary-metrics b{font-size:30px;font-weight:650;color:#f2f4f6;white-space:nowrap;letter-spacing:-.7px}
     .security-summary-metrics>div:first-child b{color:#7be4cb}
-    @media(max-width:650px){.security-summary{margin-top:8px;padding:10px 11px 9px;border-radius:21px}.security-summary-head strong,.security-summary-head>b{font-size:15px}.security-shield{font-size:20px}.security-progress{margin:8px 0;gap:5px}.security-progress i{height:6px}.security-summary-status{font-size:10px;padding-bottom:8px}.security-summary-metrics{padding-top:8px;gap:3px}.security-summary-metrics span{font-size:9px}.security-summary-metrics b{font-size:13px}}
+    @media(max-width:650px){.security-summary{margin-top:12px;padding:17px 13px 15px;min-height:170px;border-radius:23px}.security-summary-head strong,.security-summary-head>b{font-size:15px}.security-shield{font-size:20px}.security-progress{margin:8px 0;gap:5px}.security-progress i{height:6px}.security-summary-status{font-size:10px;padding-bottom:8px}.security-summary-metrics{padding-top:8px;gap:3px}.security-summary-metrics span{font-size:9px}.security-summary-metrics b{font-size:23px}}
 
 
     /* Unified graphite visual language across dashboard cards */
@@ -875,15 +875,19 @@
   }
   function securitySummary(){
     const n=v=>{const x=numericReading(v);return x===null?'—':String(Math.round(x*10)/10)};
-    const fuel=n(liveVehicle?.fuelLiters),cabin=n(liveVehicle?.cabinTemperature),engine=n(liveVehicle?.engineTemperature);
+    const cabin=n(liveVehicle?.cabinTemperature),engine=n(liveVehicle?.engineTemperature);
+    const liters=numericReading(liveVehicle?.fuelLiters),percent=numericReading(liveVehicle?.fuelPercent);
+    const fuelForRange=liters!==null&&liters>=0?liters:percent!==null&&percent>=0&&percent<=100?57*percent/100:null;
+    const range=fuelForRange!==null?Math.round(fuelForRange*100/10.2):null;
+    const rangeText=range===null?'—':range.toLocaleString('ru-RU')+' км';
     const updated=liveVehicle?.lastUpdate?formatTime(liveVehicle.lastUpdate):'Ожидание данных';
     const icons={
       shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.9 8.2-7 10-4.1-1.8-7-5.3-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
-      fuel:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M3 21h14M7 7h6v5H7zM16 8h2l2 3v6a2 2 0 0 0 4 0v-5l-3-3"/></svg>',
       cabin:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5M3 14h18v5H3zM6 19v2m12-2v2M7 11h.01M17 11h.01"/></svg>',
+      range:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 1 1 18 0"/><path d="m12 13 5-5M5 17h14"/></svg>',
       engine:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-3h6l2 3h3v10H4zM2 12H4m16 0h2M8 6V4h3m4 0h2v2M8 13h8v3H8z"/></svg>'
     };
-    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны</strong><b>3 из 3</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Состояние получено':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>${icons.fuel}Топливо</span><b>${fuel==='—'?'—':fuel+' л'}</b></div><div><span>${icons.cabin}Салон</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>${icons.engine}Двигатель</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
+    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны и показатели</strong><b>${liveVehicle?'LIVE':'—'}</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Данные автомобиля':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>${icons.cabin}Температура салона</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>${icons.range}Запас хода</span><b>${rangeText}</b></div><div><span>${icons.engine}Температура двигателя</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
