@@ -259,6 +259,26 @@ async function readBatteryHistory(env, hours=24) {
   const result=await env.DB.prepare("SELECT hour_key AS hour, voltage, engine_temperature AS engineTemperature, recorded_at AS recordedAt FROM battery_readings WHERE hour_key >= ? ORDER BY hour_key DESC LIMIT 720").bind(since).all();
   return (result.results||[]).reverse();
 }
+
+async function createWarmupSession(env, duration) {
+  const id=crypto.randomUUID(), now=new Date().toISOString();
+  await env.DB.prepare("INSERT INTO warmup_sessions (id,status,requested_at,planned_minutes) VALUES (?,?,?,?)").bind(id,"requested",now,duration).run();
+  return {id,status:"requested",requestedAt:now,plannedMinutes:duration};
+}
+async function updateWarmupSessions(env, engineRunning, status) {
+  if(!env.DB||typeof engineRunning!=="boolean")return;
+  const now=new Date().toISOString();
+  if(engineRunning) {
+    await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,?), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE status='requested'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
+  } else {
+    await env.DB.prepare("UPDATE warmup_sessions SET status='finished', stopped_at=?, engine_temperature_end=?, battery_voltage_end=? WHERE status='running'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
+  }
+}
+async function readWarmupSessions(env) {
+  const result=await env.DB.prepare("SELECT id,status,requested_at AS requestedAt,started_at AS startedAt,stopped_at AS stoppedAt,planned_minutes AS plannedMinutes,engine_temperature_start AS engineTemperatureStart,engine_temperature_end AS engineTemperatureEnd,battery_voltage_start AS batteryVoltageStart,battery_voltage_end AS batteryVoltageEnd FROM warmup_sessions ORDER BY requested_at DESC LIMIT 100").all();
+  return result.results||[];
+}
+
 async function sendCommand(env, action) {
   const commands={
     signal:{type:"poke",value:1,capability:"poke"},
@@ -366,7 +386,9 @@ export default {
     const commandRoute=request.method==="POST"&&path==="/api/command";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
     const eventsRoute=request.method==="GET"&&path==="/api/events";
-    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute) return json({error:"Not found"},404,allowed);
+    const warmupsRoute=request.method==="GET"&&path==="/api/warmups";
+    const warmupStartRoute=request.method==="POST"&&path==="/api/warmup/start";
+    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
@@ -381,7 +403,7 @@ export default {
     }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -405,6 +427,7 @@ export default {
       const status=await getStatus(env,0);
       await storeTelemetryReading(env,status);
       await storeStarlineEvents(env,status._events);
+      await updateWarmupSessions(env,status.engineRunning,status);
     })());
   }
 };
