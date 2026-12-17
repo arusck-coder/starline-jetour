@@ -574,14 +574,21 @@
     .dashboard-events-head button{color:#c6b59e!important}
 
 
-    /* Keep card outlines understated and blended into the graphite surface */
-    .security-summary,.dashboard-shortcuts button,.dashboard-shortcut,.dashboard-warmup,.dashboard-events,.bottom-nav{
-      border-color:rgba(255,255,255,.10)!important;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 6px 18px rgba(0,0,0,.32)!important;
+
+    /* Remove visible outlines entirely; retain only soft separation by surface tone */
+    .security-summary,
+    .dashboard-shortcuts button,
+    .dashboard-shortcut,
+    .dashboard-warmup,
+    .dashboard-events,
+    .bottom-nav{
+      border:1px solid transparent!important;
+      outline:0!important;
+      box-shadow:0 8px 24px rgba(0,0,0,.24)!important;
     }
     .dashboard-shortcut.selected{
-      border-color:rgba(255,255,255,.16)!important;
-      box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 18px rgba(0,0,0,.32)!important;
+      border-color:transparent!important;
+      box-shadow:0 8px 24px rgba(0,0,0,.28)!important;
     }
 </style>
 </head>
