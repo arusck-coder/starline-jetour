@@ -104,7 +104,7 @@ async function readDeviceTrack(deviceId,cookie,begin,end) {
     method:"POST",
     headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
     body:JSON.stringify({begin,end,split_way:false,filtering:true})
-  });
+  },12000);
   let payload;
   try { payload=await response.json(); } catch { throw Object.assign(new Error("track_invalid_response"),{stage:"track_response"}); }
   if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.way)) {
