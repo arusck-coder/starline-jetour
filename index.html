@@ -226,7 +226,7 @@
     .dashboard-event-empty{padding:14px 0;color:#858990;font-size:13px}
     .comfort-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .comfort-page-item{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #343940;border-radius:16px;background:linear-gradient(145deg,#20252a,#14181c)}
-    .comfort-page-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#30251d;color:#e2b27e;font-size:23px}
+    .comfort-page-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#30251d;color:#e2b27e}.comfort-page-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.comfort-control-icon svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .comfort-page-item>div{display:grid;gap:4px;min-width:0;flex:1}
     .comfort-page-item b{font-size:14px}.comfort-page-item small{font-size:11px;color:#9298a0}
     .comfort-page-state{font-size:10px;color:#d9b18a;border:1px solid #594632;border-radius:99px;padding:5px 8px;white-space:nowrap}
@@ -959,29 +959,36 @@
     };
     return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны и показатели</strong><b>${liveVehicle?'LIVE':'—'}</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Данные автомобиля':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><b>${range===null?'—':range.toLocaleString('ru-RU')+' км'}</b></div><div><b><span class="metric-inline-icon">${icons.engine}</span>${engine==='—'?'—':engine+'°'}</b></div><div><b><span class="metric-inline-icon">${icons.cabin}</span>${cabin==='—'?'—':cabin+'°'}</b></div></div></section>`;
   }
-  function dashboardComfort(){
-    const items=[
-      {icon:'♨',title:'Подогрев сидений',detail:'Передние сиденья'},
-      {icon:'▤',title:'Обогрев зеркал',detail:'Наружные зеркала'},
-      {icon:'▱',title:'Обогрев лобового стекла',detail:'Полный обогрев'},
-      {icon:'◉',title:'Подогрев руля',detail:'Рулевое колесо'}
+  function comfortIcon(type){
+    const paths={
+      seat:'<path d="M8 4v9.5c0 1.4.8 2.2 2.2 2.2H17c1.7 0 2.8 1.2 2.8 2.8V21M8 13.5h8.5c1.7 0 2.5 1 2.5 2.5M8 16v5M5 21h16"/>',
+      mirrors:'<path d="M12 9 9 6H5L3 11v5h5l4-4M12 9l3-3h4l2 5v5h-5l-4-4M8 16l-2 5M16 16l2 5"/>',
+      windshield:'<path d="M4 17 6.5 6.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L20 17M4 17h16M7 20h10M9 9l-1 4M13 8l-1 6M17 9l-1 4"/>',
+      steering:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.8 8.5 9.8 11M20.2 8.5 14.2 11M12 14.5V21"/>'
+    };
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+paths[type]+'</svg>';
+  }
+  function comfortItems(){
+    return [
+      {icon:'seat',title:'Подогрев сидений',detail:'Передние сиденья'},
+      {icon:'mirrors',title:'Обогрев зеркал',detail:'Наружные зеркала'},
+      {icon:'windshield',title:'Обогрев лобового стекла',detail:'Полный обогрев'},
+      {icon:'steering',title:'Подогрев руля',detail:'Рулевое колесо'}
     ];
+  }
+  function dashboardComfort(){
+    const items=comfortItems();
     return `<section class="dashboard-comfort" data-open="Комфорт" role="button" tabindex="0" aria-label="Открыть блок комфорта">
       <div class="dashboard-comfort-head"><div><h3>Блок комфорта</h3><p>Климатические функции автомобиля</p></div><span class="comfort-soon">В разработке</span></div>
-      <div class="comfort-controls">${items.map(item=>`<div class="comfort-control" aria-disabled="true"><span class="comfort-control-icon">${item.icon}</span><span class="comfort-control-copy"><b>${item.title}</b><small>${item.detail}</small></span><span class="comfort-lock" aria-label="Пока недоступно">⌑</span></div>`).join('')}</div>
+      <div class="comfort-controls">${items.map(item=>`<div class="comfort-control" aria-disabled="true"><span class="comfort-control-icon">${comfortIcon(item.icon)}</span><span class="comfort-control-copy"><b>${item.title}</b><small>${item.detail}</small></span><span class="comfort-lock" aria-label="Пока недоступно">⌑</span></div>`).join('')}</div>
       <div class="comfort-note">Управление появится после проверки поддержки команд автомобилем и StarLine.</div>
     </section>`;
   }
   function comfortPage(){
-    const items=[
-      {icon:'♨',title:'Подогрев сидений',detail:'Передние сиденья'},
-      {icon:'▤',title:'Обогрев зеркал',detail:'Наружные зеркала'},
-      {icon:'▱',title:'Обогрев лобового стекла',detail:'Полный обогрев'},
-      {icon:'◉',title:'Подогрев руля',detail:'Рулевое колесо'}
-    ];
+    const items=comfortItems();
     return `<div class="screen-grid" style="grid-template-columns:1fr"><section class="screen-card">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="secondary" data-back aria-label="Назад">←</button><div><h2 style="margin:0">Блок комфорта</h2><p class="muted" style="margin:4px 0 0">Управление обогревами Jetour X70 Plus</p></div></div>
-      <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${item.icon}</span><div><b>${item.title}</b><small>${item.detail}</small></div><span class="comfort-page-state">Недоступно</span></div>`).join('')}</div>
+      <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${comfortIcon(item.icon)}</span><div><b>${item.title}</b><small>${item.detail}</small></div><span class="comfort-page-state">Недоступно</span></div>`).join('')}</div>
       <p class="hint" style="margin-top:16px">Панель подготовлена. Перед включением функций нужно подтвердить поддержку команд автомобилем и доступность через StarLine или штатный интерфейс. Пока команды не отправляются.</p>
     </section></div>`;
   }
