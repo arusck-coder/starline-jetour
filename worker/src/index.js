@@ -1,7 +1,7 @@
 const STARLINE_ID = "https://id.starline.ru/apiV3";
 const STARLINE_API = "https://developer.starline.ru";
 
-async function fetchWithTimeout(input, init={}, timeoutMs=7000) {
+async function fetchWithTimeout(input, init={}, timeoutMs=4000) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try {
