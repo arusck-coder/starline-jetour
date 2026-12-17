@@ -410,6 +410,30 @@ export default {
         return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
       }
     }
+    if(warmupsRoute) {
+      try { return json({sessions:await readWarmupSessions(env)},200,allowed); }
+      catch(error) { console.error("Warmup history read failed",error?.message||"unknown error"); return json({error:"Warmup history storage is not configured"},503,allowed); }
+    }
+    if(warmupStartRoute) {
+      let warmupBody;
+      try { warmupBody=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
+      const duration=Number(warmupBody?.duration);
+      if(!Number.isInteger(duration)||duration<5||duration>60) return json({error:"Duration must be an integer from 5 to 60 minutes"},400,allowed);
+      try {
+        // Verify the D1 table before sending any command to the vehicle.
+        await readWarmupSessions(env);
+        const status=await getStatus(env,0);
+        if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
+        if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
+        if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
+        const command=await sendCommand(env,"start");
+        const session=await createWarmupSession(env,duration);
+        return json({accepted:true,command,session},200,allowed);
+      } catch(error) {
+        const stage=typeof error?.stage==="string"?error.stage:"warmup_start";
+        return json({error:"Warmup start failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
+      }
+    }
     let body;
     try { body=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
     if(!["signal","arm","disarm","start"].includes(body?.action)) return json({error:"Unsupported command"},400,allowed);
