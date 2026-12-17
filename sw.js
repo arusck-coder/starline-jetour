@@ -1,4 +1,4 @@
-const CACHE = 'jetour-connect-shell-v13';
+const CACHE = 'jetour-connect-shell-v14';
 const SHELL = [
   './',
   './index.html',
