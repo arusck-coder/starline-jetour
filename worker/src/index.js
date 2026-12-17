@@ -206,14 +206,17 @@ async function getStatus(env, timezoneOffset=0) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
-async function storeBatteryReading(env, status) {
+async function storeTelemetryReading(env, status) {
   if(!env.DB) throw new Error("D1 database binding DB is not configured");
-  const voltage=Number(status?.battery);
-  if(!Number.isFinite(voltage)||voltage<5||voltage>20) return false;
+  const rawVoltage=Number(status?.battery);
+  const rawEngineTemperature=Number(status?.engineTemperature);
+  const voltage=Number.isFinite(rawVoltage)&&rawVoltage>=5&&rawVoltage<=20?Number(rawVoltage.toFixed(2)):null;
+  const engineTemperature=Number.isFinite(rawEngineTemperature)&&rawEngineTemperature>=-50&&rawEngineTemperature<=200?Number(rawEngineTemperature.toFixed(1)):null;
+  if(voltage===null&&engineTemperature===null) return false;
   const now=new Date();
   const hourKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),now.getUTCHours())).toISOString();
-  await env.DB.prepare("INSERT INTO battery_readings (hour_key, voltage, recorded_at) VALUES (?, ?, ?) ON CONFLICT(hour_key) DO UPDATE SET voltage=excluded.voltage, recorded_at=excluded.recorded_at")
-    .bind(hourKey,Number(voltage.toFixed(2)),now.toISOString()).run();
+  await env.DB.prepare("INSERT INTO battery_readings (hour_key, voltage, engine_temperature, recorded_at) VALUES (?, ?, ?, ?) ON CONFLICT(hour_key) DO UPDATE SET voltage=COALESCE(excluded.voltage, battery_readings.voltage), engine_temperature=COALESCE(excluded.engine_temperature, battery_readings.engine_temperature), recorded_at=excluded.recorded_at")
+    .bind(hourKey,voltage,engineTemperature,now.toISOString()).run();
   const cutoff=new Date(Date.now()-30*24*60*60*1000).toISOString();
   await env.DB.prepare("DELETE FROM battery_readings WHERE hour_key < ?").bind(cutoff).run();
   return true;
@@ -222,7 +225,7 @@ async function readBatteryHistory(env, hours=24) {
   if(!env.DB) throw new Error("D1 database binding DB is not configured");
   const bounded=Math.max(1,Math.min(720,Number(hours)||24));
   const since=new Date(Date.now()-bounded*60*60*1000).toISOString();
-  const result=await env.DB.prepare("SELECT hour_key AS hour, voltage, recorded_at AS recordedAt FROM battery_readings WHERE hour_key >= ? ORDER BY hour_key DESC LIMIT 720").bind(since).all();
+  const result=await env.DB.prepare("SELECT hour_key AS hour, voltage, engine_temperature AS engineTemperature, recorded_at AS recordedAt FROM battery_readings WHERE hour_key >= ? ORDER BY hour_key DESC LIMIT 720").bind(since).all();
   return (result.results||[]).reverse();
 }
 async function sendCommand(env, action) {
@@ -342,7 +345,7 @@ export default {
     }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeBatteryReading(env,status); } catch(error) { console.error("Battery history write failed",error?.message||"unknown error"); } } return json(status,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); } catch(error) { console.error("Battery history write failed",error?.message||"unknown error"); } } return json(status,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
