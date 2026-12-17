@@ -5,7 +5,11 @@ async function fetchWithTimeout(input, init={}, timeoutMs=4000) {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),timeoutMs);
   try {
-    return await fetch(input,{...init,signal:controller.signal});
+    const response=await fetch(input,{...init,signal:controller.signal});
+    // Keep the timeout active while reading the body too. fetch() can resolve
+    // when headers arrive even if the response body stalls (notably on mobile networks).
+    const body=await response.arrayBuffer();
+    return new Response(body,{status:response.status,statusText:response.statusText,headers:response.headers});
   } finally {
     clearTimeout(timer);
   }
