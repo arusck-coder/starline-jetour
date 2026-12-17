@@ -827,7 +827,7 @@
     const fuelLiters=numericReading(liveVehicle?.fuelLiters);
     const fuelLabel=fuelLiters!==null?fuelLiters.toLocaleString('ru-RU',{maximumFractionDigits:1})+' л':percent!==null?Math.round(57*percent/100)+' л':'— л';
     const fuelLitersForRange=fuelLiters!==null&&fuelLiters>=0?fuelLiters:percent!==null?57*percent/100:null;
-    const range=fuelLitersForRange!==null?fuelLitersForRange*10:null;
+    const range=fuelLitersForRange!==null?fuelLitersForRange*100/10.2:null;
     const rangeText=range!==null?Math.round(range).toLocaleString('ru-RU')+' км':'— км';
     const engine=liveVehicle?.engineRunning===true;
     const armed=liveVehicle?.armed===true;
@@ -842,7 +842,7 @@
           <button class="dashboard-refresh" id="refresh-status" type="button" aria-label="Обновить данные">↻</button>
         </div>
         <div class="dashboard-range">
-          <div class="range-caption">♧ &nbsp;запас хода · расход 10 л/100 км</div>
+          <div class="range-caption">♧ &nbsp;запас хода · расход 10,2 л/100 км</div>
           <div class="range-value">${rangeText}</div>
           <div class="dashboard-battery"><span class="battery-label">▣ &nbsp;АКБ</span><strong>${battery}</strong><i class="battery-bars">${Array.from({length:5},(_,i)=>'<b class="'+(i<batteryLevel?'filled':'')+'"></b>').join('')}</i></div>
         </div>
