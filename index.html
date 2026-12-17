@@ -234,12 +234,10 @@
     .comfort-temp-button{width:58px;height:58px;border:1px solid #484d52;border-radius:50%;background:#383d42;color:#f4f2ee;font-size:30px}
     .comfort-temp-value{text-align:center;min-width:88px;font-size:46px;font-weight:350;letter-spacing:-2px;font-variant-numeric:tabular-nums}
     .comfort-temp-value small{display:block;font-size:11px;letter-spacing:.04em;color:#9da1a7}
-    .comfort-mode{display:flex;gap:8px;margin-top:16px}
-    .comfort-mode button{flex:1;padding:11px 8px;border:1px solid #444a50;border-radius:12px;background:#1a1e22;color:#b9bdc2;font-size:12px}
-    .comfort-mode button.active{background:#392b20;border-color:#956d4b;color:#f0c79d}
-    .comfort-climate-hint{margin:12px 0 0;color:#969ba1;font-size:11px;line-height:1.45}
+    .comfort-auto-label{font-size:12px;letter-spacing:.12em;color:#e4b887;font-weight:700}
+        .comfort-climate-hint{margin:12px 0 0;color:#969ba1;font-size:11px;line-height:1.45}
     .comfort-page-grid .comfort-page-item{min-height:82px}
-    @media(max-width:650px){.comfort-temperature{gap:7px}.comfort-temp-button{width:52px;height:52px}.comfort-temp-value{font-size:42px}.comfort-mode button{font-size:11px;padding:10px 4px}}
+    @media(max-width:650px){.comfort-temperature{gap:7px}.comfort-temp-button{width:52px;height:52px}.comfort-temp-value{font-size:42px}}
     .comfort-page-grid{display;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .comfort-page-item{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #343940;border-radius:16px;background:linear-gradient(145deg,#20252a,#14181c)}
     .comfort-page-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#30251d;color:#e2b27e}.comfort-page-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.comfort-control-icon svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -1009,10 +1007,9 @@
     return `<div class="screen-grid" style="grid-template-columns:1fr"><section class="screen-card">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="secondary" data-back aria-label="Назад">←</button><div><h2 style="margin:0">Умный комфорт</h2><p class="muted" style="margin:4px 0 0">Климат и обогревы Jetour X70 Plus</p></div></div>
       <div class="comfort-climate">
-        <div class="comfort-climate-head"><div><b>Температура в салоне</b><small>Желаемая температура</small></div><button class="comfort-switch ${comfortSettings.enabled?'active':''}" data-comfort-action="toggle-climate" aria-label="Включить климат"><i></i></button></div>
+        <div class="comfort-climate-head"><div><b>Температура в салоне</b><small>Желаемая температура</small></div><div style="display:flex;align-items:center;gap:9px"><span class="comfort-auto-label">AUTO</span><button class="comfort-switch ${comfortSettings.enabled?'active':''}" data-comfort-action="toggle-climate" aria-label="Включить или выключить режим AUTO"><i></i></button></div></div>
         <div class="comfort-temperature"><button class="comfort-temp-button" data-comfort-action="temp-down" aria-label="Уменьшить температуру">−</button><div class="comfort-temp-value">${comfortSettings.temperature}°<small>ЦЕЛЕВАЯ ТЕМПЕРАТУРА</small></div><button class="comfort-temp-button" data-comfort-action="temp-up" aria-label="Увеличить температуру">+</button></div>
-        <div class="comfort-mode"><button class="${comfortSettings.mode==='auto'?'active':''}" data-comfort-mode="auto">AUTO</button><button class="${comfortSettings.mode==='heat'?'active':''}" data-comfort-mode="heat">Обогрев</button><button class="${comfortSettings.mode==='manual'?'active':''}" data-comfort-mode="manual">Ручной</button></div>
-        <p class="comfort-climate-hint">Выберите температуру и режим работы климатической системы.</p>
+        <p class="comfort-climate-hint">Установите желаемую температуру и включите или выключите автоматический режим климат-контроля.</p>
       </div>
       <h3 style="font-size:16px;margin:20px 0 11px">Обогревы</h3>
       <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${comfortIcon(item.icon)}</span><div><b>${item.title}</b><small>${item.detail}</small></div><button class="comfort-switch ${comfortSettings[item.icon]?'active':''}" data-comfort-action="toggle-${item.icon}" aria-label="${item.title}"><i></i></button></div>`).join('')}</div>
@@ -1115,8 +1112,6 @@
       else if(name.startsWith('toggle-')){const key=name.slice(7);comfortSettings[key]=!comfortSettings[key]}
       saveComfortSettings();render();return;
     }
-    const mode=e.target.closest('[data-comfort-mode]');
-    if(mode){comfortSettings.mode=mode.dataset.comfortMode;saveComfortSettings();render();return}
   });
   document.addEventListener('change',e=>{if(e.target?.id==='garage-start-mileage'){const value=e.target.value.trim();if(value===''||(!Number.isFinite(Number(value))||Number(value)<0)){localStorage.removeItem(garageStartMileageKey)}else{localStorage.setItem(garageStartMileageKey,String(Math.round(Number(value))))}render();}});
   document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){setTab(p.dataset.page);return}if(e.target.closest('[data-back],#back-button')){goBack();return}const open=e.target.closest('[data-open]');if(open){setPage(open.dataset.open);return}const ch=e.target.closest('[data-chart]');if(ch){pageStack.push(current);showPage('График:'+ch.dataset.chart,false);if(ch.dataset.chart==='battery'||ch.dataset.chart==='engine')syncBatteryHistory().then(()=>{if(current==='График:'+ch.dataset.chart)render()});return}const cmd=e.target.closest('[data-command]');if(cmd){const actions={'Охрана':'arm','Снять':'disarm','Запуск':'start','Сигнал':'signal'};const action=actions[cmd.dataset.command];if(!action){toast('Эта команда пока недоступна.');return}if(!apiConnected||!liveVehicle){toast('Сначала подключите StarLine и обновите статус.');return}if(liveVehicle.online!==true){toast('По данным StarLine автомобиль сейчас офлайн.');return}const prompts={arm:'Поставить автомобиль на охрану?',disarm:'Снять автомобиль с охраны?',start:'Запустить двигатель дистанционно? Убедитесь, что автомобиль находится на открытом, хорошо проветриваемом месте.',signal:'Подать сигнал автомобилю сейчас?'};if(!window.confirm(prompts[action]))return;cmd.disabled=true;fetch(workerUrl+'/api/command',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({action})}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.providerMessage||data.error||'Ошибка '+response.status);toast('Команда принята StarLine. Проверьте обновлённый статус автомобиля.')}).catch(error=>toast('Не удалось отправить команду: '+error.message)).finally(()=>{cmd.disabled=false});return}if(e.target.id==='start-warmup'){
