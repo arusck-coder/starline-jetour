@@ -367,7 +367,7 @@ export default {
       const missing=required.filter(name=>!env[name]);
       if(missing.length) throw new Error("Missing required StarLine Worker secrets");
       const status=await getStatus(env,0);
-      await storeBatteryReading(env,status);
+      await storeTelemetryReading(env,status);
     })());
   }
 };
