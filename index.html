@@ -550,6 +550,29 @@
     .dashboard-car.engine-running img{filter:grayscale(1) brightness(.88) contrast(1.12) drop-shadow(0 22px 24px #000b)}
     @media(max-width:650px){.vehicle-lights .front-lights{left:9%;top:48%;width:15%;height:14%}.vehicle-lights .rear-lights{right:10%;top:43%;width:20%;height:10%}}
 
+
+    /* Keep the established graphite + mint palette; make only interface glyphs metallic */
+    .dashboard-shortcuts button span,.dashboard-shortcut span,.bottom-nav button span{
+      color:#c9cdd1!important;
+      filter:none!important;
+      text-shadow:0 1px 0 #ffffff35,0 2px 3px #000b;
+    }
+    .dashboard-shortcuts button span svg,.dashboard-shortcut span svg,.bottom-nav button span svg{
+      stroke:#c9cdd1!important;
+      fill:none!important;
+      filter:drop-shadow(0 1px 0 #ffffff55) drop-shadow(0 2px 2px #000c);
+    }
+    .security-shield{color:#7be4cb!important;filter:none!important}
+    .security-shield svg{stroke:#7be4cb!important;filter:drop-shadow(0 1px 1px #7be4cb35)}
+    .security-summary-metrics span svg{stroke:#7be4cb!important;filter:drop-shadow(0 1px 1px #7be4cb25)}
+    .security-progress i{background:#7be4cb!important;box-shadow:0 0 7px #7be4cb25!important}
+    .security-summary-metrics>div:first-child b{color:#7be4cb!important}
+    .dashboard-shortcut.selected{border-color:#59615d!important}
+    .dashboard-shortcut.selected span{color:#d8dcdf!important}
+    .dashboard-shortcut.selected small{color:#7be4cb!important}
+    .dashboard-shortcut.unlocked span,.dashboard-shortcut.unlocked small{color:#ff7777!important}
+    .dashboard-events-head button{color:#c6b59e!important}
+
 </style>
 </head>
 <body>
