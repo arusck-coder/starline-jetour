@@ -480,7 +480,7 @@
     .security-summary-status{display:flex;justify-content:space-between;gap:8px;color:#c3ccd5;font-size:13px;padding:0 0 11px;border-bottom:1px solid #ffffff20}
     .security-summary-status time{white-space:nowrap;color:#aab5bf}
     .security-summary-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:11px}
-    .security-summary-metrics>div{min-width:0;display:flex;flex-direction:column;gap:4px;align-items:center}
+    .security-summary-metrics>div{min-width:0;display:flex;align-items:center;justify-content:center}.security-summary-metrics b{display:inline-flex;align-items:center;justify-content:center;gap:5px}.metric-inline-icon{display:inline-flex;align-items:center}.metric-inline-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
     .security-summary-metrics span{font-size:11px;color:#c2cbd4;white-space:nowrap}
     .security-summary-metrics b{font-size:30px;font-weight:650;color:#f2f4f6;white-space:nowrap;letter-spacing:-.7px}
     .security-summary-metrics>div:first-child b{color:#7be4cb}
@@ -887,7 +887,7 @@
       range:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17a9 9 0 1 1 18 0"/><path d="m12 13 5-5M5 17h14"/></svg>',
       engine:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h3l2-3h6l2 3h3v10H4zM2 12H4m16 0h2M8 6V4h3m4 0h2v2M8 13h8v3H8z"/></svg>'
     };
-    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны и показатели</strong><b>${liveVehicle?'LIVE':'—'}</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Данные автомобиля':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><span>${icons.cabin}Температура салона</span><b>${cabin==='—'?'—':cabin+' °C'}</b></div><div><span>${icons.range}Запас хода</span><b>${rangeText}</b></div><div><span>${icons.engine}Температура двигателя</span><b>${engine==='—'?'—':engine+' °C'}</b></div></div></section>`;
+    return `<section class="security-summary"><div class="security-summary-head"><span class="security-shield">${icons.shield}</span><strong>Зоны охраны и показатели</strong><b>${liveVehicle?'LIVE':'—'}</b></div><div class="security-progress"><i></i><i></i><i></i></div><div class="security-summary-status"><span>${liveVehicle?'Данные автомобиля':'Ожидание данных StarLine'}</span><time>${updated}</time></div><div class="security-summary-metrics"><div><b>${range===null?'—':range.toLocaleString('ru-RU')+' км'}</b></div><div><b><span class="metric-inline-icon">${icons.engine}</span>${engine==='—'?'—':engine+'°'}</b></div><div><b><span class="metric-inline-icon">${icons.cabin}</span>${cabin==='—'?'—':cabin+'°'}</b></div></div></section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
