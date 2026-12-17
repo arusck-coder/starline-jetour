@@ -224,6 +224,13 @@
     .dashboard-event-icon{width:25px;height:25px;display:grid;place-items:center;color:#c9a17b;font-size:17px}
     .dashboard-event-text{font-size:14px;color:#e8e8e9;min-width:0;overflow-wrap:anywhere}
     .dashboard-event-empty{padding:14px 0;color:#858990;font-size:13px}
+    .comfort-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .comfort-page-item{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #343940;border-radius:16px;background:linear-gradient(145deg,#20252a,#14181c)}
+    .comfort-page-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#30251d;color:#e2b27e;font-size:23px}
+    .comfort-page-item>div{display:grid;gap:4px;min-width:0;flex:1}
+    .comfort-page-item b{font-size:14px}.comfort-page-item small{font-size:11px;color:#9298a0}
+    .comfort-page-state{font-size:10px;color:#d9b18a;border:1px solid #594632;border-radius:99px;padding:5px 8px;white-space:nowrap}
+    @media(max-width:650px){.comfort-page-grid{grid-template-columns:1fr}.comfort-page-item{padding:13px}.comfort-page-item b{font-size:13px}}
     .dashboard-status{display:flex;align-items:center;gap:8px;color:#777d84;font-size:11px;padding:14px 8px}
     .dashboard-status>span{width:7px;height:7px;border-radius:50%;background:#d39b55}
     .dashboard-status>span.online{background:#43d56b;box-shadow:0 0 8px #43d56b}
@@ -655,17 +662,17 @@
     .comfort-lock{color:#777d84;font-size:16px}
     .comfort-note{margin-top:9px;color:#858990;font-size:10px;line-height:1.35}
     @media(max-width:650px){
-      .dashboard-bottom-grid{grid-template-columns:minmax(0,1fr);gap:9px;margin-top:9px}
-      .dashboard-bottom-grid>.dashboard-events,.dashboard-bottom-grid>.dashboard-comfort{padding:12px 13px 9px;border-radius:18px}
-      .dashboard-comfort-head{margin-bottom:7px}
-      .dashboard-comfort-head h3{font-size:13px}
-      .dashboard-comfort-head p{font-size:10px}
-      .comfort-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-      .comfort-control{gap:6px;padding:8px 6px;border-radius:11px}
-      .comfort-control-icon{width:25px;height:25px;font-size:14px}
-      .comfort-control-copy b{font-size:10px}
+      .dashboard-bottom-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
+      .dashboard-bottom-grid>.dashboard-events,.dashboard-bottom-grid>.dashboard-comfort{padding:10px 9px 8px;border-radius:16px}
+      .dashboard-comfort-head{display:block;margin-bottom:7px}
+      .dashboard-comfort-head h3{font-size:12px}
+      .dashboard-comfort-head p{font-size:9px}
+      .comfort-controls{grid-template-columns:minmax(0,1fr);gap:5px}
+      .comfort-control{gap:5px;padding:7px 5px;border-radius:10px}
+      .comfort-control-icon{width:22px;height:22px;font-size:13px}
+      .comfort-control-copy b{font-size:9px}
       .comfort-control-copy small{font-size:8px}
-      .comfort-note{font-size:9px;margin-top:7px}
+      .comfort-note{font-size:8px;margin-top:6px}
     }
 
   </style>
@@ -860,7 +867,7 @@
     const navIcons={Обзор:'<svg viewBox="0 0 32 32"><path d="M3 20l2-7 5-5h12l5 5 2 7v4h-3a4 4 0 0 1-8 0h-4a4 4 0 0 1-8 0H3z"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="24" r="3"/></svg>',Телеметрия:'<svg viewBox="0 0 32 32"><path d="M2 17h6l4-11 7 22 5-14 3 3h3"/></svg>',События:'<svg viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 1-10 5"/><path d="M5 4v7h7M16 9v8l5 3"/></svg>',Гараж:'<svg viewBox="0 0 32 32"><path d="M4 13h24v15H4zM2 13l14-9 14 9M12 28v-9h8v9"/></svg>',Настройки:'<svg viewBox="0 0 32 32"><path d="M13 3h6l1 4 3 2 4-1 3 5-3 3v4l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-4l-3-3 3-5 4 1 3-2z"/><circle cx="16" cy="17" r="5"/></svg>'};
     mobile.innerHTML=mobilePages.map(([name,icon,label])=>`<button type="button" data-page="${name}" class="${name===activeMobilePage?'active':''}" aria-current="${name===activeMobilePage?'page':'false'}"><span>${navIcons[name]}</span><b>${label}</b></button>`).join('');
   }
-  function titleFor(name){return name==='Обзор'?'Мой автомобиль':name.startsWith('График:')?hourly[name.slice(7)].title:name}
+  function titleFor(name){return name==='Комфорт'?'Блок комфорта':name==='Обзор'?'Мой автомобиль':name.startsWith('График:')?hourly[name.slice(7)].title:name}
   function showPage(name,remember){if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();window.scrollTo({top:0,behavior:'smooth'})}
   function setPage(name){showPage(name,true)}
   function setTab(name){pageStack.length=0;showPage(name,false)}
@@ -959,11 +966,24 @@
       {icon:'▱',title:'Обогрев лобового стекла',detail:'Полный обогрев'},
       {icon:'◉',title:'Подогрев руля',detail:'Рулевое колесо'}
     ];
-    return `<section class="dashboard-comfort">
+    return `<section class="dashboard-comfort" data-open="Комфорт" role="button" tabindex="0" aria-label="Открыть блок комфорта">
       <div class="dashboard-comfort-head"><div><h3>Блок комфорта</h3><p>Климатические функции автомобиля</p></div><span class="comfort-soon">В разработке</span></div>
       <div class="comfort-controls">${items.map(item=>`<div class="comfort-control" aria-disabled="true"><span class="comfort-control-icon">${item.icon}</span><span class="comfort-control-copy"><b>${item.title}</b><small>${item.detail}</small></span><span class="comfort-lock" aria-label="Пока недоступно">⌑</span></div>`).join('')}</div>
       <div class="comfort-note">Управление появится после проверки поддержки команд автомобилем и StarLine.</div>
     </section>`;
+  }
+  function comfortPage(){
+    const items=[
+      {icon:'♨',title:'Подогрев сидений',detail:'Передние сиденья'},
+      {icon:'▤',title:'Обогрев зеркал',detail:'Наружные зеркала'},
+      {icon:'▱',title:'Обогрев лобового стекла',detail:'Полный обогрев'},
+      {icon:'◉',title:'Подогрев руля',detail:'Рулевое колесо'}
+    ];
+    return `<div class="screen-grid" style="grid-template-columns:1fr"><section class="screen-card">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="secondary" data-back aria-label="Назад">←</button><div><h2 style="margin:0">Блок комфорта</h2><p class="muted" style="margin:4px 0 0">Управление обогревами Jetour X70 Plus</p></div></div>
+      <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${item.icon}</span><div><b>${item.title}</b><small>${item.detail}</small></div><span class="comfort-page-state">Недоступно</span></div>`).join('')}</div>
+      <p class="hint" style="margin-top:16px">Панель подготовлена. Перед включением функций нужно подтвердить поддержку команд автомобилем и доступность через StarLine или штатный интерфейс. Пока команды не отправляются.</p>
+    </section></div>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
@@ -1050,7 +1070,7 @@
   function initTrackMap(){const el=document.getElementById('track-map');if(!el||!window.L)return false;if(!starlineTrackMap){starlineTrackMap=L.map(el,{zoomControl:true}).setView([55.751244,37.618423],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(starlineTrackMap);starlineTrackLayer=L.featureGroup().addTo(starlineTrackMap)}setTimeout(()=>starlineTrackMap.invalidateSize(),100);return true}
   async function loadStarlineTrack(){if(trackRequest)return trackRequest;const date=document.querySelector('#track-date')?.value||localDateValue(),message=document.querySelector('#track-message'),button=document.querySelector('#load-track');if(!apiKey){if(message)message.textContent='Сначала подключите StarLine в настройках.';return}if(button)button.disabled=true;if(message)message.textContent='Запрашиваем GPS-трек у StarLine…';trackRequest=(async()=>{try{const url=new URL(workerUrl+'/api/track');url.searchParams.set('date',date);url.searchParams.set('tzOffset',String(new Date().getTimezoneOffset()));const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000);let response,data;try{response=await fetch(url,{headers:{Authorization:'Bearer '+apiKey},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}))}finally{clearTimeout(timer)}if(!response.ok)throw new Error(data.providerMessage||data.error||'Ошибка '+response.status);if(!initTrackMap())throw new Error('Не загрузилась библиотека карты. Проверьте интернет и обновите страницу.');starlineTrackLayer.clearLayers();const bounds=[];let points=0;for(const trip of (data.way||[])){const nodes=Array.isArray(trip.nodes)?trip.nodes:[];const latlngs=nodes.map(n=>[Number(n.x),Number(n.y)]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180);if(latlngs.length){L.polyline(latlngs,{color:'#00d98b',weight:5,opacity:.9}).addTo(starlineTrackLayer);bounds.push(...latlngs);points+=latlngs.length;const start=L.circleMarker(latlngs[0],{radius:7,color:'#fff',weight:2,fillColor:'#00b978',fillOpacity:1}).bindPopup('Начало поездки').addTo(starlineTrackLayer);const end=L.circleMarker(latlngs[latlngs.length-1],{radius:7,color:'#fff',weight:2,fillColor:'#ffbd45',fillOpacity:1}).bindPopup('Конец поездки').addTo(starlineTrackLayer)}}if(bounds.length)starlineTrackMap.fitBounds(bounds,{padding:[28,28],maxZoom:16});else starlineTrackMap.setView([55.751244,37.618423],5);const km=(Number(data.mileage)||0)/1000,mins=Math.round((Number(data.movingTime)||0)/60),fmtTime=m=>m>=60?Math.floor(m/60)+' ч '+m%60+' мин':m+' мин';const summary=document.querySelector('#track-summary');if(summary)summary.innerHTML='<div class="screen-card"><small class="muted">Пробег</small><b style="display:block;font-size:20px;margin-top:4px">'+km.toLocaleString('ru-RU',{maximumFractionDigits:1})+' км</b></div><div class="screen-card"><small class="muted">В пути</small><b style="display:block;font-size:20px;margin-top:4px">'+fmtTime(mins)+'</b></div><div class="screen-card"><small class="muted">Точек GPS</small><b style="display:block;font-size:20px;margin-top:4px">'+points+'</b></div>';if(message)message.textContent=points?'Маршрут загружен из StarLine за '+date+'.':'За '+date+' StarLine не вернул GPS-точек. Возможно, автомобиль не передавал координаты в этот день.';trackLoadedDate=date}catch(error){if(message)message.textContent='Не удалось загрузить маршрут: '+(error.name==='AbortError'?'превышено время ожидания':error.message)}finally{trackRequest=null;if(button)button.disabled=false}})();return trackRequest}
 
-  function render(){const badge=document.querySelector('.badge'),footer=document.querySelector('.footer');if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 15 мин':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){content.innerHTML=overview();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey)loadStarlineTrack();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
+  function render(){const badge=document.querySelector('.badge'),footer=document.querySelector('.footer');if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 15 мин':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){content.innerHTML=overview();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey)loadStarlineTrack();}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('change',e=>{if(e.target?.id==='garage-start-mileage'){const value=e.target.value.trim();if(value===''||(!Number.isFinite(Number(value))||Number(value)<0)){localStorage.removeItem(garageStartMileageKey)}else{localStorage.setItem(garageStartMileageKey,String(Math.round(Number(value))))}render();}});
   document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){setTab(p.dataset.page);return}if(e.target.closest('[data-back],#back-button')){goBack();return}const open=e.target.closest('[data-open]');if(open){setPage(open.dataset.open);return}const ch=e.target.closest('[data-chart]');if(ch){pageStack.push(current);showPage('График:'+ch.dataset.chart,false);if(ch.dataset.chart==='battery'||ch.dataset.chart==='engine')syncBatteryHistory().then(()=>{if(current==='График:'+ch.dataset.chart)render()});return}const cmd=e.target.closest('[data-command]');if(cmd){const actions={'Охрана':'arm','Снять':'disarm','Запуск':'start','Сигнал':'signal'};const action=actions[cmd.dataset.command];if(!action){toast('Эта команда пока недоступна.');return}if(!apiConnected||!liveVehicle){toast('Сначала подключите StarLine и обновите статус.');return}if(liveVehicle.online!==true){toast('По данным StarLine автомобиль сейчас офлайн.');return}const prompts={arm:'Поставить автомобиль на охрану?',disarm:'Снять автомобиль с охраны?',start:'Запустить двигатель дистанционно? Убедитесь, что автомобиль находится на открытом, хорошо проветриваемом месте.',signal:'Подать сигнал автомобилю сейчас?'};if(!window.confirm(prompts[action]))return;cmd.disabled=true;fetch(workerUrl+'/api/command',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({action})}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.providerMessage||data.error||'Ошибка '+response.status);toast('Команда принята StarLine. Проверьте обновлённый статус автомобиля.')}).catch(error=>toast('Не удалось отправить команду: '+error.message)).finally(()=>{cmd.disabled=false});return}if(e.target.id==='start-warmup'){
     const duration=Number(document.querySelector('#duration')?.value);
