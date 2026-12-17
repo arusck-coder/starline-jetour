@@ -532,6 +532,7 @@
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
   const car=`<img src="assets/jetour-cover.png" alt="Статичная 3D-иллюстрация Jetour X70 Plus" draggable="false">`;
+  function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
   function overview(){
     const obd=obdReadings();
     const batteryValue=numericReading(liveVehicle?.battery);
@@ -552,7 +553,7 @@
     return `
       <section class="dashboard-screen">
         <div class="dashboard-greeting">
-          <div><span class="dashboard-kicker">${liveVehicle?'STARLINE · ПОДКЛЮЧЕНО':'JETOUR CONNECT · STARLINE S96 V2'}</span><h2>Доброй ночи</h2><h1>JETOUR X70 PLUS</h1></div>
+          <div><span class="dashboard-kicker">${liveVehicle?'STARLINE · ПОДКЛЮЧЕНО':'JETOUR CONNECT · STARLINE S96 V2'}</span><h2>${greetingByTime()}</h2><h1>JETOUR X70 PLUS</h1></div>
           <button class="dashboard-refresh" id="refresh-status" type="button" aria-label="Обновить данные">↻</button>
         </div>
         <div class="dashboard-range">
