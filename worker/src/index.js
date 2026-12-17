@@ -378,10 +378,11 @@ export default {
   async fetch(request,env) {
     const origin=request.headers.get("origin")||"";
     const allowed=env.ALLOWED_ORIGIN||"";
+    const url=new URL(request.url), path=url.pathname;
+    // Public, non-sensitive health probe; browser navigation has no Origin header.
+    if(request.method==="GET"&&path==="/health") return json({ok:true},200,"*");
     if(origin!==allowed) return new Response("Forbidden",{status:403});
     if(request.method==="OPTIONS") return json({},204,allowed);
-    const url=new URL(request.url), path=url.pathname;
-    if(request.method==="GET"&&path==="/health") return json({ok:true},200,allowed);
     const statusRoute=request.method==="GET"&&path==="/api/status";
     const commandRoute=request.method==="POST"&&path==="/api/command";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
