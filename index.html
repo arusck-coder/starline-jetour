@@ -590,6 +590,22 @@
       border-color:transparent!important;
       box-shadow:0 8px 24px rgba(0,0,0,.28)!important;
     }
+
+    /* Compact security summary so the event journal fits on the home screen */
+    @media(max-width:650px){
+      .security-summary{margin-top:5px!important;padding:7px 10px 6px!important;border-radius:17px!important}
+      .security-summary-head{gap:7px!important}
+      .security-summary-head strong,.security-summary-head>b{font-size:13px!important}
+      .security-shield svg{width:19px!important;height:19px!important}
+      .security-progress{margin:5px 0!important;gap:4px!important}
+      .security-progress i{height:4px!important}
+      .security-summary-status{font-size:9px!important;padding-bottom:5px!important;line-height:1.15}
+      .security-summary-metrics{padding-top:5px!important;gap:2px!important}
+      .security-summary-metrics span{font-size:8px!important;gap:4px!important}
+      .security-summary-metrics span svg{width:13px!important;height:13px!important;flex-basis:13px!important}
+      .security-summary-metrics b{font-size:12px!important}
+    }
+
 </style>
 </head>
 <body>
