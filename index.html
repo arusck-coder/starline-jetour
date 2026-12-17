@@ -260,7 +260,20 @@
       .dashboard-tabs button.active{font-size:16px}
       .dashboard-warmup{border-radius:28px;padding:16px 18px}
       .warmup-bottom strong{font-size:22px}
-      .bottom-nav{display:none}
+      .bottom-nav{
+        position:fixed;left:18px;right:18px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;
+        display:flex;align-items:center;justify-content:space-between;gap:4px;
+        padding:7px;background:linear-gradient(180deg,rgba(42,44,48,.97),rgba(15,17,20,.98));
+        border:1px solid #45484d;border-radius:42px;box-shadow:0 10px 28px #000b,inset 0 1px 2px #ffffff20;
+        backdrop-filter:blur(22px)
+      }
+      .bottom-nav button{
+        flex:1;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+        padding:5px 3px;border:0;border-radius:34px;background:transparent;color:#858990;font-size:10px
+      }
+      .bottom-nav button span{display:block;font-size:22px;line-height:24px}
+      .bottom-nav button b{font-size:10px;font-weight:550;white-space:nowrap}
+      .bottom-nav button.active{background:linear-gradient(145deg,#55585e,#292b30);color:#fff;box-shadow:inset 0 1px 2px #ffffff35}
     }
 
   </style>
@@ -445,13 +458,14 @@
   document.addEventListener('visibilitychange',refreshStatusIfNeeded);
   setInterval(()=>{if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=STATUS_REFRESH_MS)checkApi(true)},STATUS_REFRESH_MS);
 
-  const mobilePages=[['Обзор','⌂'],['Карта','♧'],['Телеметрия','▥'],['Сценарии','☼']];
+  const mobilePages=[['Обзор','⌂'],['Карта','⌖'],['Телеметрия','▥'],['Прогревы','♨']];
   const morePages=['Сценарии','Карта','События','Настройки'];
   function buttons(){
     const desktop=document.getElementById('nav');
     desktop.innerHTML=pages.map(([name,icon])=>`<button data-page="${name}" class="${name===current?'active':''}">${icon} &nbsp; ${name}</button>`).join('');
     const mobile=document.getElementById('mobile-nav');
-    mobile.innerHTML=mobilePages.map(([name,icon])=>`<button data-page="${name}" class="${name===(current.startsWith('График:')?'Телеметрия':morePages.includes(current)?'Ещё':current)||(name==='Ещё'&&morePages.includes(current))?'active':''}"><span>${icon}</span>${name}</button>`).join('');
+    const activeMobilePage=current.startsWith('График:')?'Телеметрия':current==='Сценарии'||current==='События'||current==='Настройки'?'':current;
+    mobile.innerHTML=mobilePages.map(([name,icon])=>`<button type="button" data-page="${name}" class="${name===activeMobilePage?'active':''}" aria-current="${name===activeMobilePage?'page':'false'}"><span>${icon}</span><b>${name==='Обзор'?'Главная':name}</b></button>`).join('');
   }
   function titleFor(name){return name==='Обзор'?'Мой автомобиль':name.startsWith('График:')?hourly[name.slice(7)].title:name}
   function showPage(name,remember){if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();window.scrollTo({top:0,behavior:'smooth'})}
