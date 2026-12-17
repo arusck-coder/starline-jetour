@@ -442,6 +442,22 @@
       .dashboard-car{height:clamp(190px,25svh,225px)!important;min-height:190px!important}
     }
 
+
+    /* Extend the event journal down to the top edge of the fixed tab bar */
+    @media(max-width:650px){
+      .dashboard-screen{min-height:calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important}
+      .dashboard-events{
+        flex:1 1 auto!important;
+        min-height:250px!important;
+        display:flex!important;
+        flex-direction:column!important;
+        margin-top:12px!important;
+        margin-bottom:4px!important;
+        padding-bottom:14px!important;
+      }
+      .dashboard-event-empty{flex:1 1 auto!important;display:flex!important;align-items:flex-start!important}
+    }
+
 </style>
 </head>
 <body>
