@@ -92,7 +92,7 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
 async function storeStarlineEvents(env,events) {
   if(!env.DB||!Array.isArray(events)||!events.length)return 0;
   let inserted=0;
-  for(const event of events) { const result=await env.DB.prepare("INSERT OR IGNORE INTO starline_events (event_key,event_timestamp,event_id,group_id,description,recorded_at) VALUES (?,?,?,?,?,?)").bind(event.eventKey,event.timestamp,event.eventId,event.groupId,event.description,new Date().toISOString()).run(); inserted+=Number(result.meta?.changes||0); }
+  for(const event of events) { const result=await env.DB.prepare("INSERT INTO starline_events (event_key,event_timestamp,event_id,group_id,description,recorded_at) VALUES (?,?,?,?,?,?) ON CONFLICT(event_key) DO UPDATE SET group_id=COALESCE(excluded.group_id,starline_events.group_id),description=CASE WHEN excluded.description NOT LIKE 'Событие StarLine №%' THEN excluded.description ELSE starline_events.description END,recorded_at=excluded.recorded_at").bind(event.eventKey,event.timestamp,event.eventId,event.groupId,event.description,new Date().toISOString()).run(); inserted+=Number(result.meta?.changes||0); }
   await env.DB.prepare("DELETE FROM starline_events WHERE event_timestamp < ?").bind(Math.floor(Date.now()/1000)-90*86400).run();
   return inserted;
 }
