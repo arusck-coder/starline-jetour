@@ -179,14 +179,16 @@
     .dashboard-range{position:relative;padding:38px 12px 0;min-height:145px}
     .range-caption{font-size:15px;color:#a1a4aa;letter-spacing:.04em}
     .range-value{font-size:76px;line-height:1.04;font-weight:350;letter-spacing:-3px;margin-top:8px}
-    .dashboard-battery{position:absolute;right:10px;bottom:4px;display:grid;grid-template-columns:auto auto;gap:7px 12px;align-items:center;color:#8f9399;font-size:13px}
-    .dashboard-battery strong{font-size:25px;font-weight:450;color:#f4f4f5}
-    .battery-bars{grid-column:2;display:flex;gap:4px}
-    .battery-bars b{width:12px;height:29px;border-radius:5px;background:#35dc4c;box-shadow:0 0 12px #35dc4c88}
+    .dashboard-battery{position:absolute;right:10px;bottom:0;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;gap:5px 12px;align-items:center;color:#92959b;font-size:14px}
+    .dashboard-battery .battery-label{grid-column:2;grid-row:1;justify-self:start;font-size:14px;letter-spacing:.02em}
+    .dashboard-battery strong{grid-column:1;grid-row:2;font-size:25px;font-weight:450;color:#f4f4f5;white-space:nowrap}
+    .battery-bars{grid-column:2;grid-row:2;display:flex;gap:4px}
+    .battery-bars b{width:12px;height:29px;border-radius:5px;background:#3a3d43}
+    .battery-bars b.filled{background:#35dc4c;box-shadow:0 0 12px #35dc4c88}
     .dashboard-fuel{display:flex;align-items:center;gap:12px;padding:15px 12px 0}
-    .fuel-pump{font-size:24px;color:#ffad20}
+    .fuel-pump{font-size:24px;color:#ffad20;filter:drop-shadow(0 0 5px #ffad2055)}
     .fuel-bars{display:flex;gap:4px;flex:1;min-width:30px}
-    .fuel-bars i{height:15px;flex:1;border-radius:5px;background:#3a3d43}
+    .fuel-bars i{height:16px;flex:1;border-radius:5px;background:#3a3d43}
     .fuel-bars i.filled{background:#ffad20;box-shadow:0 0 10px #ffad2070}
     .fuel-value{font-size:17px;white-space:nowrap;color:#e5e5e7}
     .dashboard-car{height:clamp(230px,39vw,410px);position:relative;display:grid;place-items:center;margin:14px -5px 0;isolation:isolate}
@@ -227,10 +229,11 @@
       .dashboard-greeting h1{font-size:27px}
       .dashboard-refresh{width:54px;height:54px}
       .dashboard-range{padding:34px 8px 0;min-height:138px}
-      .range-value{font-size:72px}
+      .range-value{font-size:76px;font-weight:350;letter-spacing:-3px}
       .dashboard-battery{right:6px;bottom:0;gap:5px 8px}
-      .dashboard-battery strong{font-size:21px}
-      .battery-bars b{width:10px;height:26px}
+      .dashboard-battery .battery-label{font-size:14px}
+      .dashboard-battery strong{font-size:22px}
+      .battery-bars b{width:10px;height:27px}
       .dashboard-fuel{padding:13px 8px 0;gap:9px}
       .fuel-bars{gap:3px}
       .fuel-bars i{height:14px}
@@ -447,8 +450,10 @@
   const car=`<img src="assets/jetour-cover.png" alt="Статичная 3D-иллюстрация Jetour X70 Plus" draggable="false">`;
   function overview(){
     const obd=obdReadings();
-    const battery=liveVehicle?formatValue(liveVehicle.battery,'В'):'— В';
-    const fuelPercent=liveVehicle?numericReading(liveVehicle.fuelPercent):15;
+    const batteryValue=numericReading(liveVehicle?.battery);
+    const battery=batteryValue!==null&&batteryValue>=5&&batteryValue<=20?batteryValue.toFixed(1)+' В':'— В';
+    const batteryLevel=batteryValue===null?0:Math.max(0,Math.min(5,Math.round((batteryValue-11.7)/0.55)));
+    const fuelPercent=liveVehicle?numericReading(liveVehicle.fuelPercent):null;
     const percent=fuelPercent!==null&&fuelPercent>=0&&fuelPercent<=100?Math.round(fuelPercent):null;
     const fuelLiters=numericReading(liveVehicle?.fuelLiters);
     const fuelLabel=fuelLiters!==null?fuelLiters.toLocaleString('ru-RU',{maximumFractionDigits:1})+' л':percent!==null?Math.round(57*percent/100)+' л':'— л';
@@ -468,18 +473,18 @@
         </div>
         <div class="dashboard-range">
           <div class="range-caption">♧ &nbsp;запас хода</div>
-          <div class="range-value">${rangeText}<span> </span></div>
-          <div class="dashboard-battery"><span>▣ &nbsp;АКБ</span><strong>${battery}</strong><i class="battery-bars"><b></b><b></b><b></b><b></b><b></b></i></div>
+          <div class="range-value">${rangeText}</div>
+          <div class="dashboard-battery"><span class="battery-label">▣ &nbsp;АКБ</span><strong>${battery}</strong><i class="battery-bars">${Array.from({length:5},(_,i)=>'<b class="'+(i<batteryLevel?'filled':'')+'"></b>').join('')}</i></div>
         </div>
         <div class="dashboard-fuel">
           <span class="fuel-pump">⛽</span><div class="fuel-bars">${fuelBlocks}</div><span class="fuel-value">${fuelLabel}${percent!==null?' · '+percent+'%':''}</span>
         </div>
         <div class="dashboard-car"><div class="car-glow"></div>${car}</div>
         <div class="dashboard-actions">
-          <button data-command="Запуск" class="${engine?'running':''}"><span>⚙</span><b>${engine?'Работает':'Запуск'}</b></button>
-          <button data-command="Охрана" class="${armed?'selected':''}"><span>♙</span><b>Охрана</b></button>
-          <button data-command="Снять"><span>▣</span><b>${doorText}</b></button>
-          <button data-command="Сигнал"><span>⌑</span><b>Багажник / сигнал</b></button>
+          <button class="${engine?'running':''}" type="button" aria-label="Состояние двигателя"><span>◉</span><b>${engine?'Работает':'Не работает'}</b></button>
+          <button class="${armed?'selected':''}" type="button" aria-label="Состояние охраны"><span>♙</span><b>Охрана</b></button>
+          <button type="button" aria-label="Состояние дверей"><span>▣</span><b>${doorState===false?'Закрыты':'Двери'}</b></button>
+          <button type="button" aria-label="Состояние багажника"><span>⌑</span><b>Багажник</b></button>
         </div>
         <nav class="dashboard-tabs">
           <button class="active" data-page="Обзор"><span>⌂</span>Главная</button>
