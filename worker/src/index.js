@@ -98,7 +98,21 @@ async function readStoredEvents(env,days=30) {
   const result=await env.DB.prepare("SELECT event_key AS eventKey,event_timestamp AS timestamp,event_id AS eventId,group_id AS groupId,description FROM starline_events WHERE event_timestamp >= ? ORDER BY event_timestamp DESC LIMIT 1000").bind(since).all();
   return result.results||[];
 }
-async function getStatus(env, timezoneOffset=0) {
+async function readDeviceTrack(deviceId,cookie,begin,end) {
+  if(!deviceId) throw Object.assign(new Error("device_id_missing"),{stage:"track_device_id"});
+  const response=await fetchWithTimeout(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/ways`,{
+    method:"POST",
+    headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
+    body:JSON.stringify({begin,end,split_way:false,filtering:true})
+  });
+  let payload;
+  try { payload=await response.json(); } catch { throw Object.assign(new Error("track_invalid_response"),{stage:"track_response"}); }
+  if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.way)) {
+    throw Object.assign(new Error("track_unavailable"),{stage:"track_provider",providerCode:payload?.code??response.status,providerMessage:String(payload?.codestring||"Track unavailable").slice(0,120)});
+  }
+  return {way:payload.way,mileage:Number(payload.mileage)||0,movingTime:Number(payload.moving_time??payload.travel_time)||0,waitingTime:Number(payload.waiting_time)||0};
+}
+async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -121,6 +135,7 @@ async function getStatus(env, timezoneOffset=0) {
     stage="api_session";
     const userId=authData.user_id;
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
+    const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
     stage="user_info";
     const r=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
@@ -216,7 +231,8 @@ async function getStatus(env, timezoneOffset=0) {
         lastUpdate:numeric(device.ts_activity),
         ...obd,
         ...history,
-        _events:events
+        _events:events,
+        _track:await getTrack(deviceId)
       };
     };
     if(Number(info?.code)!==200) {
@@ -272,7 +288,8 @@ async function getStatus(env, timezoneOffset=0) {
         lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),
         ...obd,
         ...history,
-        _events:await readStarlineEvents(deviceId,cookie,2)
+        _events:await readStarlineEvents(deviceId,cookie,2),
+        _track:await getTrack(deviceId)
       };
     }
     if(!Array.isArray(info.devices)||!Array.isArray(info.shared_devices)) {
@@ -434,12 +451,13 @@ export default {
     if(origin!==allowed) return new Response("Forbidden",{status:403});
     if(request.method==="OPTIONS") return json({},204,allowed);
     const statusRoute=request.method==="GET"&&path==="/api/status";
+    const trackRoute=request.method==="GET"&&path==="/api/track";
     const commandRoute=request.method==="POST"&&path==="/api/command";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
     const eventsRoute=request.method==="GET"&&path==="/api/events";
     const warmupsRoute=request.method==="GET"&&path==="/api/warmups";
     const warmupStartRoute=request.method==="POST"&&path==="/api/warmup/start";
-    if(!statusRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
+    if(!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
@@ -447,6 +465,24 @@ export default {
     if(batteryHistoryRoute) {
       try { return json({readings:await readBatteryHistory(env,url.searchParams.get("hours"))},200,allowed); }
       catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }
+    }
+    if(trackRoute) {
+      const date=String(url.searchParams.get("date")||"");
+      if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return json({error:"date must be YYYY-MM-DD"},400,allowed);
+      const offsetRaw=Number(url.searchParams.get("tzOffset")||0);
+      const offset=Number.isFinite(offsetRaw)?Math.max(-840,Math.min(840,offsetRaw)):0;
+      const [year,month,day]=date.split("-").map(Number);
+      const begin=Math.floor((Date.UTC(year,month-1,day)+offset*60000)/1000);
+      const end=begin+86400-1;
+      if(!Number.isFinite(begin)||new Date(Date.UTC(year,month-1,day)).toISOString().slice(0,10)!==date)return json({error:"Invalid date"},400,allowed);
+      try {
+        const result=await getStatus(env,offset,{begin,end});
+        const track=result._track;
+        return json({date,way:track?.way||[],mileage:track?.mileage||0,movingTime:track?.movingTime||0,waitingTime:track?.waitingTime||0,refreshedAt:new Date().toISOString()},200,allowed);
+      } catch(error) {
+        const stage=typeof error?.stage==="string"?error.stage:"track";
+        return json({error:"Unable to load StarLine track",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
+      }
     }
     if(eventsRoute) {
       try {
