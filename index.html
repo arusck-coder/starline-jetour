@@ -667,6 +667,13 @@
     .dashboard-comfort-head h3{margin:0;font-size:17px;font-weight:650}
     .dashboard-comfort-head p{margin:4px 0 0;color:#858990;font-size:11px}
     .comfort-soon{flex:none;padding:5px 8px;border:1px solid #594632;border-radius:99px;color:#d9b18a;background:#211b16;font-size:9px;white-space:nowrap}
+    .comfort-summary-pill{flex:none;padding:5px 8px;border:1px solid #494d52;border-radius:99px;color:#a5a9ae;background:#1a1d20;font-size:9px;white-space:nowrap}
+    .comfort-summary-pill.is-on{border-color:#5b805f;color:#a8e3ae;background:#17231a}
+    .comfort-control.is-on{border-color:#596c50;background:#1a211b;opacity:1}
+    .comfort-control-copy small{color:#8b9299}
+    .comfort-control.is-on .comfort-control-copy small{color:#a8e3ae}
+    .comfort-state-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#666b71}
+    .comfort-state-dot.is-on{background:#75d884;box-shadow:0 0 8px #75d88488}
     .comfort-controls{display:grid;gap:7px}
     .comfort-control{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 8px;border:1px solid #303236;border-radius:13px;background:#15171a;opacity:.78}
     .comfort-control-icon{width:29px;height:29px;display:grid;place-items:center;flex:none;border-radius:9px;background:#282017;color:#d6a36a;font-size:17px}
@@ -992,10 +999,11 @@
   }
   function dashboardComfort(){
     const items=comfortItems();
+    const enabledCount=items.filter(item=>comfortSettings[item.icon]).length+(comfortSettings.enabled?1:0);
     return `<section class="dashboard-comfort" data-open="Комфорт" role="button" tabindex="0" aria-label="Открыть блок комфорта">
-      <div class="dashboard-comfort-head"><div><h3>Блок комфорта</h3><p>Климатические функции автомобиля</p></div><span class="comfort-soon">В разработке</span></div>
-      <div class="comfort-controls">${items.map(item=>`<div class="comfort-control" aria-disabled="true"><span class="comfort-control-icon">${comfortIcon(item.icon)}</span><span class="comfort-control-copy"><b>${item.title}</b><small>${item.detail}</small></span><span class="comfort-lock" aria-label="Пока недоступно">⌑</span></div>`).join('')}</div>
-      <div class="comfort-note">Управление появится после проверки поддержки команд автомобилем и StarLine.</div>
+      <div class="dashboard-comfort-head"><div><h3>Блок комфорта</h3><p>Включено: ${enabledCount}</p></div><span class="comfort-summary-pill ${comfortSettings.enabled?'is-on':''}">AUTO ${comfortSettings.enabled?'ВКЛ':'ВЫКЛ'}</span></div>
+      <div class="comfort-controls">${items.map(item=>{const on=!!comfortSettings[item.icon];return `<div class="comfort-control ${on?'is-on':''}"><span class="comfort-control-icon">${comfortIcon(item.icon)}</span><span class="comfort-control-copy"><b>${item.title}</b><small>${on?'Включено':'Выключено'}</small></span><span class="comfort-state-dot ${on?'is-on':''}" aria-label="${on?'Включено':'Выключено'}"></span></div>`}).join('')}</div>
+      <div class="comfort-note">Отображается выбранное состояние в приложении; подтверждение от автомобиля пока не получаем.</div>
     </section>`;
   }
   const comfortSettingsKey='jetour-comfort-settings-v1';
