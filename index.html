@@ -335,6 +335,45 @@
 
   
     @media(max-width:650px){.dashboard-tabs{display:none!important}.bottom-nav{left:4%!important;right:4%!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;border:1px solid #41454b!important;border-radius:28px!important;padding:8px 7px!important;background:linear-gradient(180deg,rgba(39,41,45,.98),rgba(17,19,22,.98))!important;box-shadow:0 10px 30px #0009,inset 0 1px 1px #ffffff12!important;backdrop-filter:blur(20px);justify-content:space-between;gap:3px}.bottom-nav button{flex:1;min-width:0;height:68px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#92969d;font-size:11px;transition:background .18s ease,color .18s ease}.bottom-nav button span{display:grid;place-items:center;height:32px;font-size:0}.bottom-nav button span svg{width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.bottom-nav button b{font-weight:500;white-space:nowrap}.bottom-nav button.active{background:linear-gradient(145deg,#55585e,#292b30)!important;color:#f5f3ef!important;box-shadow:inset 0 1px 2px #ffffff30,0 2px 8px #0005!important}.main{padding-bottom:112px}}
+
+    /* Fit the latest event into the initial phone viewport */
+    @media(max-width:650px){
+      .dashboard-greeting{min-height:43px;padding-top:0}
+      .dashboard-greeting h2{font-size:11px!important;line-height:1.15;margin-top:2px!important}
+      .dashboard-greeting h1{font-size:17px!important;line-height:1.15;letter-spacing:-.35px!important}
+      .dashboard-kicker{font-size:7px}
+      .dashboard-refresh{width:32px;height:32px;font-size:19px}
+      .dashboard-range{padding-top:7px;min-height:76px}
+      .range-caption{font-size:10px}
+      .range-value{font-size:49px;line-height:.92}
+      .dashboard-battery strong{font-size:16px}
+      .dashboard-fuel{padding-top:4px}
+      .fuel-bars i{height:8px}
+      .dashboard-car{height:clamp(112px,17vh,155px)!important;margin:-1px -5px 0!important}
+      .dashboard-actions{margin:0 2px 6px!important;gap:5px}
+      .dashboard-actions button{min-height:58px!important;border-radius:15px!important}
+      .dashboard-actions button span{width:21px;height:21px}
+      .dashboard-actions button span svg{width:20px;height:20px}
+      .dashboard-actions button b{font-size:9px}
+      .dashboard-warmup{padding:8px 11px 9px}
+      .warmup-bottom strong{font-size:14px!important}
+      .warmup-open{padding:5px 8px;font-size:10px}
+      .dashboard-events{margin-top:5px;padding:7px 11px 5px}
+      .dashboard-events-head h3{font-size:12px}
+      .dashboard-events-head button{font-size:9px}
+      .dashboard-event{padding:4px 0;grid-template-columns:37px 17px minmax(0,1fr);gap:5px}
+      .dashboard-event time{font-size:9px}
+      .dashboard-event-icon{width:17px;height:17px;font-size:11px}
+      .dashboard-event-text{font-size:10px;line-height:1.15}
+      .dashboard-event-empty{padding:4px 0;font-size:10px}
+      .main{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+    }
+    @media(max-width:650px) and (max-height:820px){
+      .dashboard-car{height:clamp(100px,15vh,130px)!important}
+      .dashboard-range{min-height:69px}
+      .dashboard-actions button{min-height:54px!important}
+    }
+
 </style>
 </head>
 <body>
@@ -586,7 +625,7 @@
       </section>`;
   }
   function dashboardEvents(){
-    const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,3);
+    const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
     const iconFor=description=>/тревог|удар|наклон|двер|капот|багаж/i.test(description)?'⚠':/охран|постанов|снят/i.test(description)?'♙':/двигател|запуск|заглуш/i.test(description)?'◉':'•';
     const rows=recent.map(event=>{
       const description=String(event.description||'Событие StarLine');
