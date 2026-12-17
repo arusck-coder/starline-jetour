@@ -1,6 +1,16 @@
 const STARLINE_ID = "https://id.starline.ru/apiV3";
 const STARLINE_API = "https://developer.starline.ru";
 
+async function fetchWithTimeout(input, init={}, timeoutMs=7000) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try {
+    return await fetch(input,{...init,signal:controller.signal});
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function digest(algorithm, value) {
   const bytes = new TextEncoder().encode(value);
   const hash = await crypto.subtle.digest(algorithm, bytes);
@@ -26,7 +36,7 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
   if(!deviceId)return [];
   const now=Math.floor(Date.now()/1000),start=now-lookbackHours*3600;
   try {
-    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{
+    const response=await fetchWithTimeout(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{
       method:"POST",
       headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
       body:JSON.stringify({period_start:start,period_end:now})
@@ -35,7 +45,7 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
     if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
     const descriptions=new Map();
     try {
-      const libraryResponse=await fetch(`${STARLINE_API}/json/v3/library/events`);
+      const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/v3/library/events`);
       const library=await libraryResponse.json();
       const entries=Array.isArray(library?.eventDescriptions)?library.eventDescriptions:[];
       for(const item of entries)descriptions.set(Number(item.code),{description:item.desc,groupId:item.group_id});
@@ -79,18 +89,18 @@ async function getStatus(env, timezoneOffset=0) {
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
     codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-    const code=await slResponse(await fetch(codeUrl),stage);
+    const code=await slResponse(await fetchWithTimeout(codeUrl),stage);
     stage="app_token";
     const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
     tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-    const app=await slResponse(await fetch(tokenUrl),stage);
+    const app=await slResponse(await fetchWithTimeout(tokenUrl),stage);
     stage="user_login";
     const loginUrl=new URL(STARLINE_ID+"/user/login/");
     loginUrl.searchParams.set("token",app.token);
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetch(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
+    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
     stage="api_auth";
-    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
+    const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
     if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage});
     let authData;
     try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
@@ -99,7 +109,7 @@ async function getStatus(env, timezoneOffset=0) {
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
     stage="user_info";
-    const r=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+    const r=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
     if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
     const info=await r.json();
     const boolValue=value=>{
@@ -130,7 +140,7 @@ async function getStatus(env, timezoneOffset=0) {
       const paths=[`/json/device/${encodedId}/obd_params`,`/json/v1/device/${encodedId}/obd_params`];
       for(const path of paths){
         try{
-          const response=await fetch(STARLINE_API+path,{headers});
+          const response=await fetchWithTimeout(STARLINE_API+path,{headers});
           const payload=await response.json();
           if(!response.ok||Number(String(payload?.code??"").replace(",",""))!==200)continue;
           const cached=normalizeObd(payload.obd_params);
@@ -155,7 +165,7 @@ async function getStatus(env, timezoneOffset=0) {
         const nowMs=Date.now();
         const localNow=new Date(nowMs-offset*60*1000);
         const todayStart=Math.floor((Date.UTC(localNow.getUTCFullYear(),localNow.getUTCMonth(),localNow.getUTCDate())+offset*60*1000)/1000);
-        const response=await fetch(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/getObdData`,{
+        const response=await fetchWithTimeout(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/getObdData`,{
           method:"POST",
           headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
           body:JSON.stringify({begin:todayStart-86400,end:Math.floor(nowMs/1000),type:"mileage"})
@@ -175,8 +185,11 @@ async function getStatus(env, timezoneOffset=0) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      const obd=await readFuel(deviceId,cookie,device.obd_params||device.obd||device);
-      const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
+      const [obd,history,events]=await Promise.all([
+        readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
+        readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
+        readStarlineEvents(deviceId,cookie,2).catch(()=>[])
+      ]);
       return {
         deviceName:typeof device.alias==="string"?device.alias:null,
         online:Number(device.status)===1?true:Number(device.status)===2?false:null,
@@ -189,7 +202,7 @@ async function getStatus(env, timezoneOffset=0) {
         lastUpdate:numeric(device.ts_activity),
         ...obd,
         ...history,
-        _events:await readStarlineEvents(deviceId,cookie,2)
+        _events:events
       };
     };
     if(Number(info?.code)!==200) {
@@ -198,7 +211,7 @@ async function getStatus(env, timezoneOffset=0) {
       stage="user_devices_fallback";
       const fallbackUrl=new URL(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/deviceList`);
       fallbackUrl.search=new URLSearchParams({alias:"true",status:"true"});
-      const fallbackResponse=await fetch(fallbackUrl,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+      const fallbackResponse=await fetchWithTimeout(fallbackUrl,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
       let fallbackInfo;
       try { fallbackInfo=await fallbackResponse.json(); } catch { throw Object.assign(new Error("user_devices_fallback"),{stage:"user_devices_fallback",providerCode:fallbackResponse.status,providerMessage:"Invalid response"}); }
       const fallbackDevices=fallbackInfo?.data?.devices;
@@ -209,7 +222,7 @@ async function getStatus(env, timezoneOffset=0) {
       const basicDevice=fallbackDevices[0];
       if(!basicDevice) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
       stage="device_data_fallback";
-      const detailResponse=await fetch(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+      const detailResponse=await fetchWithTimeout(`${STARLINE_API}/json/v3/device/${encodeURIComponent(basicDevice.device_id)}/data`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
       let detail=null, detailError={providerCode:detailResponse.status,providerMessage:"Invalid response"};
       try { detail=await detailResponse.json(); } catch {}
       let data=null, state=null, common=null;
@@ -217,7 +230,7 @@ async function getStatus(env, timezoneOffset=0) {
         data=detail.data; state=data.state||{}; common=data.common||{};
       } else {
         detailError={providerCode:detail?.code??detailResponse.status,providerMessage:String(detail?.codestring||detailError.providerMessage).replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120)};
-        const legacyResponse=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(basicDevice.device_id)}`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+        const legacyResponse=await fetchWithTimeout(`${STARLINE_API}/json/v2/device/${encodeURIComponent(basicDevice.device_id)}`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
         let legacy=null;
         try { legacy=await legacyResponse.json(); } catch {}
         if(legacyResponse.ok&&Number(legacy?.code)===200&&legacy.device) {
@@ -315,18 +328,18 @@ async function sendCommand(env, action) {
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
     codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-    const code=await slResponse(await fetch(codeUrl),stage);
+    const code=await slResponse(await fetchWithTimeout(codeUrl),stage);
     stage="app_token";
     const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
     tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-    const app=await slResponse(await fetch(tokenUrl),stage);
+    const app=await slResponse(await fetchWithTimeout(tokenUrl),stage);
     stage="user_login";
     const loginUrl=new URL(STARLINE_ID+"/user/login/");
     loginUrl.searchParams.set("token",app.token);
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetch(loginUrl,{method:"POST",body:form}),stage);
+    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",body:form}),stage);
     stage="api_auth";
-    const auth=await fetch(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
+    const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
     if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
     let authData;
     try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"Invalid response"}); }
@@ -336,7 +349,7 @@ async function sendCommand(env, action) {
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
     const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
     stage="command_device_list";
-    const infoResponse=await fetch(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
+    const infoResponse=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
     let info=null;
     try { info=await infoResponse.json(); } catch {}
     let deviceId=null, selectedDevice=null;
@@ -350,7 +363,7 @@ async function sendCommand(env, action) {
     if(!deviceId) {
       const listUrl=new URL(`${STARLINE_API}/json/v1/user/${encodeURIComponent(userId)}/deviceList`);
       listUrl.search=new URLSearchParams({alias:"true",status:"true"});
-      const listResponse=await fetch(listUrl,{headers});
+      const listResponse=await fetchWithTimeout(listUrl,{headers});
       let list=null;
       try { list=await listResponse.json(); } catch {}
       if(!listResponse.ok||Number(list?.code)!==200||!Array.isArray(list?.data?.devices)) {
@@ -366,7 +379,7 @@ async function sendCommand(env, action) {
       || String(selectedDevice?.status||"").toLowerCase()==="online";
     if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
     stage="command_capabilities";
-    const libraryResponse=await fetch(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
+    const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
     let library=null;
     try { library=await libraryResponse.json(); } catch {}
     if(!libraryResponse.ok||Number(library?.code)!==200||!library?.controls) {
@@ -377,7 +390,7 @@ async function sendCommand(env, action) {
       throw Object.assign(new Error("command_unsupported"),{stage:"command_unsupported",providerMessage:"This StarLine device does not advertise this command"});
     }
     stage="command_send";
-    const response=await fetch(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/async`,{
+    const response=await fetchWithTimeout(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/async`,{
       method:"POST",
       headers:{...headers,"content-type":"application/json"},
       body:JSON.stringify({type:command.type,value:command.value})
