@@ -168,6 +168,87 @@
       .bottom-nav button.active{color:#e7b987}
     }
 
+  
+    /* Main dashboard rebuilt to match the supplied StarLine reference */
+    .dashboard-screen{max-width:920px;margin:0 auto;color:#f6f6f7}
+    .dashboard-greeting{display:flex;justify-content:space-between;align-items:center;padding:14px 8px 8px}
+    .dashboard-kicker{font-size:10px;letter-spacing:.18em;color:#81858b}
+    .dashboard-greeting h2{font-size:17px;font-weight:450;color:#96999f;margin:18px 0 0}
+    .dashboard-greeting h1{font-size:29px;letter-spacing:-1px;margin:0;font-weight:750}
+    .dashboard-refresh{width:58px;height:58px;border-radius:50%;background:#15171a;border:1px solid #33373d;color:#f4f4f5;font-size:30px}
+    .dashboard-range{position:relative;padding:38px 12px 0;min-height:145px}
+    .range-caption{font-size:15px;color:#a1a4aa;letter-spacing:.04em}
+    .range-value{font-size:76px;line-height:1.04;font-weight:350;letter-spacing:-3px;margin-top:8px}
+    .dashboard-battery{position:absolute;right:10px;bottom:4px;display:grid;grid-template-columns:auto auto;gap:7px 12px;align-items:center;color:#8f9399;font-size:13px}
+    .dashboard-battery strong{font-size:25px;font-weight:450;color:#f4f4f5}
+    .battery-bars{grid-column:2;display:flex;gap:4px}
+    .battery-bars b{width:12px;height:29px;border-radius:5px;background:#35dc4c;box-shadow:0 0 12px #35dc4c88}
+    .dashboard-fuel{display:flex;align-items:center;gap:12px;padding:15px 12px 0}
+    .fuel-pump{font-size:24px;color:#ffad20}
+    .fuel-bars{display:flex;gap:4px;flex:1;min-width:30px}
+    .fuel-bars i{height:15px;flex:1;border-radius:5px;background:#3a3d43}
+    .fuel-bars i.filled{background:#ffad20;box-shadow:0 0 10px #ffad2070}
+    .fuel-value{font-size:17px;white-space:nowrap;color:#e5e5e7}
+    .dashboard-car{height:clamp(230px,39vw,410px);position:relative;display:grid;place-items:center;margin:14px -5px 0;isolation:isolate}
+    .dashboard-car .car-glow{position:absolute;inset:18% 8% 7%;background:radial-gradient(ellipse,#888a8d40,transparent 68%);filter:blur(22px);z-index:-1}
+    .dashboard-car img{width:100%;height:100%;object-fit:contain;filter:grayscale(1) brightness(.78) contrast(1.08) drop-shadow(0 22px 24px #000b)}
+    .dashboard-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 2px 24px}
+    .dashboard-actions button{min-width:0;min-height:104px;border-radius:25px;background:linear-gradient(145deg,#242629,#111214);border:1px solid #44474b;box-shadow:inset 0 1px 1px #ffffff18,0 8px 20px #0006;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;color:#aeb1b6}
+    .dashboard-actions button span{font-size:31px;line-height:1;color:#777b81}
+    .dashboard-actions button b{font-size:14px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    .dashboard-actions button.selected{border-color:#177b36;color:#f2f2f2;background:linear-gradient(145deg,#17271c,#101713)}
+    .dashboard-actions button.selected span{color:#43e45b;text-shadow:0 0 14px #43e45b}
+    .dashboard-actions button.running{border-color:#777;color:white}
+    .dashboard-actions button.running span{color:#f4f4f4}
+    .dashboard-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px;background:linear-gradient(180deg,#292b2f,#111214);border:1px solid #45484d;border-radius:42px;box-shadow:0 8px 22px #0008,inset 0 1px 2px #ffffff20;margin:0 0 12px}
+    .dashboard-tabs button{border:0;background:transparent;color:#777b81;border-radius:35px;min-height:72px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px}
+    .dashboard-tabs button span{font-size:26px}
+    .dashboard-tabs button.active{background:linear-gradient(145deg,#55585e,#292b30);color:white;box-shadow:inset 0 1px 2px #ffffff35}
+    .dashboard-warmup{padding:18px 20px 20px;border-radius:30px;background:linear-gradient(145deg,#1b1d20,#101113);border:1px solid #393c40;box-shadow:0 10px 24px #0007;cursor:pointer}
+    .warmup-caption{display:flex;justify-content:space-between;align-items:center;color:#858990;font-size:13px}
+    .warmup-caption b{font-size:11px;letter-spacing:.1em;color:#b9bdc2}
+    .warmup-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:7px}
+    .warmup-bottom strong{font-size:25px;font-weight:550}
+    .warmup-open{border:1px solid #4a4e53;background:#272a2e;color:#eee;border-radius:20px;padding:9px 13px}
+    .dashboard-status{display:flex;align-items:center;gap:8px;color:#777d84;font-size:11px;padding:14px 8px}
+    .dashboard-status>span{width:7px;height:7px;border-radius:50%;background:#d39b55}
+    .dashboard-status>span.online{background:#43d56b;box-shadow:0 0 8px #43d56b}
+    .dashboard-screen~.footer{display:none}
+    @media(min-width:651px){
+      .dashboard-screen{max-width:1040px}
+      .dashboard-greeting{padding-top:8px}
+      .dashboard-car{height:390px}
+    }
+    @media(max-width:650px){
+      .main{padding:calc(10px + env(safe-area-inset-top)) 13px calc(24px + env(safe-area-inset-bottom))}
+      .top{display:none}
+      .dashboard-greeting{padding:14px 7px 3px}
+      .dashboard-greeting h2{font-size:16px;margin-top:13px}
+      .dashboard-greeting h1{font-size:27px}
+      .dashboard-refresh{width:54px;height:54px}
+      .dashboard-range{padding:34px 8px 0;min-height:138px}
+      .range-value{font-size:72px}
+      .dashboard-battery{right:6px;bottom:0;gap:5px 8px}
+      .dashboard-battery strong{font-size:21px}
+      .battery-bars b{width:10px;height:26px}
+      .dashboard-fuel{padding:13px 8px 0;gap:9px}
+      .fuel-bars{gap:3px}
+      .fuel-bars i{height:14px}
+      .fuel-value{font-size:15px}
+      .dashboard-car{height:clamp(250px,76vw,350px);margin:8px -8px 0}
+      .dashboard-actions{gap:8px;margin:7px 0 20px}
+      .dashboard-actions button{min-height:103px;border-radius:25px;gap:7px}
+      .dashboard-actions button span{font-size:29px}
+      .dashboard-actions button b{font-size:12px}
+      .dashboard-tabs{margin:0 0 10px;padding:6px;border-radius:38px}
+      .dashboard-tabs button{min-height:66px}
+      .dashboard-tabs button span{font-size:24px}
+      .dashboard-tabs button.active{font-size:16px}
+      .dashboard-warmup{border-radius:28px;padding:16px 18px}
+      .warmup-bottom strong{font-size:22px}
+      .bottom-nav{display:none}
+    }
+
   </style>
 </head>
 <body>
@@ -350,7 +431,7 @@
   document.addEventListener('visibilitychange',refreshStatusIfNeeded);
   setInterval(()=>{if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=STATUS_REFRESH_MS)checkApi(true)},STATUS_REFRESH_MS);
 
-  const mobilePages=[['Обзор','⌂'],['Прогревы','♨'],['Телеметрия','▥'],['Ещё','⋯']];
+  const mobilePages=[['Обзор','⌂'],['Карта','♧'],['Телеметрия','▥'],['Сценарии','☼']];
   const morePages=['Сценарии','Карта','События','Настройки'];
   function buttons(){
     const desktop=document.getElementById('nav');
@@ -364,7 +445,55 @@
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
   const car=`<img src="assets/jetour-cover.png" alt="Статичная 3D-иллюстрация Jetour X70 Plus" draggable="false">`;
-  function overview(){const obd=obdReadings();const secureText=!liveVehicle?'♢ Демо · статус охраны':liveVehicle.alarm===true?'⚠ Тревога':liveVehicle.armed===true?'♢ Охрана включена':liveVehicle.armed===false?'♢ Охрана снята':'♢ Охрана: нет данных';const connectionText=!liveVehicle?'Ожидает API':liveVehicle.online===true?'StarLine онлайн':liveVehicle.online===false?'Автомобиль офлайн':'Статус получен';const connectionDetail=liveVehicle?`${escapeHtml(liveVehicle.deviceName||'Устройство StarLine')} · обновлено ${formatTime(liveVehicle.lastUpdate)}`:'Запрос доступа ещё не выполнен';return `<div class="grid"><section class="card hero"><div class="hero-head"><div><h2>Jetour X70 Plus</h2><div class="muted">Состояние автомобиля</div></div><div class="secure">${secureText}</div></div><div class="car-art">${car}</div><div class="controls"><button data-command="Охрана"><span><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/><path d="M12 16v2"/></svg></span>Охрана</button><button data-command="Снять"><span><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 7.8-.9"/><circle cx="12" cy="15" r="1"/><path d="M12 16v2"/></svg></span>Снять</button><button data-command="Запуск"><span><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h2l2-3h8l2 3h2a2 2 0 0 1 2 2v5h-3l-2 2H9l-2-2H4z"/><path d="M8 8V5h5v3M18 11V8h2"/><path d="M10 14h4M12 12v4"/></svg></span>Запуск</button><button data-command="Сигнал"><span><svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h3l11 5V5L6 10z"/><path d="M6 14l2 6h3l-2.5-5"/><path d="M19 9a4 4 0 0 1 0 6M21 7a7 7 0 0 1 0 10"/></svg></span>Сигнал</button></div><div class="update-row"><div class="update-left"><button class="refresh-icon" id="refresh-status" type="button" aria-label="Обновить показания" title="Обновить показания">↻</button><span>${escapeHtml(liveVehicle?.deviceName||'Jetour X70 Plus')}</span></div><div class="update-time">${liveVehicle?'Обновлено в '+formatTime(liveVehicle.lastUpdate):apiConnected?'Ожидание данных':'Нет связи'}</div></div></section><div class="stack"><section class="card"><h2>Подключение StarLine</h2><div class="row"><div class="icon">⌁</div><p><b>${connectionText}</b><small>${connectionDetail}</small></p></div></section><section class="card"><h2>Статус проекта</h2><div class="row"><div class="icon">✓</div><p><b>${liveVehicle?'Данные StarLine подключены':'Макет интерфейса готов'}</b><small>Команды отправляются с подтверждением</small></p></div></section></div></div><div class="stats"><section class="card stat"><div class="muted sensor-label">Топливо${liveVehicle?"":" · демо"}</div><strong>${obd.fuelText}</strong><small>${obd.fuelDetail}</small><div class="track" aria-label="Заполнение бака"><i style="width:${obd.fuelFill}%"></i></div></section><section class="card stat" data-chart="cabin"><div class="muted sensor-label">Салон${liveVehicle?"":" · демо"}</div><strong>${liveVehicle?formatValue(liveVehicle.cabinTemperature,"°C"):"21 °C"}</strong><small>График за сутки →</small></section><section class="card stat" data-chart="engine"><div class="muted sensor-label">Двигатель${liveVehicle?"":" · демо"}</div><strong>${liveVehicle?formatValue(liveVehicle.engineTemperature,"°C"):"47 °C"}</strong><small>График за сутки →</small></section><section class="card stat" data-chart="battery"><div class="muted sensor-label">АКБ${liveVehicle?"":" · демо"}</div><strong>${liveVehicle?formatValue(liveVehicle.battery,"В"):"12.4 В"}</strong><small>График за сутки →</small></section></div><div class="mileage-row"><section class="card mileage-stat"><div class="muted">Общий пробег</div><strong>${obd.mileageText}</strong></section><section class="card mileage-stat"><div class="muted">За сегодня</div><strong>${obd.dailyText}</strong></section></div><div class="lower"><section class="card"><h2>Быстрый доступ</h2>${[['♨','Прогревы','Порог −18 °C · 15 минут'],['❄','Сценарии','Холод · Жара · Комфорт']].map(([i,n,s])=>`<div class="scenario" data-open="${n}"><span class="emoji">${i}</span><div><b>${n}</b><small>${s}</small></div><span class="tag">Открыть →</span></div>`).join('')}</section><section class="card"><h2>Последние события</h2><div class="event"><time>08:43</time><span>🔒 Охрана включена</span></div><div class="event"><time>08:30</time><span>❄ Сценарий «Холод» · демо</span></div><div class="event"><time>—</time><span>Ожидание данных StarLine</span></div></section></div>`}
+  function overview(){
+    const obd=obdReadings();
+    const battery=liveVehicle?formatValue(liveVehicle.battery,'В'):'— В';
+    const fuelPercent=liveVehicle?numericReading(liveVehicle.fuelPercent):15;
+    const percent=fuelPercent!==null&&fuelPercent>=0&&fuelPercent<=100?Math.round(fuelPercent):null;
+    const fuelLiters=numericReading(liveVehicle?.fuelLiters);
+    const fuelLabel=fuelLiters!==null?fuelLiters.toLocaleString('ru-RU',{maximumFractionDigits:1})+' л':percent!==null?Math.round(57*percent/100)+' л':'— л';
+    const range=numericReading(liveVehicle?.range);
+    const rangeText=range!==null&&range>=0?Math.round(range)+' км':'— км';
+    const engine=liveVehicle?.engineRunning===true;
+    const armed=liveVehicle?.armed===true;
+    const doorState=liveVehicle?.doors;
+    const doorText=doorState===false?'Закрыты':'Двери';
+    const secureText=liveVehicle?.alarm===true?'Тревога':armed?'Охрана включена':liveVehicle?.armed===false?'Охрана снята':'Ожидание StarLine';
+    const fuelBlocks=Array.from({length:18},(_,i)=>'<i class="'+(percent!==null&&i<Math.ceil(percent/100*18)?'filled':'')+'"></i>').join('');
+    return `
+      <section class="dashboard-screen">
+        <div class="dashboard-greeting">
+          <div><span class="dashboard-kicker">${liveVehicle?'STARLINE · ПОДКЛЮЧЕНО':'JETOUR CONNECT · STARLINE S96 V2'}</span><h2>Доброй ночи</h2><h1>JETOUR X70 PLUS</h1></div>
+          <button class="dashboard-refresh" id="refresh-status" type="button" aria-label="Обновить данные">↻</button>
+        </div>
+        <div class="dashboard-range">
+          <div class="range-caption">♧ &nbsp;запас хода</div>
+          <div class="range-value">${rangeText}<span> </span></div>
+          <div class="dashboard-battery"><span>▣ &nbsp;АКБ</span><strong>${battery}</strong><i class="battery-bars"><b></b><b></b><b></b><b></b><b></b></i></div>
+        </div>
+        <div class="dashboard-fuel">
+          <span class="fuel-pump">⛽</span><div class="fuel-bars">${fuelBlocks}</div><span class="fuel-value">${fuelLabel}${percent!==null?' · '+percent+'%':''}</span>
+        </div>
+        <div class="dashboard-car"><div class="car-glow"></div>${car}</div>
+        <div class="dashboard-actions">
+          <button data-command="Запуск" class="${engine?'running':''}"><span>⚙</span><b>${engine?'Работает':'Запуск'}</b></button>
+          <button data-command="Охрана" class="${armed?'selected':''}"><span>♙</span><b>Охрана</b></button>
+          <button data-command="Снять"><span>▣</span><b>${doorText}</b></button>
+          <button data-command="Сигнал"><span>⌑</span><b>Багажник / сигнал</b></button>
+        </div>
+        <nav class="dashboard-tabs">
+          <button class="active" data-page="Обзор"><span>⌂</span>Главная</button>
+          <button data-page="Карта"><span>♧</span></button>
+          <button data-page="Телеметрия"><span>▥</span></button>
+          <button data-page="Сценарии"><span>☼</span></button>
+        </nav>
+        <section class="dashboard-warmup" data-open="Прогревы">
+          <div class="warmup-caption"><span>⏻ &nbsp;ПРОГРЕВ ДВИГАТЕЛЯ</span><b>${settings.duration} МИН</b></div>
+          <div class="warmup-bottom"><strong>${engine?'Двигатель работает':'Автозапуск StarLine'}</strong><button class="warmup-open" data-open="Прогревы">Открыть&nbsp; →</button></div>
+        </section>
+        <div class="dashboard-status"><span class="${apiConnected?'online':''}"></span>${escapeHtml(secureText)} · ${liveVehicle?'обновлено '+formatTime(liveVehicle.lastUpdate):'нет связи с автомобилем'}</div>
+      </section>`;
+  }
   let warmupSessions=[],warmupsLoading=false,warmupsLoaded=false;
   async function loadWarmups(){
     if(!apiKey||!apiConnected)return;
