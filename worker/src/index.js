@@ -126,7 +126,7 @@ async function readControlCapabilities(deviceId,cookie) {
       headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
     });
     const payload=await response.json();
-    const responseCode=String(payload?.code??"").match(/^\\s*(\\d{3})/);
+    const responseCode=String(payload?.code??"").replace(/[^0-9]/g,"");
     if(!response.ok||Number(responseCode?.[1])!==200||!payload?.controls||typeof payload.controls!=="object")return [];
     return Object.entries(payload.controls).map(([key,value])=>({
       key,
