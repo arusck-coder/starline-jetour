@@ -717,6 +717,68 @@
       .comfort-note{font-size:8px;margin-top:6px}
     }
 
+    /* Exact mobile cockpit layout based on Pavel's supplied reference */
+    :root{--ref-bg:#080916;--ref-card:#111827;--ref-border:#34364d;--ref-purple:#a45cff;--ref-text:#f7f5ff}
+    @media(max-width:650px){
+      html,body{background:radial-gradient(ellipse at 50% 5%,#242044 0%,#0b0c1b 42%,#050711 100%)!important;color:var(--ref-text)!important}
+      .app{display:block!important;min-height:100dvh!important;background:transparent!important}
+      aside{display:none!important}
+      .main{padding:0 12px 100px!important;max-width:100%!important;width:100%!important}
+      .top{height:68px!important;min-height:68px!important;margin:0 -12px 10px!important;padding:8px 14px!important;display:grid!important;grid-template-columns:38px 1fr 38px!important;align-items:center!important;gap:5px!important;background:#0b0b19eF!important;border-bottom:1px solid #353149!important}
+      .top:before{content:'☰';font-size:25px;color:#fff;grid-column:1;grid-row:1}
+      .top>div:first-of-type{grid-column:2;grid-row:1;text-align:center}
+      .top .eyebrow{display:none!important}
+      .top h1{font-size:20px!important;line-height:1.1!important;margin:0!important;letter-spacing:-.3px}
+      .top>div:first-of-type:after{content:'X70 Plus 2026';display:block;font-size:11px;color:#c4bddc;margin-top:4px}
+      .top-actions{grid-column:3;grid-row:1;justify-self:end}
+      .top .badge{font-size:0!important;padding:0!important;border:0!important;background:transparent!important;min-width:22px}
+      .top .badge:after{content:'♧';font-size:23px;color:#fff}
+      .back-button{position:absolute!important;left:10px!important;top:18px!important;z-index:2}
+      #title{color:#fff}
+      .footer{display:none!important}
+      .jetour-home{max-width:none!important;padding:0 0 10px!important}
+      .jetour-brandbar{min-height:46px!important;height:46px!important;padding:0!important;margin:0 0 7px!important;border-radius:8px!important;background:linear-gradient(180deg,#141326,#252044)!important;overflow:hidden!important}
+      .jetour-mountain{inset:0!important;opacity:.65!important}
+      .jetour-wordmark{font-size:19px!important;letter-spacing:.34em!important;line-height:44px!important}
+      .jetour-subtitle{display:none!important}
+      .jetour-live,.jetour-security{bottom:-33px!important;position:fixed!important;z-index:0!important;opacity:0!important}
+      .jetour-hero{grid-template-columns:70px minmax(0,1fr) 70px!important;gap:6px!important;padding:4px 0 8px!important;align-items:center!important}
+      .hero-metric,.jetour-right-actions button{min-height:76px!important;border-radius:15px!important;background:linear-gradient(145deg,#1c2033,#0c111d)!important;border:1px solid #35394e!important;box-shadow:0 6px 16px #0008!important}
+      .hero-metric>span{font-size:21px!important;color:#49e97e!important}
+      .hero-metric:nth-child(2)>span{color:#ff916e!important}
+      .hero-metric small{font-size:10px!important;color:#d0cde0!important}
+      .hero-metric b{font-size:12px!important;color:#fff!important}
+      .jetour-home .dashboard-car{height:295px!important;min-height:0!important}
+      .jetour-home .dashboard-car img{width:100%!important;height:100%!important;object-fit:contain!important;transform:scale(1.08)!important}
+      .jetour-home .car-energy-lines{inset:0!important}
+      .jetour-right-actions button span{font-size:23px!important;color:#fff!important}
+      .jetour-right-actions button b{font-size:10px!important}
+      .jetour-security.is-armed{box-shadow:0 0 18px #7d59ff55!important}
+      .engine-timer-card{margin:2px 0 9px!important;padding:10px 13px!important;border-radius:15px!important}
+      .engine-timer-count strong{font-size:23px!important}
+      .jetour-comfort-entry{min-height:65px!important;border-radius:17px!important;padding:10px 14px!important;background:linear-gradient(110deg,#1c2134,#101522)!important}
+      .jetour-quick-comfort{gap:7px!important;margin:8px 0 10px!important}
+      .jetour-quick-comfort button{min-height:65px!important;border-radius:14px!important}
+      .jetour-quick-comfort button span{font-size:22px!important}
+      .jetour-quick-comfort button b{font-size:10px!important}
+      .jetour-fuel-card{margin:0 0 8px!important;padding:12px!important;border-radius:17px!important}
+      .jetour-home-footer{font-size:10px!important}
+      .bottom-nav{position:fixed!important;bottom:0!important;left:0!important;right:0!important;z-index:30!important;display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:3px!important;padding:7px 7px calc(7px + env(safe-area-inset-bottom))!important;background:#0b0c19f5!important;border-top:1px solid #34334c!important;border-radius:25px 25px 0 0!important;backdrop-filter:blur(18px)!important}
+      .bottom-nav button{min-width:0!important;height:58px!important;padding:5px 1px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;border:1px solid transparent!important;border-radius:15px!important;background:transparent!important;color:#ddd9eb!important;font-size:10px!important;white-space:nowrap!important}
+      .bottom-nav button span{display:block!important;font-size:21px!important;line-height:1!important}
+      .bottom-nav button.active{background:linear-gradient(145deg,#7542c9,#32165e)!important;border:1px solid #a86cff!important;color:white!important;box-shadow:0 0 17px #975cff65!important}
+      .state-page{gap:12px!important}
+      .state-section{padding:13px!important;border-radius:18px!important;background:linear-gradient(145deg,#1a2030,#0e1420)!important;border:1px solid #363b4e!important}
+      .state-section h3{font-size:17px!important}
+      .state-telemetry-grid{gap:8px!important}
+      .state-metric{min-height:125px!important;padding:12px!important;border-radius:16px!important;background:linear-gradient(145deg,#20283a,#111722)!important;border:1px solid #373e52!important}
+      .state-metric .metric-icon{font-size:22px!important}
+      .state-metric strong{font-size:22px!important}
+      .state-row{min-height:47px!important;padding:10px 2px!important}
+      .state-value.ok{color:#55e98b!important}.state-value.alert{color:#ff987d!important}
+      .state-weather{min-height:125px!important}
+      .state-weather strong{font-size:24px!important}
+    }
     /* Jetour Connect approved visual reference: purple top-down cockpit */
     .jetour-home{max-width:760px;margin:0 auto;color:#f7f5ff;padding-bottom:20px}
     .jetour-brandbar{position:relative;overflow:hidden;min-height:105px;padding:14px 16px 12px;border-radius:22px 22px 12px 12px;background:linear-gradient(180deg,#141126 0%,#211a3b 60%,#11121d 100%);text-align:center}
