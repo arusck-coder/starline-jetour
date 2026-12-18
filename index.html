@@ -563,14 +563,17 @@
     .security-shield{color:#d2d6da!important}
     .security-summary-metrics>div:first-child b{color:#f0f2f4!important}
     .dashboard-events-head button{color:#c6b59e!important}
-    .vehicle-lights{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .35s ease}
-    .vehicle-lights i{position:absolute;display:block;filter:blur(7px)}
-    .vehicle-lights .front-lights{left:10%;top:48%;width:13%;height:13%;background:radial-gradient(ellipse at 30% 50%,#fff 0%,#e6edf2c9 20%,#cbd7e055 44%,transparent 75%);transform:rotate(-12deg)}
-    .vehicle-lights .rear-lights{right:11%;top:43%;width:18%;height:9%;background:radial-gradient(ellipse at 60% 50%,#ff3434 0%,#ed2525c9 25%,#ff383855 52%,transparent 78%);transform:rotate(-3deg)}
+    .vehicle-lights{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity .28s ease}
+    .vehicle-lights i{position:absolute;display:block;filter:blur(2px);mix-blend-mode:screen}
+    /* Световые пятна привязаны к видимым фарам на ракурсе 3/4: передняя часть слева, задняя справа. */
+    .vehicle-lights .front-lights{left:12.5%;top:53%;width:10%;height:7%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,#fff 0%,#f7fbffe8 13%,#dcecffb0 32%,#c9ddff55 55%,transparent 78%);filter:blur(2.5px);transform:rotate(-13deg)}
+    .vehicle-lights .front-lights:after{content:"";position:absolute;left:-125%;top:12%;width:180%;height:76%;border-radius:50%;background:linear-gradient(90deg,transparent,#dbeaff20 48%,#eaf4ff66 82%,transparent);filter:blur(5px)}
+    .vehicle-lights .rear-lights{right:13.5%;top:25%;width:15%;height:6%;border-radius:50%;background:radial-gradient(ellipse at 55% 50%,#ff5a52 0%,#f12d32dc 25%,#d71928a0 48%,#d7192840 68%,transparent 86%);filter:blur(2.5px);transform:rotate(-4deg)}
+    .vehicle-lights .rear-lights:after{content:"";position:absolute;inset:-65% -8%;border-radius:50%;background:radial-gradient(ellipse,#f3222d55,transparent 72%);filter:blur(7px)}
     .dashboard-car.engine-running .vehicle-lights{opacity:1}
     .dashboard-car.engine-stopped .vehicle-lights{opacity:0}
-    .dashboard-car.engine-running img{filter:grayscale(1) brightness(.88) contrast(1.12) drop-shadow(0 22px 24px #000b)}
-    @media(max-width:650px){.vehicle-lights .front-lights{left:9%;top:48%;width:15%;height:14%}.vehicle-lights .rear-lights{right:10%;top:43%;width:20%;height:10%}}
+    .dashboard-car.engine-running img{filter:grayscale(1) brightness(.9) contrast(1.08) drop-shadow(0 22px 24px #000b)}
+    @media(max-width:650px){.vehicle-lights .front-lights{left:12%;top:53%;width:11%;height:8%}.vehicle-lights .rear-lights{right:13%;top:25%;width:16%;height:7%}}
 
 
     /* Keep the established graphite + mint palette; make only interface glyphs metallic */
