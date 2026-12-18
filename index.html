@@ -256,7 +256,7 @@
         .comfort-climate-hint{margin:12px 0 0;color:#969ba1;font-size:11px;line-height:1.45}
     .comfort-page-grid .comfort-page-item{min-height:82px}
     @media(max-width:650px){.comfort-temperature{gap:7px}.comfort-temp-button{width:52px;height:52px}.comfort-temp-value{font-size:42px}}
-    .comfort-page-grid{display;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .comfort-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .comfort-page-item{display:flex;align-items:center;gap:12px;min-width:0;padding:16px;border:1px solid #343940;border-radius:16px;background:linear-gradient(145deg,#20252a,#14181c)}
     .comfort-page-icon{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:13px;background:#30251d;color:#e2b27e}.comfort-page-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.comfort-control-icon svg{width:25px;height:25px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .comfort-page-item>div{display:grid;gap:4px;min-width:0;flex:1}
@@ -847,7 +847,7 @@
     @media(max-width:650px){.jetour-home{max-width:100%;padding-bottom:10px}.jetour-brandbar{min-height:91px;padding-top:10px}.jetour-wordmark{font-size:22px}.jetour-hero{grid-template-columns:68px minmax(0,1fr) 68px;gap:6px;padding:8px 0}.hero-metric,.jetour-right-actions button{min-height:70px;border-radius:13px;padding:5px 2px}.hero-metric>span,.jetour-right-actions button span{font-size:19px}.hero-metric small{font-size:9px}.hero-metric b{font-size:12px}.jetour-right-actions button b{font-size:10px}.jetour-home .dashboard-car{height:265px}.jetour-quick-comfort button{min-height:62px}.jetour-comfort-entry{padding:11px 13px}.jetour-fuel-card{padding:12px!important}.jetour-fuel-card .fuel-range-cell strong{font-size:16px}}
     @media(min-width:651px){.jetour-home .dashboard-car{height:390px}}
 
-  </style>
+  @media(max-width:650px){.jetour-home .dashboard-car{height:315px!important}}\n  </style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body>
