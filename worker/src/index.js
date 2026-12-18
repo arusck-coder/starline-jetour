@@ -349,6 +349,42 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
+async function storeMileageSnapshot(env,status) {
+  if(!env.DB)throw new Error("D1 database binding DB is not configured");
+  const raw=status?.mileage;
+  const mileage=raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):null;
+  if(mileage===null||mileage<0||mileage>2000000)return false;
+  const now=new Date();
+  const hourKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),now.getUTCHours())).toISOString();
+  await env.DB.prepare("INSERT INTO mileage_snapshots (hour_key,odometer_km,recorded_at) VALUES (?,?,?) ON CONFLICT(hour_key) DO UPDATE SET odometer_km=MAX(mileage_snapshots.odometer_km,excluded.odometer_km),recorded_at=excluded.recorded_at")
+    .bind(hourKey,Number(mileage.toFixed(1)),now.toISOString()).run();
+  const cutoff=new Date(Date.now()-100*24*60*60*1000).toISOString();
+  await env.DB.prepare("DELETE FROM mileage_snapshots WHERE hour_key < ?").bind(cutoff).run();
+  return true;
+}
+async function readMileageHistory(env,days=30,offsetMinutes=0) {
+  if(!env.DB)throw new Error("D1 database binding DB is not configured");
+  const bounded=Math.max(1,Math.min(365,Number(days)||30));
+  const offset=Math.max(-840,Math.min(840,Number(offsetMinutes)||0));
+  const since=new Date(Date.now()-(bounded+1)*86400000).toISOString();
+  const result=await env.DB.prepare("SELECT hour_key AS recordedAt,odometer_km AS odometerKm FROM mileage_snapshots WHERE hour_key>=? ORDER BY hour_key ASC").bind(since).all();
+  const rows=result.results||[],byDay=new Map();
+  for(const row of rows){
+    const ts=Date.parse(row.recordedAt);if(!Number.isFinite(ts))continue;
+    const day=new Date(ts-offset*60000).toISOString().slice(0,10);
+    if(!byDay.has(day))byDay.set(day,[]);
+    byDay.get(day).push({recordedAt:row.recordedAt,odometerKm:Number(row.odometerKm)});
+  }
+  const allRows=rows.map(row=>({ts:Date.parse(row.recordedAt),km:Number(row.odometerKm)}));
+  const daysOut=[];
+  for(const [date,items] of byDay){
+    const first=items[0],last=items[items.length-1];
+    let previous=null;
+    for(const row of allRows){if(row.ts<Date.parse(first.recordedAt))previous=row.km;else break;}
+    daysOut.push({date,startOdometerKm:previous??first.odometerKm,endOdometerKm:last.odometerKm,distanceKm:previous===null?null:Math.max(0,Number((last.odometerKm-previous).toFixed(1))),samples:items.length,firstRecordedAt:first.recordedAt,lastRecordedAt:last.recordedAt,baselineAvailable:previous!==null});
+  }
+  return {days:daysOut.slice(-bounded),latest:rows.length?Number(rows[rows.length-1].odometerKm):null,unit:"km",retentionDays:100};
+}
 async function storeTelemetryReading(env, status) {
   if(!env.DB) throw new Error("D1 database binding DB is not configured");
   const rawValue=value=>value===null||value===undefined||value===""?NaN:Number(value);
@@ -500,10 +536,11 @@ export default {
     const trackRoute=request.method==="GET"&&path==="/api/track";
     const commandRoute=request.method==="POST"&&path==="/api/command";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
+    const mileageHistoryRoute=request.method==="GET"&&path==="/api/mileage-history";
     const eventsRoute=request.method==="GET"&&path==="/api/events";
     const warmupsRoute=request.method==="GET"&&path==="/api/warmups";
     const warmupStartRoute=request.method==="POST"&&path==="/api/warmup/start";
-    if(!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
+    if(!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!mileageHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
@@ -511,6 +548,10 @@ export default {
     if(batteryHistoryRoute) {
       try { return json({readings:await readBatteryHistory(env,url.searchParams.get("hours"))},200,allowed); }
       catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }
+    }
+    if(mileageHistoryRoute) {
+      try { const offset=Number(url.searchParams.get("tzOffset")||0); return json(await readMileageHistory(env,url.searchParams.get("days"),offset),200,allowed); }
+      catch(error) { console.error("Mileage history read failed",error?.message||"unknown error"); return json({error:"Mileage history storage is not configured"},503,allowed); }
     }
     if(trackRoute) {
       const date=String(url.searchParams.get("date")||"");
@@ -553,7 +594,7 @@ export default {
     }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -600,6 +641,7 @@ export default {
       if(missing.length) throw new Error("Missing required StarLine Worker secrets");
       const status=await getStatus(env,0);
       await storeTelemetryReading(env,status);
+      await storeMileageSnapshot(env,status);
       await storeStarlineEvents(env,status._events);
       await updateWarmupSessions(env,status.engineRunning,status);
     })());
