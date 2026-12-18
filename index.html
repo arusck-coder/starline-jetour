@@ -847,7 +847,23 @@
     @media(max-width:650px){.jetour-home{max-width:100%;padding-bottom:10px}.jetour-brandbar{min-height:91px;padding-top:10px}.jetour-wordmark{font-size:22px}.jetour-hero{grid-template-columns:68px minmax(0,1fr) 68px;gap:6px;padding:8px 0}.hero-metric,.jetour-right-actions button{min-height:70px;border-radius:13px;padding:5px 2px}.hero-metric>span,.jetour-right-actions button span{font-size:19px}.hero-metric small{font-size:9px}.hero-metric b{font-size:12px}.jetour-right-actions button b{font-size:10px}.jetour-home .dashboard-car{height:265px}.jetour-quick-comfort button{min-height:62px}.jetour-comfort-entry{padding:11px 13px}.jetour-fuel-card{padding:12px!important}.jetour-fuel-card .fuel-range-cell strong{font-size:16px}}
     @media(min-width:651px){.jetour-home .dashboard-car{height:390px}}
 
-  @media(max-width:650px){.jetour-home .dashboard-car{height:315px!important}}\n  </style>
+  /* Single source of truth for the vehicle stage: overrides legacy dashboard sizing rules. */
+  .jetour-home .jetour-hero{grid-template-columns:minmax(68px,.72fr) minmax(0,1.65fr) minmax(68px,.72fr);align-items:center;gap:8px}
+  .jetour-home .dashboard-car{height:380px!important;min-height:0!important;width:100%;margin:0!important;display:flex;align-items:center;justify-content:center;overflow:visible!important}
+  .jetour-home .dashboard-car>.jetour-topview{display:block;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:fill!important;transform:none!important}
+  .jetour-home .dashboard-car img{width:100%;height:100%;object-fit:contain}
+  @media(max-width:650px){
+    .jetour-home .jetour-hero{grid-template-columns:66px minmax(0,1fr) 66px!important;gap:6px!important;padding:5px 0 9px!important}
+    .jetour-home .dashboard-car{height:clamp(250px,39svh,305px)!important}
+    .jetour-home .dashboard-car>.jetour-topview{width:100%!important;height:100%!important;transform:scaleX(1.08)!important}
+  }
+  @media(max-width:380px){
+    .jetour-home .jetour-hero{grid-template-columns:60px minmax(0,1fr) 60px!important;gap:5px!important}
+    .jetour-home .dashboard-car{height:clamp(235px,36svh,280px)!important}
+  }
+  @media(max-width:650px) and (max-height:740px){
+    .jetour-home .dashboard-car{height:clamp(220px,34svh,265px)!important}
+  }\n  </style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body>
