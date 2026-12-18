@@ -118,6 +118,25 @@ async function readDeviceTrack(deviceId,cookie,begin,end) {
   }
   return {way:payload.way,mileage:Number(payload.mileage)||0,movingTime:Number(payload.moving_time??payload.travel_time)||0,waitingTime:Number(payload.waiting_time)||0};
 }
+async function readControlCapabilities(deviceId,cookie) {
+  if(!deviceId||!cookie)return [];
+  try {
+    const response=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{
+      headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
+    });
+    const payload=await response.json();
+    if(!response.ok||Number(payload?.code)!==200||!payload?.controls||typeof payload.controls!=="object")return [];
+    return Object.entries(payload.controls).map(([key,value])=>({
+      key,
+      name:typeof value?.name==="string"?value.name:null,
+      description:typeof value?.desc==="string"?value.desc:(typeof value?.description==="string"?value.description:null),
+      type:typeof value?.type==="string"?value.type:null
+    }));
+  } catch(error) {
+    console.warn("StarLine control library unavailable",error?.message||"unknown error");
+    return [];
+  }
+}
 async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
   let stage="app_code";
   try {
@@ -233,7 +252,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      const [obd,history,events]=await Promise.all([
+      const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
         readStarlineEvents(deviceId,cookie,2).catch(()=>[])
