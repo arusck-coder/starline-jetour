@@ -718,7 +718,13 @@
     }
 
     /* Reference-matched top-down cockpit and status dashboard */
-    .jetour-topview{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 16px 22px #000b)}
+    .jetour-topview{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 16px 22px #000b);max-width:100%;object-fit:contain}
+    .jetour-home .dashboard-car{display:flex;align-items:center;justify-content:center;min-width:0}
+    .jetour-home .dashboard-car>.jetour-topview{width:100%;height:100%;max-height:100%;max-width:100%}
+    .jetour-topview .body-glow{opacity:.38}
+    .jetour-topview .seat-heating{filter:drop-shadow(0 0 5px #ff9d55)}
+    .jetour-home .dashboard-car.vehicle-armed .jetour-topview{filter:drop-shadow(0 0 12px #477dff) drop-shadow(0 16px 22px #000b)}
+    @media(max-width:650px){.jetour-home .dashboard-car{height:315px!important}.jetour-home .dashboard-car>.jetour-topview{width:100%;height:100%;transform:scale(1.04)}}
     .jetour-topview .seat-heating{opacity:.92}
     .jetour-topview .front-lamp{filter:drop-shadow(0 0 10px #d7f0ff)}
     .jetour-topview .rear-lamp{filter:drop-shadow(0 0 8px #ff4058)}
@@ -1066,6 +1072,34 @@
 <g fill="#f5fbff" stroke="#a9cfff" stroke-width="2"><path class="front-lamp" d="M157 45 201 36 198 51 160 61Z"/><path class="front-lamp" d="M263 45 219 36 222 51 260 61Z"/></g>
 <g fill="#ff4d62" stroke="#ff8a9b" stroke-width="2"><path class="rear-lamp" d="M121 679 164 704 151 716 112 694Z"/><path class="rear-lamp" d="M299 679 256 704 269 716 308 694Z"/></g>
 <path d="M104 247 Q210 270 316 247 M95 530 Q210 549 325 530" fill="none" stroke="#8ebaff" stroke-opacity=".7" stroke-width="3"/>
+<!-- Panoramic roof glazing, dashboard and cockpit details -->
+<path d="M121 143 Q210 160 299 143 L316 252 Q210 270 104 252Z" fill="#17263b" fill-opacity=".34" stroke="#a8c6e8" stroke-opacity=".7" stroke-width="2"/>
+<path d="M132 151 Q210 165 288 151 L300 239 Q210 255 120 239Z" fill="none" stroke="#d0e3ff" stroke-opacity=".22" stroke-width="2"/>
+<path d="M108 275 Q210 294 312 275 M101 458 Q210 475 319 458" fill="none" stroke="#d5e4fb" stroke-opacity=".45" stroke-width="2"/>
+<path d="M112 270 Q210 286 308 270 L302 285 Q210 301 118 285Z" fill="#8fa5c3" opacity=".25"/>
+<path d="M116 524 Q210 542 304 524" fill="none" stroke="#b5c9e7" stroke-opacity=".5" stroke-width="3"/>
+<g fill="#111a2a" stroke="#a5b6d0" stroke-width="2">
+ <path d="M125 282q0-12 12-12h45q12 0 12 12v9h-69z"/>
+ <path d="M226 282q0-12 12-12h45q12 0 12 12v9h-69z"/>
+ <path d="M128 516h55q12 0 12 12v9h-67z"/>
+ <path d="M237 516h55q12 0 12 12v9h-67z"/>
+</g>
+<g fill="none" stroke="#d2dced" stroke-opacity=".58" stroke-width="2">
+ <rect x="130" y="302" width="56" height="83" rx="17"/><rect x="234" y="302" width="56" height="83" rx="17"/>
+ <rect x="130" y="424" width="56" height="75" rx="16"/><rect x="234" y="424" width="56" height="75" rx="16"/>
+ <path d="M143 395h134M143 510h134M113 652q97 45 194 0"/>
+</g>
+<g fill="none" stroke="#d7e4f5" stroke-opacity=".75" stroke-width="3">
+ <circle cx="210" cy="274" r="17"/><path d="M210 258v32M194 274h32"/>
+ <path d="M192 405q18 10 36 0M192 516q18 10 36 0"/>
+</g>
+<g fill="#101827" stroke="#9fb0c9" stroke-width="2">
+ <path d="M49 248q-12-7-17 7l-4 27q-1 8 7 9l19-2z"/>
+ <path d="M371 248q12-7 17 7l4 27q1 8-7 9l-19-2z"/>
+ <path d="M62 594q-12 1-12 14l4 24q2 8 10 6l18-8z"/>
+ <path d="M358 594q12 1 12 14l-4 24q-2 8-10 6l-18-8z"/>
+</g>
+<g fill="#d9e7fb" opacity=".5"><path d="M101 180l-15 68 7 1 16-67z"/><path d="M319 180l15 68-7 1-16-67z"/></g>
 <g fill="#a8b8d2" opacity=".7"><circle cx="210" cy="24" r="4"/><circle cx="210" cy="735" r="4"/></g>
 </svg>`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
