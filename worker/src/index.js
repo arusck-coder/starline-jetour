@@ -255,7 +255,8 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
-        readStarlineEvents(deviceId,cookie,2).catch(()=>[])
+        readStarlineEvents(deviceId,cookie,2).catch(()=>[]),
+        readControlCapabilities(deviceId,cookie)
       ]);
       return {
         deviceName:typeof device.alias==="string"?device.alias:null,
@@ -263,6 +264,8 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
         armed:boolValue(state.arm),
         alarm:boolValue(state.alarm),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+        remoteStart,
+        controlCapabilities,
         battery:numeric(device.battery),
         cabinTemperature:numeric(device.ctemp),
         engineTemperature:numeric(device.etemp),
@@ -320,6 +323,8 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
         armed:boolValue(state.arm),
         alarm:boolValue(state.alarm),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
+        remoteStart,
+        controlCapabilities:await readControlCapabilities(deviceId,cookie),
         battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
         cabinTemperature:numeric(common.ctemp),
         engineTemperature:numeric(common.etemp),
