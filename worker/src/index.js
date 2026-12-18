@@ -113,7 +113,8 @@ async function readDeviceTrack(deviceId,cookie,begin,end) {
   },12000);
   let payload;
   try { payload=await response.json(); } catch { throw Object.assign(new Error("track_invalid_response"),{stage:"track_response"}); }
-  if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.way)) {
+  const codeText=String(payload?.code??"").replace(/[^0-9]/g,"");
+  if(!response.ok||Number(codeText)!==200||!Array.isArray(payload?.way)) {
     throw Object.assign(new Error("track_unavailable"),{stage:"track_provider",providerCode:payload?.code??response.status,providerMessage:String(payload?.codestring||"Track unavailable").slice(0,120)});
   }
   return {way:payload.way,mileage:Number(payload.mileage)||0,movingTime:Number(payload.moving_time??payload.travel_time)||0,waitingTime:Number(payload.waiting_time)||0};
