@@ -1123,8 +1123,9 @@
     const fuelPercent=fuelPercentRaw!==null&&fuelPercentRaw>=0&&fuelPercentRaw<=100?Math.round(fuelPercentRaw):null;
     const fuelLiters=numericReading(liveVehicle?.fuelLiters);
     const liters=fuelLiters!==null&&fuelLiters>=0?fuelLiters:fuelPercent!==null?57*fuelPercent/100:null;
+    const rangeValue=numericReading(liveVehicle?.range??liveVehicle?.remainingRange??liveVehicle?.fuelRange);
+    const rangeText=rangeValue!==null&&rangeValue>=0?Math.round(rangeValue).toLocaleString('ru-RU')+' км':'— км';
     const fuelText=liters===null?'—':liters.toLocaleString('ru-RU',{maximumFractionDigits:1})+' л';
-    const rangeText=liters===null?'— км':Math.round(liters*100/10.2).toLocaleString('ru-RU')+' км';
     const engine=liveVehicle?.engineRunning===true;
     const armed=liveVehicle?.armed===true;
     const doors=liveVehicle?.doors;
@@ -1138,12 +1139,12 @@
         <div class="jetour-hero">
           <div class="jetour-left-metrics">${metric('▣','Аккумулятор',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}${metric('♨','Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}${metric('↗','Пробег',numericReading(liveVehicle?.mileage)!==null?Math.round(numericReading(liveVehicle.mileage)).toLocaleString('ru-RU')+' км':'— км')}</div>
           <div class="dashboard-car ${engine?'engine-running':'engine-stopped'} ${armed?'vehicle-armed':''}"><div class="car-glow"></div><div class="car-energy-lines" aria-hidden="true"></div>${car}<div class="vehicle-lights" aria-hidden="true"><i class="front-lights"></i><i class="rear-lights"></i></div></div>
-          <div class="jetour-right-actions">${action('♙','Закрыть','Закрыть')}${action('♧','Открыть','Открыть')}${action('⏻',engine?'Запущен':'Запуск','Запуск')}${action('■','Остановить','Остановить')}</div>
+          <div class="jetour-right-actions">${action('♙','Охрана','Охрана')}${action('♧','Снять','Снять')}${action('⏻',engine?'Запущен':'Запуск','Запуск')}${action('◉','Сигнал','Сигнал')}</div>
         </div>
         ${engine?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">15:00</strong><small>До окончания прогрева</small></div></section>':''}
         <button class="jetour-comfort-entry" data-open="Комфорт"><span class="comfort-entry-icon">❄</span><span><b>Климат и комфорт</b><small>${comfortSettings.temperature} °C · ${comfortSettings.mode==='auto'?'AUTO':'Ручной режим'}</small></span><strong>›</strong></button>
         <div class="jetour-quick-comfort">${[['seat','Сиденья','♨'],['steering','Руль','◉'],['windshield','Стёкла','▱'],['mirrors','Зеркала','◇']].map(([key,label,icon])=>'<button class="'+(comfortSettings[key]?'is-selected':'')+'" data-comfort-action="'+key+'"><span>'+icon+'</span><b>'+label+'</b></button>').join('')}</div>
-        <section class="dashboard-fuel-range jetour-fuel-card"><div class="fuel-range-cell"><span class="fuel-range-icon">⛽</span><div><small>ТОПЛИВО</small><strong>${fuelText} / 57 л</strong><div class="fuel-range-track"><i style="width:${liters!==null?Math.min(100,liters/57*100):0}%"></i></div></div></div><div class="fuel-range-cell"><span class="fuel-range-icon">⌁</span><div><small>ЗАПАС ХОДА</small><strong>${rangeText}</strong><small>Расход 10,2 л / 100 км</small></div></div></section>
+        <section class="dashboard-fuel-range jetour-fuel-card"><div class="fuel-range-cell"><span class="fuel-range-icon">⛽</span><div><small>ТОПЛИВО</small><strong>${fuelText} / 57 л</strong><div class="fuel-range-track"><i style="width:${liters!==null?Math.min(100,liters/57*100):0}%"></i></div></div></div><div class="fuel-range-cell"><span class="fuel-range-icon">⌁</span><div><small>ЗАПАС ХОДА</small><strong>${rangeText}</strong><small>${rangeValue!==null?'По данным StarLine':'Нет данных от StarLine'}</small></div></div></section>
         <div class="jetour-home-footer"><span class="${apiConnected?'online':''}"></span>${escapeHtml(liveVehicle?.lastUpdate?'StarLine · обновлено '+formatTime(liveVehicle.lastUpdate):'Ожидание данных StarLine')}</div>
       </section>`;
   }
