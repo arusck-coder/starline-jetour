@@ -32,8 +32,14 @@ function json(data, status, origin) {
 }
 async function slResponse(response, stage) {
   let body;
-  try { body=await response.json(); } catch { throw Object.assign(new Error(stage),{stage}); }
-  if(!response.ok || Number(body?.state)!==1) throw Object.assign(new Error(stage),{stage});
+  try { body=await response.json(); }
+  catch(error) {
+    throw Object.assign(new Error(stage),{stage,providerCode:response.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)});
+  }
+  if(!response.ok || Number(body?.state)!==1) {
+    const providerMessage=String(body?.message||body?.error||body?.desc||body?.codestring||"StarLine rejected request").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
+    throw Object.assign(new Error(stage),{stage,providerCode:body?.code??body?.state??response.status,providerMessage});
+  }
   return body.desc;
 }
 async function readEventDescription(eventId) {
