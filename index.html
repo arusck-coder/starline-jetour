@@ -863,7 +863,13 @@
   }
   @media(max-width:650px) and (max-height:740px){
     .jetour-home .dashboard-car{height:clamp(220px,34svh,265px)!important}
-  }\n  </style>
+  }\n  
+/* Comfort selection vs. vehicle-confirmed state */
+.comfort-apply-panel{margin-top:18px;padding:16px;border:1px solid rgba(130,160,205,.22);border-radius:16px;background:linear-gradient(145deg,rgba(35,49,72,.55),rgba(10,16,28,.78))}
+.comfort-apply-heading{display:flex;align-items:center;gap:11px}.comfort-apply-heading b{display:block;font-size:14px}.comfort-apply-heading small{display:block;margin-top:4px;color:var(--muted);line-height:1.4}.comfort-apply-indicator{width:9px;height:9px;flex:none;border-radius:50%;background:#e5ad56;box-shadow:0 0 12px rgba(229,173,86,.35)}
+.comfort-apply-summary{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.comfort-apply-summary span{padding:7px 10px;border-radius:9px;background:rgba(130,160,205,.1);font-size:12px;color:#d9e4f5}
+.comfort-apply-panel button:disabled{width:100%;opacity:.58;cursor:not-allowed;filter:saturate(.5)}.comfort-apply-panel .hint{margin:11px 0 0;font-size:12px;line-height:1.5}
+</style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body>
@@ -1220,7 +1226,7 @@
       </div>
       <h3 style="font-size:16px;margin:20px 0 11px">Обогревы</h3>
       <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${comfortIcon(item.icon)}</span><div><b>${item.title}</b><small>${item.detail}</small></div><button class="comfort-switch ${comfortSettings[item.icon]?'active':''}" data-comfort-action="toggle-${item.icon}" aria-label="${item.title}"><i></i></button></div>`).join('')}</div>
-      <p class="hint" style="margin-top:16px">Переключатели пока задают желаемый набор функций. Они не включают оборудование автомобиля. Возможность ручного применения после запуска проверяется отдельно для каждой команды StarLine.</p>
+      <section class="comfort-apply-panel"><div class="comfort-apply-heading"><span class="comfort-apply-indicator"></span><div><b>Выбранный набор комфорта</b><small>Настройки сохранены на этом устройстве. Команды автомобилю ещё не отправлены.</small></div></div><div class="comfort-apply-summary"><span>${comfortSettings.temperature} °C</span><span>${comfortSettings.enabled?'AUTO':'Ручной режим'}</span><span>${[comfortSettings.seat,comfortSettings.steering,comfortSettings.windshield,comfortSettings.mirrors].filter(Boolean).length} функций выбрано</span></div><button class="primary" type="button" disabled aria-disabled="true">Применение через StarLine пока недоступно</button><p class="hint">StarLine не предоставил подтверждённую таблицу команд ручного управления для этого устройства. Не отправляю неподтверждённые команды, чтобы не включить не ту функцию. Штатный сценарий «Холод» продолжает работать отдельно.</p></section>
     </section></div>`;
   }
   function dashboardEvents(){
