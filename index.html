@@ -717,6 +717,37 @@
       .comfort-note{font-size:8px;margin-top:6px}
     }
 
+    /* Reference-matched top-down cockpit and status dashboard */
+    .jetour-topview{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 16px 22px #000b)}
+    .jetour-topview .seat-heating{opacity:.92}
+    .jetour-topview .front-lamp{filter:drop-shadow(0 0 10px #d7f0ff)}
+    .jetour-topview .rear-lamp{filter:drop-shadow(0 0 8px #ff4058)}
+    .jetour-home .dashboard-car{height:390px;display:flex;align-items:center;justify-content:center}
+    .jetour-home .dashboard-car .jetour-topview{max-width:100%;max-height:100%}
+    .jetour-home .dashboard-car.vehicle-armed .jetour-topview{filter:drop-shadow(0 0 16px #387dff) drop-shadow(0 15px 20px #000b)}
+    .jetour-home .dashboard-car.engine-running .front-lamp{fill:#fff;filter:drop-shadow(0 0 14px #bdeaff)}
+    .jetour-home .dashboard-car.engine-running .rear-lamp{fill:#ff344e;filter:drop-shadow(0 0 13px #ff344e)}
+    .jetour-home .dashboard-car:not(.engine-running) .front-lamp{fill:#8c9db9;filter:none}
+    .jetour-home .dashboard-car:not(.vehicle-armed) .car-energy-lines{opacity:0}
+    .jetour-home .dashboard-car.vehicle-armed .car-energy-lines{opacity:.75}
+    .state-page{display:grid;gap:14px}
+    .state-section{background:linear-gradient(145deg,#19172b,#101321);border:1px solid #39344f;border-radius:20px;padding:16px;box-shadow:0 12px 28px #0004}
+    .state-section h3{margin:0 0 13px;color:#f6f2ff;font-size:17px;font-weight:700}
+    .state-telemetry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .state-metric{min-width:0;min-height:142px;padding:13px;border-radius:16px;background:linear-gradient(145deg,#22243a,#121625);border:1px solid #393b55;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+    .state-metric .metric-icon{font-size:22px;color:#c2a0ff}
+    .state-metric small{color:#b7b2ca;font-size:11px}
+    .state-metric strong{font-size:23px;color:#fff}
+    .state-chart-link{margin-top:auto;padding:5px 0;border:0;background:none;color:#b997ff;font-size:11px}
+    .state-row{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid #333147}
+    .state-row:last-child{border-bottom:0}
+    .state-row .state-icon{width:28px;color:#c4a6ff;font-size:19px}
+    .state-row strong{flex:1;color:#eae6f6;font-size:13px}
+    .state-value.ok{color:#69e69a}.state-value.alert{color:#ff8d91}.state-value.unknown{color:#b6b1c5}
+    .state-weather{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
+    .state-updated{font-size:10px;color:#9894aa;margin-top:8px}
+    @media(max-width:650px){.jetour-home .dashboard-car{height:330px!important}.jetour-topview{max-width:100%;max-height:100%}.state-page{gap:10px!important}.state-section{padding:13px!important}.state-metric{min-height:126px!important;padding:11px!important}.state-metric strong{font-size:21px!important}}
+
     /* Exact mobile cockpit layout based on Pavel's supplied reference */
     :root{--ref-bg:#080916;--ref-card:#111827;--ref-border:#34364d;--ref-purple:#a45cff;--ref-text:#f7f5ff}
     @media(max-width:650px){
@@ -1008,7 +1039,35 @@
   function setPage(name){showPage(name,true)}
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
-  const car=`<img src="assets/jetour-cover.png" alt="Статичная 3D-иллюстрация Jetour X70 Plus" draggable="false">`;
+  const car=`<svg class="jetour-topview" viewBox="0 0 420 760" role="img" aria-label="Jetour X70 Plus, вид сверху с прозрачной крышей">
+<defs>
+ <linearGradient id="bodyPaint" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#aeb9ce"/><stop offset=".18" stop-color="#323b50"/><stop offset=".48" stop-color="#111a2b"/><stop offset=".78" stop-color="#3d4b63"/><stop offset="1" stop-color="#101725"/></linearGradient>
+ <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#273c5b"/><stop offset=".5" stop-color="#101a2b"/><stop offset="1" stop-color="#38516d"/></linearGradient>
+ <linearGradient id="seat" x1="0" x2="1"><stop stop-color="#252d40"/><stop offset=".5" stop-color="#68758a"/><stop offset="1" stop-color="#1b2435"/></linearGradient>
+ <filter id="carShadow" x="-40%" y="-20%" width="180%" height="150%"><feGaussianBlur stdDeviation="12"/></filter>
+ <filter id="blueGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<ellipse cx="210" cy="390" rx="145" ry="340" fill="#477dff" opacity=".12" filter="url(#blueGlow)"/>
+<g class="body-glow"><path d="M210 20 C145 20 105 55 91 119 L65 244 Q48 300 52 390 L62 588 Q67 672 124 716 Q155 740 210 740 Q265 740 296 716 Q353 672 358 588 L368 390 Q372 300 355 244 L329 119 Q315 55 275 20 Q245 7 210 20Z" fill="#5d8cff" opacity=".4" filter="url(#blueGlow)"/></g>
+<path d="M210 18 C145 18 105 55 91 119 L65 244 Q48 300 52 390 L62 588 Q67 672 124 716 Q155 740 210 740 Q265 740 296 716 Q353 672 358 588 L368 390 Q372 300 355 244 L329 119 Q315 55 275 20 Q245 7 210 18Z" fill="#050914" stroke="#8294b8" stroke-width="5"/>
+<path d="M210 31 C153 31 119 65 108 127 L83 250 Q70 310 74 390 L83 579 Q88 650 136 692 Q165 718 210 718 Q255 718 284 692 Q332 650 337 579 L346 390 Q350 310 337 250 L312 127 Q301 65 267 31Z" fill="url(#bodyPaint)" stroke="#bac8df" stroke-opacity=".45" stroke-width="3"/>
+<path d="M117 143 Q125 81 173 63 L210 57 L247 63 Q295 81 303 143 L319 257 Q210 278 101 257Z" fill="url(#glass)" stroke="#8196b7" stroke-width="3"/>
+<path d="M103 270 Q210 292 317 270 L324 462 Q210 478 96 462Z" fill="#0b1424" stroke="#8ca0c1" stroke-width="3"/>
+<path d="M96 470 Q210 486 324 470 L310 592 Q210 612 110 592Z" fill="url(#glass)" stroke="#8196b7" stroke-width="3"/>
+<path d="M128 604 Q210 624 292 604 L277 671 Q210 713 143 671Z" fill="#111b2b" stroke="#8b9bb5" stroke-width="3"/>
+<path d="M210 59V701" stroke="#a9b8d2" stroke-opacity=".3" stroke-width="2" stroke-dasharray="8 9"/>
+<g fill="#0a101b" stroke="#71819b" stroke-width="3"><path d="M64 198 88 202 78 300 53 296Z"/><path d="M356 198 332 202 342 300 367 296Z"/><path d="M62 520 88 518 92 612 66 620Z"/><path d="M358 520 332 518 328 612 354 620Z"/></g>
+<g fill="url(#seat)" stroke="#9aa9c2" stroke-width="2">
+ <rect x="119" y="294" width="78" height="104" rx="23"/><rect x="223" y="294" width="78" height="104" rx="23"/>
+ <rect x="119" y="417" width="78" height="94" rx="22"/><rect x="223" y="417" width="78" height="94" rx="22"/>
+ <rect x="108" y="548" width="91" height="95" rx="24"/><rect x="221" y="548" width="91" height="95" rx="24"/>
+</g>
+<g class="seat-heating" fill="none" stroke="#ff9d55" stroke-width="4" stroke-linecap="round"><path d="M144 321q-9 13 0 25t0 25M169 321q-9 13 0 25t0 25M248 321q-9 13 0 25t0 25M273 321q-9 13 0 25t0 25M144 442q-9 13 0 25t0 25M169 442q-9 13 0 25t0 25"/></g>
+<g fill="#f5fbff" stroke="#a9cfff" stroke-width="2"><path class="front-lamp" d="M157 45 201 36 198 51 160 61Z"/><path class="front-lamp" d="M263 45 219 36 222 51 260 61Z"/></g>
+<g fill="#ff4d62" stroke="#ff8a9b" stroke-width="2"><path class="rear-lamp" d="M121 679 164 704 151 716 112 694Z"/><path class="rear-lamp" d="M299 679 256 704 269 716 308 694Z"/></g>
+<path d="M104 247 Q210 270 316 247 M95 530 Q210 549 325 530" fill="none" stroke="#8ebaff" stroke-opacity=".7" stroke-width="3"/>
+<g fill="#a8b8d2" opacity=".7"><circle cx="210" cy="24" r="4"/><circle cx="210" cy="735" r="4"/></g>
+</svg>`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
   function securityZones(){
     const doors=liveVehicle?.doors;
