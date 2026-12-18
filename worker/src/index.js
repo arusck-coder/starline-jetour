@@ -127,7 +127,7 @@ async function readControlCapabilities(deviceId,cookie) {
     });
     const payload=await response.json();
     const responseCode=String(payload?.code??"").replace(/[^0-9]/g,"");
-    if(!response.ok||Number(responseCode?.[1])!==200||!payload?.controls||typeof payload.controls!=="object")return [];
+    if(!response.ok||Number(responseCode)!==200||!payload?.controls||typeof payload.controls!=="object")return [];
     return Object.entries(payload.controls).map(([key,value])=>({
       key,
       name:typeof value?.title==="string"?value.title:(typeof value?.name==="string"?value.name:null),
@@ -137,6 +137,21 @@ async function readControlCapabilities(deviceId,cookie) {
   } catch(error) {
     console.warn("StarLine control library unavailable",error?.message||"unknown error");
     return [];
+  }
+}
+async function readSupportedComfortOptions(deviceId,cookie) {
+  if(!deviceId||!cookie)return null;
+  try {
+    const response=await fetchWithTimeout(`${STARLINE_API}/json/v1/device/${encodeURIComponent(deviceId)}/supported_comfort_options`,{
+      headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
+    });
+    const payload=await response.json();
+    const code=String(payload?.code??"").replace(/[^0-9]/g,"");
+    if(!response.ok||Number(code)!==200)return null;
+    return payload;
+  } catch(error) {
+    console.warn("StarLine comfort options unavailable",error?.message||"unknown error");
+    return null;
   }
 }
 async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
@@ -327,6 +342,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
         remoteStart,
         controlCapabilities:await readControlCapabilities(deviceId,cookie),
+        supportedComfortOptions:await readSupportedComfortOptions(deviceId,cookie),
         battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
         cabinTemperature:numeric(common.ctemp),
         engineTemperature:numeric(common.etemp),
