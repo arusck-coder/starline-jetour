@@ -137,10 +137,23 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
     const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
-    stage="user_info";
-    const r=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
-    if(!r.ok) throw Object.assign(new Error("user_info"),{stage});
-    const info=await r.json();
+    stage="user_info_fetch";
+    let r;
+    try {
+      r=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+    } catch(error) {
+      throw Object.assign(new Error("user_info_fetch"),{stage,providerMessage:String(error?.message||"Request failed").slice(0,120)});
+    }
+    if(!r.ok) {
+      let body="";
+      try { body=(await r.text()).replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120); } catch {}
+      throw Object.assign(new Error("user_info_http"),{stage:"user_info_http",providerCode:r.status,providerMessage:body||r.statusText||"HTTP request failed"});
+    }
+    stage="user_info_parse";
+    let info;
+    try { info=await r.json(); }
+    catch(error) { throw Object.assign(new Error("user_info_parse"),{stage,providerCode:r.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)}); }
+    stage="user_info_process";
     const boolValue=value=>{
       if(value===true||value===1||value==="1") return true;
       if(value===false||value===0||value==="0"||value===2||value==="2") return false;
