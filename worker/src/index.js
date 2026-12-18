@@ -125,10 +125,11 @@ async function readControlCapabilities(deviceId,cookie) {
       headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
     });
     const payload=await response.json();
-    if(!response.ok||Number(payload?.code)!==200||!payload?.controls||typeof payload.controls!=="object")return [];
+    const responseCode=String(payload?.code??"").match(/^\\s*(\\d{3})/);
+    if(!response.ok||Number(responseCode?.[1])!==200||!payload?.controls||typeof payload.controls!=="object")return [];
     return Object.entries(payload.controls).map(([key,value])=>({
       key,
-      name:typeof value?.name==="string"?value.name:null,
+      name:typeof value?.title==="string"?value.title:(typeof value?.name==="string"?value.name:null),
       description:typeof value?.desc==="string"?value.desc:(typeof value?.description==="string"?value.description:null),
       type:typeof value?.type==="string"?value.type:null
     }));
