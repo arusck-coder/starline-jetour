@@ -839,7 +839,7 @@
     connectionMessage=silent?'Автоматически обновляю данные StarLine…':'Проверяю связь с Worker…';
     statusRequest=(async()=>{
       try{
-        const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(new Date().getTimezoneOffset()));
+        const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(-new Date().getTimezoneOffset()));
         const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);let response,data;
         try{response=await fetch(statusUrl.toString(),{headers:{Authorization:'Bearer '+entered},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}
         catch(error){if(controller.signal.aborted)throw new Error('Запрос к StarLine не завершился за 45 секунд. Проверьте подключение телефона к интернету.');throw error}
