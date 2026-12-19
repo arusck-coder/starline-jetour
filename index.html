@@ -1500,20 +1500,22 @@
         </header>
         <div class="jetour-drive-card"><div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected&&liveVehicle?.online===true}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
           <div class="lg-car-status" role="status">${liveVehicle&&(!apiConnected||liveVehicle.online!==true)?'Последние данные · ':''}${liveVehicle?.armed===true?'Под охраной':liveVehicle?.armed===false?'Без охраны':'Охрана: нет данных'} · ${liveVehicle?.engineRunning===true?'Двигатель работает':liveVehicle?.engineRunning===false?'Двигатель выключен':'Двигатель: нет данных'}</div>
+          <div class="vehicle-visual">
           <div class="vehicle-render">
             <img src="./assets/vehicle/front-quarter.png" alt="Чёрный Jetour X70 Plus, спереди ¾" width="768" height="512" draggable="false">
             <div class="vehicle-perimeter" aria-hidden="true"></div><div class="vehicle-effects" aria-hidden="true"></div><div class="vehicle-smoke" aria-hidden="true"></div><div class="vehicle-zones" aria-hidden="true"></div>
           </div>
-          <div class="vehicle-controls">
-            <label>Ракурс<select data-static-view><option value="auto">Авто</option><option value="front-quarter">Спереди ¾</option><option value="rear-quarter">Сзади ¾</option><option value="front">Спереди</option><option value="rear">Сзади</option><option value="side">Сбоку</option><option value="top">Сверху</option></select></label>
-            <label class="vehicle-demo-control" hidden>Демо-эффект<select data-preview><option value="off">Выключен</option><option value="running">Автозапуск</option><option value="armed">Охрана</option><option value="weak">Слабый удар</option><option value="strong">Сильный удар</option><option value="zones">Открытые зоны</option></select></label>
-          </div><div class="vehicle-demo-caption" hidden>Демонстрация эффектов — команды автомобилю не отправляются.</div>
-        </div>
         <div class="lg-actions">
           ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>',armCommandState==='checking'?'Проверка…':armed?'Открыть':'Закрыть',armed?'Снять':'Охрана',armed)}
           ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>'+dashIcons.thermometer+'</span><b>Датчики</b></button>'}
           ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engineCommandState==='checking'?'Ожидание':engine?'Заглушить':'Запуск',engine?'Заглушить':'Запуск',engine)}
           ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
+        </div>
+          </div>
+          <div class="vehicle-controls">
+            <label>Ракурс<select data-static-view><option value="auto">Авто</option><option value="front-quarter">Спереди ¾</option><option value="rear-quarter">Сзади ¾</option><option value="front">Спереди</option><option value="rear">Сзади</option><option value="side">Сбоку</option><option value="top">Сверху</option></select></label>
+            <label class="vehicle-demo-control" hidden>Демо-эффект<select data-preview><option value="off">Выключен</option><option value="running">Автозапуск</option><option value="armed">Охрана</option><option value="weak">Слабый удар</option><option value="strong">Сильный удар</option><option value="zones">Открытые зоны</option></select></label>
+          </div><div class="vehicle-demo-caption" hidden>Демонстрация эффектов — команды автомобилю не отправляются.</div>
         </div>
         </div><p class="jetour-zone-status ${vehicleZones.open.length?'has-open-zone':''}" role="status">${vehicleZones.open.length
           ?'Открыто: '+vehicleZones.open.join(', ')

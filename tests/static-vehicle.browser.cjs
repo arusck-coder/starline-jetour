@@ -110,18 +110,31 @@ async function check(browserType,deviceName){
       const row=s=>[...document.querySelectorAll(s)].map(rect);
       const center=e=>{const r=rect(e);return r.left+r.width/2};
       const icons=[...document.querySelectorAll('.lg-action span svg,.lg-metric span svg')];
-      return {commands:row('.lg-action').map(r=>r.top),metrics:row('.lg-metric').map(r=>r.top),
+      const commands=row('.lg-action').map(r=>({top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height}));
+      const visual=rect(document.querySelector('.vehicle-visual')), perimeter=rect(document.querySelector('.vehicle-perimeter'));
+      const hittable=[...document.querySelectorAll('.lg-action')].every(e=>{const r=rect(e);return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))});
+      return {commands,visual:{top:visual.top,bottom:visual.bottom},perimeter:{left:perimeter.left,right:perimeter.right},hittable,metrics:row('.lg-metric').map(r=>r.top),
         centerError:Math.abs(center(document.querySelector('.vehicle-render'))-center(document.querySelector('.jetour-drive-card'))),
         iconCount:icons.length,mono:icons.every(e=>getComputedStyle(e).stroke===getComputedStyle(e).color),
         badge:getComputedStyle(document.querySelector('.top .badge'),'::after').content,
         noOverflow:document.documentElement.scrollWidth<=innerWidth+1};
     });
-    assert.equal(result.commands.length,4);assert.ok(result.commands.every(y=>Math.abs(y-result.commands[0])<1));
+    assert.equal(result.commands.length,4);
+    const [lock,sensors,start,signal]=result.commands;
+    assert.ok(Math.abs(lock.top-sensors.top)<1 && Math.abs(start.top-signal.top)<1,'paired horizontal rows');
+    assert.ok(Math.abs(lock.left-start.left)<1 && Math.abs(sensors.left-signal.left)<1,'paired vertical columns');
+    assert.ok(lock.bottom<start.top && sensors.bottom<signal.top,'buttons do not overlap');
+    assert.ok(lock.right<result.perimeter.left && start.right<result.perimeter.left && sensors.left>result.perimeter.right && signal.left>result.perimeter.right,'commands clear the car perimeter');
+    assert.ok(result.commands.every(r=>r.top>=result.visual.top && r.bottom<=result.visual.bottom && r.width>=44 && r.height>=44),'commands inside vehicle area with usable touch targets');
+    assert.ok(result.hittable,'all four command buttons receive pointer input');
     assert.equal(result.metrics.length,4);assert.ok(result.metrics.every(y=>Math.abs(y-result.metrics[0])<1));
     assert.ok(result.centerError<2,'top vehicle must be centered');
     assert.equal(result.iconCount,8);assert.ok(result.mono);
     assert.ok(['none','normal','""'].includes(result.badge),'decorative header fan removed');
     assert.ok(result.noOverflow);
+    fs.mkdirSync(path.join(root,'test-results'),{recursive:true});
+    const theme=await page.locator('body').getAttribute('data-jetour-theme');
+    await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-top-'+theme+'.png')});
   }
   await checkDashboard();
   await page.locator('button[data-jetour-theme]').click();
@@ -132,6 +145,10 @@ async function check(browserType,deviceName){
     await page.locator('[data-static-view]').selectOption(view);
     assert.ok((await img.getAttribute('src')).endsWith(view+'.png'));await img.evaluate(i=>i.decode());
     assert.equal(await img.evaluate(i=>i.naturalWidth),768);
+    if(view!=='top'){
+      const boxes=await page.locator('.lg-action').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().top));
+      assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<1),'non-top views keep horizontal command row');
+    }
   }
   await page.locator('[data-static-view]').selectOption('auto');
   await page.locator('[data-preview]').selectOption('running');
@@ -175,7 +192,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v44-dashboard');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v45-surround');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
