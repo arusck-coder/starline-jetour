@@ -31,10 +31,10 @@ for(const v of ['front-quarter','rear-quarter','front','rear','side','top']){
 view('auto');preview('running');
 assert.equal(stage.dataset.engine,'true');assert.equal(img.src,'./assets/vehicle/rear-quarter.png');
 assert.equal(nodes['.vehicle-smoke'].children.length,16);
-preview('armed');assert.equal(stage.dataset.armed,'true');assert.equal(stage.dataset.engine,'false');
+preview('armed');assert.equal(img.src,'./assets/vehicle/top.png');assert.equal(stage.dataset.armed,'true');assert.equal(stage.dataset.engine,'false');
 preview('weak');assert.equal(stage.dataset.alarm,'weak');
 preview('strong');assert.equal(stage.dataset.alarm,'strong');
-preview('off');assert.equal(stage.dataset.alarm,'none');
+preview('off');assert.equal(stage.dataset.alarm,'none');preview('zones');assert.equal(nodes['.vehicle-zones'].children.length,3);preview('off');
 view('front');preview('running');assert.equal(img.src,'./assets/vehicle/front.png');
 stage.dataset={demo:'false',liveEngine:'true',liveArmed:'true',liveAlarm:'false',fresh:'true',zoneBits:'000000'};
 view('auto');assert.equal(stage.dataset.engine,'true');assert.equal(stage.dataset.armed,'true');assert.equal(nodes['.vehicle-demo-control'].hidden,true);

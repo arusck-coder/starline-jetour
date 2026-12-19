@@ -45,11 +45,23 @@ async function check(browserType,deviceName){
   for(const [mode,key,val] of [['armed','armed','true'],['weak','alarm','weak'],['strong','alarm','strong'],['off','engine','false']]){
     await page.locator('[data-preview]').selectOption(mode);assert.equal(await attr(key),val);
   }
+  await page.locator('[data-static-view]').selectOption('auto');
+  assert.equal(await attr('view'),'top');
+  await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
+  assert.equal(await attr('armed'),'true');
+  await page.locator('.jetour-drive-card [data-command="Снять"]').click();
+  assert.equal(await attr('armed'),'false');
+  await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
+  await page.locator('[data-preview]').selectOption('off');
+  await page.locator('[data-jetour-theme]').click();
+  assert.ok(['ice','mint'].includes(await page.locator('body').getAttribute('data-jetour-theme')));
+  await page.locator('[data-comfort-action="temp-up"]').click();
+  assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
   await page.locator('[data-static-view]').selectOption('front-quarter');
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v40-static');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v41-cockpit');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,8);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.

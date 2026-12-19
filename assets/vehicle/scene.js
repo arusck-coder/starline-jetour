@@ -3,7 +3,7 @@
   const options = {
     'front-quarter':'Спереди ¾', 'rear-quarter':'Сзади ¾', front:'Спереди', rear:'Сзади', side:'Сбоку', top:'Сверху'
   };
-  const labels = {off:'Двигатель выключен',running:'Двигатель работает',armed:'Под охраной',weak:'Предупреждение · слабый удар',strong:'Тревога · сильный удар'};
+  const labels = {off:'Охрана снята · двигатель выключен',running:'Двигатель работает',armed:'Под охраной · двигатель выключен',weak:'Предупреждение · слабый удар',strong:'Тревога · сильный удар',zones:'Открыты двери, капот и багажник'};
   // All PNGs use the same 768 × 512 coordinate system.
   const shapes = {
     'front-quarter': {front:[[[75,238],[117,248],[99,260],[72,254]],[[325,253],[433,225],[449,236],[430,260],[352,269]],[[57,294],[63,292],[63,368],[58,373]],[[422,302],[428,296],[428,384],[421,386]]]},
@@ -23,11 +23,12 @@
     const stage=document.querySelector('.static-vehicle');if(!stage)return;
     const demo=stage.dataset.demo==='true';
     const engine=demo?preview==='running':stage.dataset.liveEngine==='true';
-    const armed=demo?preview==='armed':stage.dataset.liveArmed==='true';
+    const armed=demo?['armed','weak','strong'].includes(preview):stage.dataset.liveArmed==='true';
     const alarm=demo?(preview==='weak'||preview==='strong'?preview:'none'):(stage.dataset.liveAlarm==='true'?'strong':'none');
-    const bits=stage.dataset.zoneBits||'000000';
+    const bits=demo&&preview==='zones'?'100011':stage.dataset.zoneBits||'000000';
     // Auto is a discrete image selection, never a camera or rotation.
-    const view=selectedView==='auto'?(bits.includes('1')&&!demo?'top':engine?'rear-quarter':'front-quarter'):selectedView;
+    const view=selectedView==='auto'?(bits.includes('1')&&!demo||alarm!=='none'?'top':engine?'rear-quarter':'top'):selectedView;
+    stage.dataset.view=view;
     stage.dataset.engine=String(engine);stage.dataset.armed=String(armed);stage.dataset.alarm=alarm;
     const status=stage.querySelector('.lg-car-status');
     if(demo)status.textContent='Демо · '+labels[preview];
@@ -36,6 +37,14 @@
     stage.querySelector('[data-preview]').value=preview;
     stage.querySelector('.vehicle-demo-control').hidden=!demo;
     stage.querySelector('.vehicle-demo-caption').hidden=!demo;
+    const panel=stage.closest?.('.jetour-drive-card');
+    if(panel){
+      panel.dataset.view=view;
+      if(demo){const zoneStatus=panel.parentElement?.querySelector('.jetour-zone-status');if(zoneStatus){zoneStatus.textContent=preview==='zones'?'Демо · открыты дверь, капот и багажник':'Демо · зоны закрыты';zoneStatus.classList.toggle('has-open-zone',preview==='zones')}}
+      const lock=panel.querySelector('[data-command="Охрана"],[data-command="Снять"]'),start=panel.querySelector('[data-command="Запуск"],[data-command="Заглушить"]');
+      if(demo&&lock){lock.dataset.command=armed?'Снять':'Охрана';lock.querySelector('b').textContent=armed?'Открыть':'Закрыть';lock.classList.toggle('is-active',armed)}
+      if(start){start.classList.toggle('is-active',engine);if(demo){start.dataset.command=engine?'Заглушить':'Запуск';start.querySelector('b').textContent=engine?'Заглушить':'Запуск'}}
+    }
     const frame=stage.querySelector('.vehicle-render');
     const img=stage.querySelector('.vehicle-render img');
     const changed=frame!==lastFrame||view!==lastView;
@@ -53,15 +62,30 @@
       }
       lastFrame=frame;lastView=view;
     }
-    const visibleBits=view==='top'&&!demo?bits:'000000';
+    const visibleBits=view==='top'?bits:'000000';
     if(!changed&&visibleBits===lastBits)return;
     lastBits=visibleBits;
     const zones=stage.querySelector('.vehicle-zones');zones.replaceChildren();
-    if(view==='top'&&!demo)zoneBoxes.forEach(([x,y,w,h],i)=>{
+    if(view==='top')zoneBoxes.forEach(([x,y,w,h],i)=>{
       if(bits[i]!=='1')return; const mark=document.createElement('span');mark.className='vehicle-zone';
       Object.assign(mark.style,{left:x/768*100+'%',top:y/512*100+'%',width:w/768*100+'%',height:h/512*100+'%'});zones.append(mark);
     });
   }
+  try{document.body.dataset.jetourTheme=localStorage.getItem('jetour-theme')|| (navigator.userAgent.includes('Android')?'mint':'ice')}catch{}
+  document.addEventListener('click',e=>{
+    const theme=e.target.closest?.('[data-jetour-theme]');
+    if(theme){const next=document.body.dataset.jetourTheme==='mint'?'ice':'mint';document.body.dataset.jetourTheme=next;try{localStorage.setItem('jetour-theme',next)}catch{};return}
+    const cmd=e.target.closest?.('.jetour-drive-card [data-command]');
+    const stage=document.querySelector('.static-vehicle');
+    if(!cmd||stage?.dataset.demo!=='true')return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(['Запуск','Заглушить'].includes(cmd.dataset.command))preview=preview==='running'?'off':'running';
+    else if(cmd.dataset.command==='Охрана')preview='armed';
+    else if(cmd.dataset.command==='Снять')preview='off';
+    else if(cmd.dataset.command==='Сигнал')preview='strong';
+    else return;
+    selectedView='auto';render();
+  },true);
   document.addEventListener('change',e=>{
     if(e.target.matches('[data-static-view]')){selectedView=e.target.value;render()}
     if(e.target.matches('[data-preview]')){preview=e.target.value;render()}
