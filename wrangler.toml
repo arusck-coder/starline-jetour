@@ -12,3 +12,9 @@ crons = ["5 * * * *"]
 binding = "DB"
 database_name = "jetour-battery-history"
 database_id = "b8cf4a62-667c-4e86-997e-0fb86e93a66a"
+
+
+# Branch previews are smoke-test only. Never bind the production D1 database,
+# StarLine secrets, or production cron triggers in the previews block.
+[previews.vars]
+JETOUR_PREVIEW_ONLY = "1"

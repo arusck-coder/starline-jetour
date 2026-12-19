@@ -549,6 +549,12 @@ async function sendCommand(env, action) {
 }
 export default {
   async fetch(request,env) {
+    // PR previews must never reach StarLine, even if credentials are configured by mistake.
+    if(env.JETOUR_PREVIEW_ONLY==="1") {
+      const path=new URL(request.url).pathname;
+      if(request.method==="GET"&&path==="/health")return json({ok:true,preview:true},200,"*");
+      return json({error:"Preview only: vehicle access is disabled"},403,"");
+    }
     const origin=request.headers.get("origin")||"";
     const allowed=env.ALLOWED_ORIGIN||"";
     const url=new URL(request.url), path=url.pathname;
@@ -659,6 +665,7 @@ export default {
     }
   },
   async scheduled(controller,env,ctx) {
+    if(env.JETOUR_PREVIEW_ONLY==="1")return;
     ctx.waitUntil((async()=>{
       const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
       const missing=required.filter(name=>!env[name]);
