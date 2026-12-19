@@ -43,6 +43,7 @@
       if(demo){const zoneStatus=panel.parentElement?.querySelector('.jetour-zone-status');if(zoneStatus){zoneStatus.textContent=preview==='zones'?'Демо · открыты дверь, капот и багажник':'Демо · зоны закрыты';zoneStatus.classList.toggle('has-open-zone',preview==='zones')}}
       const lock=panel.querySelector('[data-command="Охрана"],[data-command="Снять"]'),start=panel.querySelector('[data-command="Запуск"],[data-command="Заглушить"]');
       if(demo&&lock){lock.dataset.command=armed?'Снять':'Охрана';lock.querySelector('b').textContent=armed?'Открыть':'Закрыть';lock.classList.toggle('is-active',armed)}
+      if(demo){for(const button of panel.querySelectorAll('[data-command]')){button.onclick=e=>{e.preventDefault();e.stopPropagation();runDemoCommand(button.dataset.command)}}}
       if(start){start.classList.toggle('is-active',engine);if(demo){start.dataset.command=engine?'Заглушить':'Запуск';start.querySelector('b').textContent=engine?'Заглушить':'Запуск'}}
     }
     const frame=stage.querySelector('.vehicle-render');
@@ -72,20 +73,20 @@
     });
   }
   try{document.body.dataset.jetourTheme=localStorage.getItem('jetour-theme')|| (navigator.userAgent.includes('Android')?'mint':'ice')}catch{}
+  function runDemoCommand(command){
+    const stage=document.querySelector('.static-vehicle');
+    if(stage?.dataset.demo!=='true')return;
+    if(['Запуск','Заглушить'].includes(command))preview=preview==='running'?'off':'running';
+    else if(command==='Охрана')preview='armed';
+    else if(command==='Снять')preview='off';
+    else if(command==='Сигнал')preview='strong';
+    else return;
+    selectedView='auto';render();
+  }
   document.addEventListener('click',e=>{
     const theme=e.target.closest?.('[data-jetour-theme]');
     if(theme){const next=document.body.dataset.jetourTheme==='mint'?'ice':'mint';document.body.dataset.jetourTheme=next;try{localStorage.setItem('jetour-theme',next)}catch{};return}
-    const cmd=e.target.closest?.('.jetour-drive-card [data-command]');
-    const stage=document.querySelector('.static-vehicle');
-    if(!cmd||stage?.dataset.demo!=='true')return;
-    e.preventDefault();e.stopImmediatePropagation();
-    if(['Запуск','Заглушить'].includes(cmd.dataset.command))preview=preview==='running'?'off':'running';
-    else if(cmd.dataset.command==='Охрана')preview='armed';
-    else if(cmd.dataset.command==='Снять')preview='off';
-    else if(cmd.dataset.command==='Сигнал')preview='strong';
-    else return;
-    selectedView='auto';render();
-  },true);
+  });
   document.addEventListener('change',e=>{
     if(e.target.matches('[data-static-view]')){selectedView=e.target.value;render()}
     if(e.target.matches('[data-preview]')){preview=e.target.value;render()}

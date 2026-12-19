@@ -46,7 +46,7 @@ async function liveChecks(browserType,deviceName){
   assert.equal(commandCount,1);
   armed=true;
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:20000});
-  await page.locator('.jetour-drive-card [data-command="Снять"]').click();
+  await page.locator('.jetour-drive-card [data-command="Снять"]').tap();
   await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
   assert.equal(await stage.getAttribute('data-armed'),'true');
   armed=false;
@@ -88,8 +88,9 @@ async function check(browserType,deviceName){
   }
   await page.locator('[data-static-view]').selectOption('auto');
   assert.equal(await attr('view'),'top');
-  await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
-  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000});
+  const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
+  await demoLock.tap();
+  try{await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000})}catch(e){console.log('demo diagnostics',await page.evaluate(()=>({stage:{...document.querySelector('.static-vehicle').dataset},buttons:[...document.querySelectorAll('.jetour-drive-card button')].map(b=>({label:b.innerText,command:b.dataset.command,onclick:!!b.onclick})),width:innerWidth,viewport:document.documentElement.scrollWidth})),errors);fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','demo-error.png')});throw e}
   await page.locator('.jetour-drive-card [data-command="Снять"]').click();
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:5000});
   await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
