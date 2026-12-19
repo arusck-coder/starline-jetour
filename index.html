@@ -1573,7 +1573,7 @@
   let climateOptions=null,climateDraft={},climateBusy=false,climateMessage='',climateKey=null,climatePreset=null,climateStep=0;
   let climateTheme=localStorage.getItem('jetour-climate-theme')||(/Android/i.test(navigator.userAgent)?'android':'ios');
   const climateDemo=()=>!apiKey;
-  function climateDemoOptions(){return Object.entries(climateIds).filter(([key])=>key!=='cooler').map(([key,id])=>({id,enabled:false,...(key==='temperature'?{modifier:{min:15,max:29,step:1,value:22}}:{})}))}
+  function climateDemoOptions(){const defaults=Object.entries(climateIds).filter(([key])=>key!=='cooler').map(([key,id])=>({id,enabled:false,...(key==='temperature'?{modifier:{min:15,max:29,step:1,value:22}}:{})}));try{const saved=JSON.parse(localStorage.getItem('jetour-climate-demo')||'null');if(Array.isArray(saved)){for(const o of defaults){const prev=saved.find(x=>x.id===o.id);if(typeof prev?.enabled==='boolean')o.enabled=prev.enabled;if(o.modifier&&Number.isInteger(prev?.modifier?.value)&&prev.modifier.value>=15&&prev.modifier.value<=29)o.modifier.value=prev.modifier.value}}}catch{}return defaults}
   function climateData(options){
     climateOptions=options;climateDraft={};
     for(const o of options){climateDraft[o.id]={id:o.id,enabled:o.enabled,...(o.modifier?{value:o.modifier.value}:{})}}
@@ -1608,7 +1608,7 @@
   }
   async function saveClimate(){
     if(climateBusy)return;const changes=climateChanges();if(!changes.length)return;
-    if(climateDemo()){climateData(climateOptions.map(o=>{const d=climateDraft[o.id];return {...o,enabled:d.enabled,...(o.modifier?{modifier:{...o.modifier,value:d.value}}:{})}}));climateMessage='Демо · изменения сохранены локально';render();return}
+    if(climateDemo()){climateData(climateOptions.map(o=>{const d=climateDraft[o.id];return {...o,enabled:d.enabled,...(o.modifier?{modifier:{...o.modifier,value:d.value}}:{})}}));localStorage.setItem('jetour-climate-demo',JSON.stringify(climateOptions));climateMessage='Демо · изменения сохранены локально';render();return}
     if(climateKey!==apiKey||!apiConnected||liveVehicle?.online!==true){climateMessage='Автомобиль не подтверждён онлайн. Обновите связь StarLine.';render();return}
     if(!confirm('Сохранить настройки умного комфорта в StarLine? Они могут применяться при дистанционном запуске.'))return;
     climateBusy=true;climateMessage='Отправляем и проверяем настройки…';render();

@@ -128,6 +128,12 @@ async function check(browserType,deviceName){
   await page.locator('button[data-jetour-theme]').click();
   assert.ok(['ice','mint'].includes(await page.locator('body').getAttribute('data-jetour-theme')));
   await page.locator('[data-comfort-action="temp-up"]').click();
+  await page.locator('.jc-climate').waitFor();
+  await page.locator('[data-comfort-action="toggle-temperature"]').click();
+  await page.locator('.jc-temp [data-comfort-action="temp-up"]').click();
+  assert.equal(await page.locator('.jc-temp-adjust strong').innerText(),'23°');
+  await page.locator('[data-comfort-action="apply"]').click();
+  await page.locator('.jc-climate-header [data-back]').click();
   assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
   await page.locator('[data-static-view]').selectOption('front-quarter');
   await img.evaluate(i=>i.decode());
