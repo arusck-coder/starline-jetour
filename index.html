@@ -1310,6 +1310,7 @@
         }
         if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'online'))throw new Error('Worker вернул неизвестный формат статуса');
         liveVehicle=data;
+        if(window.jetourScene){window.jetourScene.setEngineRunning(data.engineRunning===true);if(data.armed===true||data.security===true)window.jetourScene.setArmed(true);else if(data.armed===false||data.security===false)window.jetourScene.setArmed(false)}
         saveBatteryReading(liveVehicle);
         await syncBatteryHistory();
         localStorage.setItem(liveStoreKey,JSON.stringify(liveVehicle));
@@ -1838,16 +1839,48 @@
    doors.push({pivot,side});
   }
   const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
-  const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:0,mirror:0};let dragging=false,lx=0,ly=0;
+  // Rear light bar and four exhaust tips, matching the owner's rear photo.
+  const rearBar=box(car,1.72,.075,.035,tail,0,.84,-2.315);
+  const rearBadge=box(car,.34,.045,.025,chrome,0,.63,-2.31);
+  const exhausts=[];
+  for(const x of [-.82,-.56,.56,.82]){
+   const rim=add(car,new THREE.CylinderGeometry(.105,.105,.065,24),chrome,x,.22,-2.31,Math.PI/2,0,0);
+   add(car,new THREE.CylinderGeometry(.073,.073,.068,24),rubber,x,.22,-2.35,Math.PI/2,0,0);
+   exhausts.push({x,mesh:rim});
+  }
+  // Soft blue security halo around the vehicle; hidden unless armed.
+  const haloMat=new THREE.MeshBasicMaterial({color:0x36a5ff,transparent:true,opacity:0,side:THREE.DoubleSide});
+  const halo=new THREE.Mesh(new THREE.RingGeometry(2.05,2.24,96),haloMat);halo.rotation.x=-Math.PI/2;halo.position.y=-.018;scene.add(halo);
+  const haloGlow=new THREE.PointLight(0x268dff,0,7);haloGlow.position.set(0,.15,0);scene.add(haloGlow);
+  // Lightweight translucent exhaust particles, activated only while engine is confirmed running.
+  const smokeMat=new THREE.MeshBasicMaterial({color:0xb8c8d8,transparent:true,opacity:.0,depthWrite:false});
+  const smoke=[];
+  for(let i=0;i<22;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.055+(i%4)*.018,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/22,side:i%2?-.69:.69})}
+  const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:1,mirror:0,armed:false,engine:false,view:'front'};let dragging=false,lx=0,ly=0;
   canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-  window.jetourScene={play(kind){const now=performance.now();if(kind==='lock'){state.door=0;state.mirror=1;state.blinkUntil=now+1150;state.lights=0}else if(kind==='unlock'){state.door=0;state.mirror=0;state.blinkUntil=now+1150;state.lights=1}else if(kind==='start'){state.lights=1;state.blinkUntil=now+600}}};
+  window.jetourScene={
+   play(kind){const now=performance.now();
+    if(kind==='lock'){state.armed=true;state.engine=false;state.view='front';state.door=0;state.mirror=1;state.blinkUntil=now+1150;state.lights=0}
+    else if(kind==='unlock'){state.armed=false;state.view='front';state.door=0;state.mirror=0;state.blinkUntil=now+1150;state.lights=1}
+    else if(kind==='start'){state.engine=true;state.armed=false;state.view='rear';state.lights=1;state.blinkUntil=now+650}
+    else if(kind==='stop'){state.engine=false;state.view='front';state.lights=0}
+   },
+   setEngineRunning(running){state.engine=!!running;state.view=running?'rear':'front';state.lights=!!running;if(running)state.armed=false},
+   setArmed(armed){state.armed=!!armed;if(armed){state.engine=false;state.lights=0;state.view='front'}}
+  };
   const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const clock=new THREE.Clock();
-  function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime(),now=performance.now();car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
+  const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
+  function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();const targetCamera=state.view==='rear'?cameraRear:cameraFront;
+   camera.position.lerp(targetCamera,.035);camera.lookAt(0,.82,0);
+   car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
    doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
-   if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.25;tail.emissiveIntensity=on?2:.25}else{led.emissiveIntensity=state.lights?3.2:1.2;tail.emissiveIntensity=state.lights?1.5:.45}
+   if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
+   haloMat.opacity+=(state.armed?.68:0-haloMat.opacity)*.08;
+   if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
+   halo.rotation.z=t*.035;
+   smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.side+Math.sin(t*2+i)*.055,.2+rise,-2.39-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
    renderer.render(scene,camera)
   }frame();
  }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement.classList.add('no-3d')}
