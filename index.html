@@ -1260,17 +1260,10 @@
     finally{eventsLoading=false;if(current==='События'||current==='Обзор')render()}
   }
   function eventsPage(){
-    const items=starlineEvents.map(event=>{
-      const description=String(event.description||'Событие StarLine'),lower=description.toLowerCase();
-      const icon=/тревог|удар|наклон|двер|капот|багаж/.test(lower)?'🚨':/охран|постанов|снят/.test(lower)?'🔒':/двигател|запуск|заглуш/.test(lower)?'🚗':'ℹ️';
-      return {event,description,icon};
-    });
-    return `<section class="screen-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>Журнал событий StarLine</h2><p class="muted">Реальные события от сервера StarLine · последние 30 дней</p></div><button class="secondary" id="refresh-events" ${eventsLoading?'disabled':''}>Обновить</button></div>
-      ${eventsError?`<p class="hint">${escapeHtml(eventsError)}</p>`:''}
-      ${!eventsLoaded||eventsLoading?'<p class="empty">Загружаем журнал…</p>':items.length?items.map(({event,description,icon})=>`<div class="event"><time>${new Date(Number(event.timestamp)*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</time><span>${icon} ${escapeHtml(description)}</span></div>`).join(''):'<p class="empty">Событий за выбранный период пока нет. Новые события появятся после получения данных от StarLine.</p>'}
-      <p class="hint">Журнал обновляется при обращении приложения к StarLine и по серверному расписанию. Доступность события зависит от того, передаёт ли его охранный комплекс в журнал StarLine.</p></section>`;
-  }
-  function toast(text){let n=document.querySelector('.notice');if(!n){n=document.createElement('div');n.className='notice';document.body.append(n)}n.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.remove(),2600)}
+ const items=starlineEvents.map(event=>{const description=String(event.description||'Событие StarLine'),lower=description.toLowerCase();const alert=/тревог|удар|наклон|двер|капот|багаж/.test(lower),security=/охран|постанов|снят/.test(lower),engine=/двигател|запуск|заглуш/.test(lower);return {event,description,icon:alert?'⚠':security?'⌑':engine?'◉':'·',kind:alert?'alert':security?'security':engine?'engine':'info'};});
+ const latest=items[0],alerts=items.filter(x=>x.kind==='alert').length;
+ return '<div class="events-screen"><section class="events-hero"><div class="events-hero-top"><div><span class="events-kicker">JETOUR CONNECT / ACTIVITY</span><h2>История автомобиля</h2><p>Все зафиксированные события охранного комплекса StarLine</p></div><button class="events-refresh" id="refresh-events" '+(eventsLoading?'disabled':'')+'>↻</button></div><div class="events-summary"><div><strong>'+(eventsLoaded?items.length:'—')+'</strong><span>событий в журнале</span></div><div><strong>'+(eventsLoaded?alerts:'—')+'</strong><span>тревожных событий</span></div><div><strong>'+(latest?new Date(Number(latest.event.timestamp)*1000).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}):'—')+'</strong><span>последняя запись</span></div></div></section><section class="events-log"><div class="events-log-head"><div><span class="events-kicker">LIVE LOG</span><h3>Лента событий</h3></div><span class="events-period">30 дней</span></div>'+(eventsError?'<p class="hint">'+escapeHtml(eventsError)+'</p>':'')+(!eventsLoaded||eventsLoading?'<div class="events-empty"><span class="events-loader"></span><b>Загружаем журнал</b><small>Получаем последние данные StarLine</small></div>':items.length?'<div class="events-timeline">'+items.map(({event,description,icon,kind})=>'<article class="events-entry '+kind+'"><div class="events-entry-marker">'+icon+'</div><div class="events-entry-body"><div class="events-entry-meta"><time>'+new Date(Number(event.timestamp)*1000).toLocaleString('ru-RU',{day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'})+'</time><span>'+(kind==='alert'?'ТРЕВОГА':kind==='security'?'ОХРАНА':kind==='engine'?'ДВИГАТЕЛЬ':'СИСТЕМА')+'</span></div><p>'+escapeHtml(description)+'</p></div></article>').join('')+'</div>':'<div class="events-empty"><span class="events-empty-icon">◷</span><b>Пока нет событий</b><small>Новые записи появятся после получения данных от StarLine.</small></div>')+'<p class="events-footnote">Отображаются только события, фактически переданные охранным комплексом в журнал StarLine. Приложение не создаёт фиктивные записи.</p></section></div>';
+}  function toast(text){let n=document.querySelector('.notice');if(!n){n=document.createElement('div');n.className='notice';document.body.append(n)}n.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.remove(),2600)}
   function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   function formatValue(value,unit){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?`${Number(value)} ${unit}`:'—'}
   function formatTime(seconds){return Number.isFinite(Number(seconds))&&Number(seconds)>0?new Date(Number(seconds)*1000).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}
@@ -1755,3 +1748,59 @@
 </body>
 </html>
 
+
+<style>
+.events-screen{display:grid;gap:14px;max-width:980px;margin:0 auto}
+.events-hero,.events-log,.security-panel{border:1px solid #343a42;border-radius:23px;background:linear-gradient(145deg,#20252b,#101419);box-shadow:0 18px 48px #0005,inset 0 1px #ffffff08;padding:19px}
+.events-hero{background:radial-gradient(ellipse at 92% 0,rgba(191,139,92,.18),transparent 42%),linear-gradient(145deg,#24272b,#111519)}
+.events-hero-top,.events-log-head,.security-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.events-kicker{font-size:9px;letter-spacing:.17em;color:#c49a72;font-weight:750}
+.events-hero h2,.events-log h3,.security-panel h3{margin:5px 0;font-size:21px;letter-spacing:-.4px}
+.events-hero p{margin:3px 0;color:#9da5ad;font-size:12px}
+.events-refresh{width:39px;height:39px;border:1px solid #66503a;border-radius:14px;background:#30251d;color:#eac49e;font-size:25px}
+.events-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:19px}
+.events-summary>div{padding:11px 12px;border:1px solid #ffffff0d;border-radius:14px;background:#ffffff06}
+.events-summary strong{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.events-summary span{display:block;margin-top:2px;color:#a0a7af;font-size:10px}
+.events-period{padding:6px 10px;border:1px solid #464b51;border-radius:99px;color:#b9c0c6;font-size:10px}
+.events-timeline{position:relative;margin-top:12px}
+.events-timeline:before{content:"";position:absolute;left:15px;top:15px;bottom:15px;width:1px;background:linear-gradient(#8b6849,#353b42)}
+.events-entry{position:relative;display:flex;gap:13px;padding:12px 0}
+.events-entry+.events-entry{border-top:1px solid #ffffff0a}
+.events-entry-marker{z-index:1;width:31px;height:31px;flex:none;display:grid;place-items:center;border:1px solid #66503b;border-radius:50%;background:#211c18;color:#e6b98b;font-size:16px}
+.events-entry.alert .events-entry-marker{border-color:#9c4d48;background:#351d1d;color:#ff9b8e}
+.events-entry.engine .events-entry-marker{border-color:#4b6175;background:#1a2631;color:#a9d2f3}
+.events-entry-body{min-width:0;flex:1}
+.events-entry-meta{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.events-entry-meta time{color:#a7afb7;font-size:11px}
+.events-entry-meta span{font-size:8px;letter-spacing:.1em;color:#c59b72}
+.events-entry.alert .events-entry-meta span{color:#ff9388}
+.events-entry-body p{margin:5px 0 0;font-size:13px;color:#f1f0ed}
+.events-empty{min-height:150px;display:grid;align-content:center;justify-items:center;gap:6px;color:#e7e5e1;text-align:center}
+.events-empty small{max-width:270px;color:#969fa8;font-size:11px}
+.events-empty-icon{font-size:28px;color:#c69a70}
+.events-footnote{margin:14px 0 0;color:#858e97;font-size:10px;line-height:1.5}
+.events-loader{width:22px;height:22px;border:2px solid #4b4035;border-top-color:#e1b486;border-radius:50%;animation:refresh-spin .8s linear infinite}
+.security-panel{margin-top:14px}
+.security-status{display:flex;align-items:center;gap:6px;font-size:9px;letter-spacing:.08em;color:#9ca5ad}
+.security-status i,.security-zone-dot{width:7px;height:7px;border-radius:50%;background:#87919a}
+.security-status.verified i{background:#75c9a1;box-shadow:0 0 9px #75c9a1}
+.security-car-layout{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,1.3fr);gap:14px;align-items:center;margin-top:13px}
+.security-car-outline{height:190px;position:relative;display:grid;place-items:center;border:1px solid #ffffff0b;border-radius:18px;background:radial-gradient(ellipse,#30343a,#171b20 68%);overflow:hidden}
+.security-car-outline:before{content:"";position:absolute;width:78px;height:156px;border:2px solid #89919a;border-radius:34px 34px 23px 23px;background:linear-gradient(90deg,#252c32,#59616a 48%,#252c32);box-shadow:0 10px 24px #0008}
+.security-car-window{position:absolute;z-index:1;width:57px;height:53px;border:1px solid #9da6ae;border-radius:18px 18px 8px 8px;background:linear-gradient(145deg,#182630,#52616b)}
+.security-car-cabin{position:absolute;z-index:1;width:57px;height:58px;margin-top:47px;border:1px solid #68737d;border-radius:7px;background:linear-gradient(90deg,#252b31,#424a52,#252b31)}
+.security-car-label{position:absolute;bottom:9px;color:#a4aab0;font-size:8px;letter-spacing:.13em}
+.security-zone-list{display:grid;gap:8px}
+.security-zone-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #3a4047;border-radius:14px;background:#ffffff05}
+.security-zone-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;background:#29231d;color:#dcb187;font-size:17px}
+.security-zone-card b,.security-zone-card small{display:block}
+.security-zone-card b{font-size:12px}
+.security-zone-card small{margin-top:2px;color:#a4abb2;font-size:10px}
+.security-zone-card>div{min-width:0;flex:1}
+.security-zone-card.zone-ok .security-zone-dot{background:#7ac8a2;box-shadow:0 0 8px #7ac8a255}
+.security-zone-card.zone-alert{border-color:#804944;background:#321f20}
+.security-zone-card.zone-alert .security-zone-icon,.security-zone-card.zone-alert .security-zone-dot{background:#e8786d;color:#fff}
+.security-caption{margin:12px 0 0;color:#89929b;font-size:10px}
+@media(max-width:650px){.events-hero,.events-log,.security-panel{padding:15px;border-radius:19px}.events-hero h2{font-size:19px}.events-summary{gap:5px}.events-summary>div{padding:9px 7px}.events-summary strong{font-size:18px}.events-summary span{font-size:9px}.security-car-layout{grid-template-columns:100px minmax(0,1fr);gap:9px}.security-car-outline{height:170px}.security-zone-card{padding:10px 8px;gap:7px}.security-zone-card small{font-size:9px}}
+</style>
