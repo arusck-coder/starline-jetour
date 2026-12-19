@@ -1186,7 +1186,7 @@
     battery:12.6,cabinTemperature:19,engineTemperature:26,fuelLiters:32,controlCapabilities:['arm_start','arm_stop','ign_start','poke'].map(key=>({key}))};
   const demoHeat={seat:false,windshield:false,mirrors:false};
   let demoSheet='', demoTemp=22, demoDraft=null, demoMapApprox=false, demoMapZoom=1;
-  let demoAlertTime='';
+  let demoAlertTime='', demoFocusedZone=-1;
   const alarmName=severity=>severity==='warning'?'Слабый удар':'Сильный удар';
   const demoPause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function fetch(url,options={}){
@@ -1552,10 +1552,10 @@
     const lights=online?liveVehicle.headlights:null;
     const pulseUntil=online?guardFlashUntil:0;
     const zoneBits=(online?['doors','doors','doors','doors','hood','trunk'].map((k,i)=>i<4?Array.isArray(liveVehicle.doors)&&liveVehicle.doors[i]===true:liveVehicle[k]===true):Array(6).fill(false)).map(Number).join('');
-    const zoneAttr=' data-zones="'+zoneBits+'"'+[...zoneBits].map((bit,i)=>' data-z'+i+'="'+bit+'"').join('');
+    const zoneAttr=' data-zones="'+zoneBits+'" data-zone-focus="'+(demoMode?demoFocusedZone:-1)+'"'+[...zoneBits].map((bit,i)=>' data-z'+i+'="'+bit+'"').join('');
     const stage=homeMode==='key'
       ?'<div class="jc-key-car" data-armed="'+(armed??'unknown')+'"'+zoneAttr+'>'+car+'</div>'
-      :'<div class="jetour3d-wrap"><img class="jc3d-fallback" src="./assets/jetour-cover.png" alt="Jetour X70 Plus"><canvas id="jetour-3d" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" data-flash="'+pulseUntil+'" data-interactive="'+(homeMode==='3d')+'"'+zoneAttr+' aria-label="3D-модель Jetour X70 Plus"></canvas><div class="jetour3d-hint">Потяните, чтобы повернуть</div></div>';
+      :'<div class="jetour3d-wrap"><img class="jc3d-fallback" src="./assets/jetour-cover.png" alt="Jetour X70 Plus"><canvas id="jetour-3d" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" data-flash="'+pulseUntil+'" data-interactive="'+(homeMode==='3d')+'"'+zoneAttr+' aria-label="3D-модель Jetour X70 Plus"></canvas><div class="jc-zone-fallback">'+car+'</div><div class="jetour3d-hint">Потяните, чтобы повернуть</div></div>';
     const timer=engine===true?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель работает</b><small>'+ (demoMode?'Тестовый ответ':'Подтверждено StarLine') +'</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">—:—</strong><small>До планового окончания*</small></div></section><p class="jc-note">* Плановое время — не команда остановки двигателя.</p>':'';
     const actions=`<div class="lg-actions ${homeMode==='key'?'jc-orbit-actions':''}">
       ${action(armed===true?lock:armed===false?unlock:pulse,armed===true?'Снять с охраны':armed===false?'На охрану':'Охрана',lockAction,!blocked&&typeof armed==='boolean'&&canSend(lockAction),false,'Статус охраны, не положение дверных замков')}
@@ -1923,7 +1923,14 @@
       const scenario=e.target.closest('[data-demo-zone],[data-demo-scenario],[data-demo-heat]');
       if(scenario){
         const {demoZone,demoScenario,demoHeat:heat}=scenario.dataset;
-        if(demoZone!==undefined){const i=Number(demoZone);if(i<4)demoVehicle.doors[i]=!demoVehicle.doors[i];else{const k=i===4?'hood':'trunk';demoVehicle[k]=!demoVehicle[k]}}
+        if(demoZone!==undefined){
+          const i=Number(demoZone);if(!Number.isInteger(i)||i<0||i>5)return;
+          let opened;
+          if(i<4)opened=demoVehicle.doors[i]=!demoVehicle.doors[i];
+          else{const k=i===4?'hood':'trunk';opened=demoVehicle[k]=!demoVehicle[k]}
+          demoFocusedZone=opened?i:-1;
+          if(opened)homeMode='3d';
+        }
         if(demoScenario==='stop'){demoVehicle.engineRunning=false;commandMessage=''}
         if(demoScenario==='warning'||demoScenario==='alarm'){
           demoVehicle.alarm=true;demoVehicle.alarmSeverity=demoScenario;
@@ -2025,9 +2032,7 @@ const mounted=new WeakSet();
   // Side window panels with dark pillars and chrome lower edge.
   const mirrorPivots=[];
   for(const side of [-1,1]){
-   box(car,.035,.61,1.08,glass,side*.954,1.25,.48,0,0,side*.02);
-   box(car,.035,.61,1.05,glass,side*.954,1.25,-.73,0,0,-side*.02);
-   box(car,.045,.68,.055,blackChrome,side*.975,1.23,-.12);
+   box(car,.045,.68,.055,blackChrome,side*.997,1.23,-.09);
    box(car,.045,.035,2.12,chrome,side*.97,.83,-.12);
    box(car,.045,.045,1.96,blackChrome,side*1.04,.58,-.12);
    // Folding mirrors on individual pivots.
@@ -2035,7 +2040,6 @@ const mounted=new WeakSet();
    rounded(mirrorPivot,.31,.17,.32,.06,paint,side*.15,.01,0);
    box(mirrorPivot,.035,.045,.23,chrome,side*.29,-.01,0);
    mirrorPivots.push({pivot:mirrorPivot,side});
-   for(const z of [.5,-.72])box(car,.035,.045,.2,chrome,side*1.105,.86,z);
    box(car,.09,.14,2.7,dark,side*1.06,.31,-.12);
   }
   // Wide signature grille: dark mesh panel, multiple bright horizontal bars, central badge.
@@ -2074,16 +2078,34 @@ const mounted=new WeakSet();
    for(let k=0;k<10;k++){const a=k*Math.PI/5;const spoke=box(car,.035,.36,.035,chrome,x,.46+Math.sin(a)*.12,z+Math.cos(a)*.12);spoke.rotation.x=a}
    add(car,new THREE.CylinderGeometry(.09,.09,.25,20),dark,x,.46,z,0,0,Math.PI/2);
   }
-  // Independently highlighted opening panels.
+  // Car coordinates: nose +Z, driver's left +X. The alert tints the shaped panel and its window.
   const zoneLight=new THREE.MeshBasicMaterial({color:0xff344d,transparent:true,opacity:.76,depthWrite:false});
+  const doorRed=new THREE.Color(0xe82e47), doorGlow=new THREE.Color(0xff263c), darkGlow=new THREE.Color(0x000000);
+  const polygon=points=>{const shape=new THREE.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();return shape};
+  const frontDoor=polygon([[0,.01],[.14,.045],[1.065,.044],[1.11,-.04],[1.08,-.43],[.99,-.48],[.19,-.48],[.04,-.40]]);
+  const rearDoor=polygon([[0,.043],[1.07,.024],[1.12,-.06],[1.07,-.24],[.94,-.43],[.81,-.48],[.015,-.48]]);
+  const frontWindow=polygon([[.07,.075],[.35,.49],[.99,.53],[1.045,.455],[1.045,.085]]);
+  const rearWindow=polygon([[.07,.075],[.07,.49],[.77,.46],[1.015,.30],[1.035,.068]]);
   const doors=[];
-  for(const side of [-1,1])for(const z of [-.61,.64]){
-   const pivot=new THREE.Group();pivot.position.set(side*1.0,.72,z);car.add(pivot);
-   box(pivot,.055,.48,.91,paint,side*.035,0,.45);
-   box(pivot,.025,.045,.17,chrome,side*.07,.13,.45);
-   const light=box(pivot,.036,.41,.76,zoneLight,side*.075,0,.43);light.visible=false;
-   const index=(z>0?0:2)+(side>0?0:1);
-   doors.push({pivot,side,light,index});
+  function doorPiece(parent,shape,material,side,offset,depth){
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+    geometry.translate(0,0,-depth/2);geometry.rotateY(Math.PI/2);geometry.translate(side*offset,0,0);
+    const mesh=new THREE.Mesh(geometry,material);parent.add(mesh);return mesh;
+  }
+  function doorEdge(parent,shape,side,offset){
+    const geometry=new THREE.BufferGeometry().setFromPoints(shape.getPoints().map(p=>new THREE.Vector3(side*offset,p.y,-p.x)));
+    const material=new THREE.LineBasicMaterial({color:0xff677c,transparent:true,opacity:0,depthWrite:false});
+    const edge=new THREE.LineLoop(geometry,material);edge.visible=false;parent.add(edge);return edge;
+  }
+  for(const [index,name,side,front] of [[0,'front-left',1,true],[1,'front-right',-1,true],[2,'rear-left',1,false],[3,'rear-right',-1,false]]){
+    const panel=new THREE.Group();panel.name='door-'+name;panel.position.set(0,.96,front?1.13:-.025);car.add(panel);
+    const skin=paint.clone(), glazing=glass.clone();
+    const shape=front?frontDoor:rearDoor, window=front?frontWindow:rearWindow;
+    doorPiece(panel,shape,skin,side,1.106,.048);
+    doorPiece(panel,window,glazing,side,1.003,.033);
+    box(panel,.038,.033,.16,chrome,side*1.138,-.095,-.86);
+    const edges=[doorEdge(panel,shape,side,1.136),doorEdge(panel,window,side,1.025)];
+    doors.push({index,name,side,skin,glazing,edges,tint:0});
   }
   const hoodAlert=box(car,1.58,.075,.82,zoneLight,0,1.12,1.67);hoodAlert.visible=false;
   const trunkAlert=box(car,1.65,.53,.055,zoneLight,0,1.01,-2.36);trunkAlert.visible=false;
@@ -2119,23 +2141,46 @@ const mounted=new WeakSet();
     box(car,.19,.04,.027,amber,side*.94,.72,-2.36);
   }
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const state={targetY:.36,targetX:0};let dragging=false,lx=0,ly=0;
+  const state={targetY:.36,targetX:0,manual:false,lastZoneKey:null};let dragging=false,lx=0,ly=0;
   const mirrorAngle=side=>canvas.dataset.armed==='true'?-side*.96:0;
   mirrorPivots.forEach(({pivot,side})=>{pivot.rotation.y=mirrorAngle(side)});
   canvas.addEventListener('pointerdown',e=>{if(canvas.dataset.interactive!=='true')return;dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
+  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.manual=true;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
   const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
-  function frame(){if(!canvas.isConnected){ro.disconnect();const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const material of (Array.isArray(o.material)?o.material:[o.material]))if(material)resources.add(material)});resources.forEach(x=>x.dispose());renderer.dispose();renderer.forceContextLoss();return}requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;const reduced=motion.matches,engine=canvas.dataset.running==='true',lights=canvas.dataset.lights==='true'||engine,armed=canvas.dataset.guard==='true';const targetCamera=engine?cameraRear:cameraFront;
-   camera.position.lerp(targetCamera,reduced?1:1-Math.exp(-dt*3));camera.lookAt(0,.82,0);
+  const clock=new THREE.Clock();
+  const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
+  const cameraZone=new THREE.Vector3(),worldUp=new THREE.Vector3(0,1,0);
+  function moveCamera(target,ease){
+    const yaw=Math.atan2(camera.position.x,camera.position.z), next=Math.atan2(target.x,target.z);
+    const angle=yaw+Math.atan2(Math.sin(next-yaw),Math.cos(next-yaw))*ease;
+    const r0=Math.hypot(camera.position.x,camera.position.z),r1=Math.hypot(target.x,target.z);
+    const r=r0+(r1-r0)*ease;
+    camera.position.set(Math.sin(angle)*r,camera.position.y+(target.y-camera.position.y)*ease,Math.cos(angle)*r);
+    camera.lookAt(0,.82,0);
+  }
+  function frame(){if(!canvas.isConnected){ro.disconnect();const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const material of (Array.isArray(o.material)?o.material:[o.material]))if(material)resources.add(material)});resources.forEach(x=>x.dispose());renderer.dispose();renderer.forceContextLoss();return}requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;const reduced=motion.matches,engine=canvas.dataset.running==='true',lights=canvas.dataset.lights==='true'||engine,armed=canvas.dataset.guard==='true';const zones=canvas.dataset.zones||'', wanted=Number(canvas.dataset.zoneFocus);
+   const zoneKey=zones+':'+wanted;
+   if(zoneKey!==state.lastZoneKey){state.lastZoneKey=zoneKey;state.manual=false;}
+   const focus=Number.isInteger(wanted)&&zones[wanted]==='1'?wanted:zones.indexOf('1');
+   let targetCamera=engine?cameraRear:cameraFront;
+   if(focus>=0&&!state.manual){
+     if(focus<4)cameraZone.set(focus%2===0?9.8:-9.8,3.15,focus<2?3.5:-3.5);
+     else cameraZone.set(5.2,4.1,focus===4?8.7:-8.7);
+     targetCamera=cameraZone.applyAxisAngle(worldUp,car.rotation.y);
+   }
+   moveCamera(targetCamera,reduced?1:1-Math.exp(-dt*3.4));
    const ease=reduced?1:1-Math.exp(-dt*12);
    car.rotation.y+=(state.targetY-car.rotation.y)*ease;car.rotation.x+=(state.targetX-car.rotation.x)*ease;
    car.position.y=reduced?0:Math.sin(t*1.1)*.009;
    mirrorPivots.forEach(({pivot,side})=>{pivot.rotation.y+=(mirrorAngle(side)-pivot.rotation.y)*ease});
-   const zones=canvas.dataset.zones||'';
-   doors.forEach(d=>{const open=zones[d.index]==='1';d.light.visible=open;
-     d.pivot.rotation.y+=((open?d.side*.24:0)-d.pivot.rotation.y)*ease;
+   doors.forEach(d=>{
+     const open=zones[d.index]==='1';d.tint+=((open?1:0)-d.tint)*ease;
+     d.skin.color.copy(paint.color).lerp(doorRed,d.tint*.88);
+     d.skin.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.skin.emissiveIntensity=d.tint*.5;
+     d.glazing.color.copy(glass.color).lerp(doorRed,d.tint*.48);
+     d.glazing.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.glazing.emissiveIntensity=d.tint*.29;
+     for(const edge of d.edges){edge.visible=d.tint>.015;edge.material.opacity=d.tint*.96;}
    });
    hoodAlert.visible=zones[4]==='1';trunkAlert.visible=zones[5]==='1';
    const flash=Number(canvas.dataset.flash)-performance.now();
@@ -2299,6 +2344,17 @@ const mounted=new WeakSet();
 .jc-zones{margin-top:9px;padding:11px;border:1px solid #8fb7eb30;border-radius:18px;background:linear-gradient(145deg,#172e4a,#101e32)}
 .jc-zone-mark{fill:#ff405e;stroke:#ff98a6;stroke-width:3;opacity:0;transition:opacity .2s}
 .jc-key-car[data-z0="1"] .z0,.jc-key-car[data-z1="1"] .z1,.jc-key-car[data-z2="1"] .z2,.jc-key-car[data-z3="1"] .z3,.jc-key-car[data-z4="1"] .z4,.jc-key-car[data-z5="1"] .z5{opacity:.85}
+.jc-zone-fallback{display:none}
+.jc-stage .no-3d:has(canvas:not([data-zones="000000"])) .jc3d-fallback{display:none}
+.jc-stage .no-3d:has(canvas:not([data-zones="000000"])) .jc-zone-fallback{position:absolute;inset:13% 31% 9%;display:block;z-index:2;pointer-events:none}
+.jc-zone-fallback svg{width:100%;height:100%;filter:drop-shadow(0 11px 9px #000b)}
+.no-3d canvas[data-z0="1"]~.jc-zone-fallback .z0,
+.no-3d canvas[data-z1="1"]~.jc-zone-fallback .z1,
+.no-3d canvas[data-z2="1"]~.jc-zone-fallback .z2,
+.no-3d canvas[data-z3="1"]~.jc-zone-fallback .z3,
+.no-3d canvas[data-z4="1"]~.jc-zone-fallback .z4,
+.no-3d canvas[data-z5="1"]~.jc-zone-fallback .z5{opacity:.85}
+.jc-stage .no-3d:has(canvas:not([data-zones="000000"])) .jetour3d-hint:after{content:'Вид сверху · 3D недоступно'}
 .jc-demo-quick .jc-zone-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .jc-demo-quick button{padding:4px 3px;line-height:1.15}
 .jc-demo-controls{margin:8px 0}.jc-demo-controls p{margin:2px 0 8px;color:#bbd1ec;font-size:11px}
