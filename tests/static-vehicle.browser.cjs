@@ -6,7 +6,9 @@ const http=require('node:http');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
+let serverOffline=false;
 const server=http.createServer((req,res)=>{
+ if(serverOffline){req.socket.destroy();return}
  const url=new URL(req.url,'http://localhost');
  const pathname=url.pathname.replace(/^\/starline-jetour\/?/,'/');
  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
@@ -49,12 +51,15 @@ async function check(browserType,deviceName){
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
   const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v40-static');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,8);
-  await context.setOffline(true);
-  await page.reload();await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
+  // Chromium supports browser-context offline emulation. In headless WebKit the
+  // same setting can abort a navigation before the active service worker runs.
+  // Disconnect the local origin instead, so the SW must handle a real failed fetch.
+  if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
+  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
   await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
   assert.deepEqual(errors,[]);
   console.log('PASS '+browserType.name()+': mobile layout, six PNGs, five states, animation, offline PWA');
- }finally{await browser.close()}
+ }finally{serverOffline=false;await browser.close()}
 }
 server.listen(0,'127.0.0.1',async()=>{
  try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');}
