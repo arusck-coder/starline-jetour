@@ -1750,73 +1750,105 @@
  const canvas=document.getElementById('jetour-3d');if(!canvas)return;
  try{
   const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
-  if(!document.getElementById('jetour-3d'))return;
+  if(!canvas.isConnected)return;
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
-  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
-  const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x08121c,.045);
-  const camera=new THREE.PerspectiveCamera(33,canvas.clientWidth/canvas.clientHeight,.1,100);camera.position.set(6.9,5.1,8.5);camera.lookAt(0,.65,0);
-  scene.add(new THREE.HemisphereLight(0xbfdcff,0x111722,2.1));
-  const key=new THREE.DirectionalLight(0xe6f1ff,3.3);key.position.set(4,8,5);scene.add(key);
-  const rim=new THREE.DirectionalLight(0x368bff,3.8);rim.position.set(-5,3,-4);scene.add(rim);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.2,64),new THREE.MeshBasicMaterial({color:0x102336,transparent:true,opacity:.32}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;scene.add(floor);
-  const glow=new THREE.PointLight(0x2e7dff,18,8);glow.position.set(0,.25,0);scene.add(glow);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x07111d,.035);
+  const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(6.6,4.15,8.1);camera.lookAt(0,.82,.05);
+  scene.add(new THREE.HemisphereLight(0xc9e3ff,0x10151d,2.0));
+  const key=new THREE.DirectionalLight(0xf2f7ff,3.4);key.position.set(4,8,6);scene.add(key);
+  const fill=new THREE.DirectionalLight(0x6aa9ff,2.8);fill.position.set(-6,3,-4);scene.add(fill);
+  const rim=new THREE.DirectionalLight(0xffffff,1.5);rim.position.set(1,5,-7);scene.add(rim);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.5,72),new THREE.MeshBasicMaterial({color:0x12263a,transparent:true,opacity:.3}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;scene.add(floor);
+  const grid=new THREE.GridHelper(12,28,0x24415d,0x14283b);grid.position.y=-.052;scene.add(grid);
   const car=new THREE.Group();scene.add(car);
-  const paint=new THREE.MeshPhysicalMaterial({color:0x090c11,metalness:.88,roughness:.22,clearcoat:1,clearcoatRoughness:.12});
-  const trim=new THREE.MeshStandardMaterial({color:0x111923,metalness:.72,roughness:.3});
-  const glass=new THREE.MeshPhysicalMaterial({color:0x101f2c,metalness:.35,roughness:.12,transparent:true,opacity:.88,clearcoat:1});
-  const chrome=new THREE.MeshStandardMaterial({color:0x8998a8,metalness:.95,roughness:.18});
-  const tire=new THREE.MeshStandardMaterial({color:0x050609,roughness:.9});
-  const ledMat=new THREE.MeshBasicMaterial({color:0xd8f0ff});
-  const redMat=new THREE.MeshBasicMaterial({color:0xff263f});
-  function box(parent,w,h,d,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);parent.add(m);return m}
-  // SUV body: long, upright X70 Plus proportions, sculpted dark body and panoramic roof.
-  box(car,2.22,.52,4.45,paint,0,.56,0);
-  box(car,2.12,.2,4.12,trim,0,.35,0);
-  const cabin=box(car,1.86,.76,2.72,glass,0,1.12,-.12);
-  box(car,1.95,.12,2.82,paint,0,1.51,-.12);
-  box(car,1.88,.11,1.05,paint,0,1.55,.86);
-  box(car,1.88,.11,.72,paint,0,1.55,-1.02);
-  // front fascia and wide grille
-  box(car,1.56,.24,.12,trim,0,.52,2.23);
-  box(car,1.28,.12,.035,chrome,0,.56,2.30);
-  box(car,.48,.16,.045,ledMat,-.79,.78,2.23);
-  box(car,.48,.16,.045,ledMat,.79,.78,2.23);
-  box(car,.42,.12,.035,redMat,-.83,.72,-2.22);
-  box(car,.42,.12,.035,redMat,.83,.72,-2.22);
-  // wheel arches and four wheels
+  const paint=new THREE.MeshPhysicalMaterial({color:0x080b10,metalness:.82,roughness:.2,clearcoat:1,clearcoatRoughness:.1});
+  const dark=new THREE.MeshStandardMaterial({color:0x080b0f,metalness:.55,roughness:.32});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x101e2b,metalness:.42,roughness:.12,transparent:true,opacity:.9,clearcoat:1});
+  const chrome=new THREE.MeshStandardMaterial({color:0x9ba8b4,metalness:.96,roughness:.16});
+  const blackChrome=new THREE.MeshStandardMaterial({color:0x252d36,metalness:.82,roughness:.22});
+  const rubber=new THREE.MeshStandardMaterial({color:0x050609,roughness:.86});
+  const led=new THREE.MeshStandardMaterial({color:0xd8edff,emissive:0x8abfff,emissiveIntensity:1.8,metalness:.15,roughness:.18});
+  const tail=new THREE.MeshStandardMaterial({color:0x9e1726,emissive:0x8d0718,emissiveIntensity:.65});
+  const add=(p,g,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o};
+  const box=(p,w,h,d,m,x,y,z,rx=0,ry=0,rz=0)=>add(p,new THREE.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz);
+  const rounded=(p,w,h,d,r,m,x,y,z)=>{const sh=new THREE.Shape();sh.moveTo(-w/2+r,-h/2);sh.lineTo(w/2-r,-h/2);sh.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);sh.lineTo(w/2,h/2-r);sh.quadraticCurveTo(w/2,h/2,w/2-r,h/2);sh.lineTo(-w/2+r,h/2);sh.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);sh.lineTo(-w/2,-h/2+r);sh.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.035});g.translate(0,0,-d/2);return add(p,g,m,x,y,z)};
+  // Sculpted body and high, gently tapered X70 Plus cabin.
+  rounded(car,2.18,.67,4.48,.22,paint,0,.57,0);
+  rounded(car,2.06,.12,4.18,.07,dark,0,.28,0);
+  // Hood, shoulder line and lower front/rear bumpers.
+  rounded(car,2.08,.19,1.25,.12,paint,0,.91,1.48);
+  rounded(car,2.12,.2,.42,.09,paint,0,.43,2.22);
+  rounded(car,2.1,.22,.4,.08,dark,0,.42,-2.2);
+  // Cabin silhouette, windscreen and rear glass.
+  rounded(car,1.88,.84,2.63,.24,paint,0,1.19,-.12);
+  box(car,1.72,.68,.035,glass,0,1.22,1.16,-.22);
+  box(car,1.72,.65,.035,glass,0,1.22,-1.43,.22);
+  // Roof and panoramic black insert, plus rails.
+  rounded(car,1.88,.13,2.58,.1,paint,0,1.64,-.12);
+  rounded(car,1.38,.025,1.85,.06,dark,0,1.713,-.12);
+  for(const x of [-.78,.78]){box(car,.045,.055,2.18,chrome,x,1.72,-.12);box(car,.045,.045,.28,chrome,x,1.69,1.0)}
+  // Side window panels with dark pillars and chrome lower edge.
+  for(const side of [-1,1]){
+   box(car,.035,.61,1.08,glass,side*.954,1.25,.48,0,0,side*.02);
+   box(car,.035,.61,1.05,glass,side*.954,1.25,-.73,0,0,-side*.02);
+   box(car,.045,.68,.055,blackChrome,side*.975,1.23,-.12);
+   box(car,.045,.035,2.12,chrome,side*.97,.83,-.12);
+   box(car,.045,.045,1.96,blackChrome,side*1.04,.58,-.12);
+   // mirrors, handles, sculpted side skirts
+   const mirror=rounded(car,.31,.17,.32,.06,paint,side*1.17,1.13,.91);
+   box(car,.035,.045,.23,chrome,side*1.32,1.11,.91);
+   for(const z of [.5,-.72])box(car,.035,.045,.2,chrome,side*1.105,.86,z);
+   box(car,.09,.14,2.7,dark,side*1.06,.31,-.12);
+  }
+  // Wide signature grille: dark mesh panel, multiple bright horizontal bars, central badge.
+  rounded(car,1.63,.66,.09,.17,dark,0,.63,2.29);
+  for(let i=0;i<5;i++){const y=.39+i*.115;const bar=rounded(car,1.48-i*.045,.035,.035,.016,chrome,0,y,2.355);bar.rotation.z=(i-2)*-.008}
+  box(car,.28,.13,.04,blackChrome,0,.72,2.38);
+  // Headlamp housings and sharp LED signatures.
+  for(const side of [-1,1]){
+   const lamp=rounded(car,.59,.19,.075,.08,dark,side*.77,.91,2.22);lamp.rotation.z=side*-.12;
+   const light=box(car,.47,.045,.025,led,side*.77,.94,2.275,0,0,side*-.1);
+   box(car,.12,.32,.06,blackChrome,side*.91,.57,2.22,0,0,side*-.1);
+   for(let j=0;j<3;j++)box(car,.045,.045,.025,led,side*(.89+j*.018),.48+j*.075,2.26);
+   box(car,.38,.12,.035,tail,side*.78,.73,-2.25);
+   box(car,.48,.045,.025,tail,side*.78,.79,-2.28);
+  }
+  // Lower air intake, bumper lips and chrome corner accents.
+  rounded(car,1.28,.18,.08,.05,dark,0,.28,2.28);
+  box(car,1.62,.045,.08,blackChrome,0,.19,2.3);
+  for(const side of [-1,1]){box(car,.035,.44,.035,chrome,side*.94,.55,2.27,0,0,side*-.13);box(car,.08,.16,.05,dark,side*.98,.35,2.22)}
+  // Wheel arches, tires, multi-spoke alloys, brake discs.
   const wheels=[];
-  for(const x of [-1.13,1.13])for(const z of [-1.42,1.42]){
-   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,32),tire);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.43,z);car.add(wheel);wheels.push(wheel);
-   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.235,12),chrome);hub.rotation.z=Math.PI/2;hub.position.set(x*1.01,.43,z);car.add(hub);
+  for(const side of [-1,1])for(const z of [-1.48,1.48]){
+   const x=side*1.08;
+   const arch=new THREE.Mesh(new THREE.TorusGeometry(.49,.055,8,36,Math.PI),dark);arch.rotation.z=Math.PI;arch.rotation.y=Math.PI/2;arch.position.set(x,.48,z);car.add(arch);
+   const wheel=add(car,new THREE.CylinderGeometry(.425,.425,.22,40),rubber,x,.46,z,0,0,Math.PI/2);wheels.push(wheel);
+   add(car,new THREE.CylinderGeometry(.31,.31,.235,32),blackChrome,x,.46,z,0,0,Math.PI/2);
+   add(car,new THREE.CylinderGeometry(.245,.245,.24,12),chrome,x,.46,z,0,0,Math.PI/2);
+   for(let k=0;k<10;k++){const a=k*Math.PI/5;const spoke=box(car,.035,.36,.035,chrome,x,.46+Math.sin(a)*.12,z+Math.cos(a)*.12);spoke.rotation.x=a}
+   add(car,new THREE.CylinderGeometry(.09,.09,.25,20),dark,x,.46,z,0,0,Math.PI/2);
   }
-  // side mirrors
-  box(car,.28,.16,.28,paint,-1.18,1.04,.72,0,0,-.18);box(car,.28,.16,.28,paint,1.18,1.04,.72,0,0,.18);
-  // roof rails
-  for(const x of [-.76,.76])box(car,.045,.07,2.25,chrome,x,1.63,-.1);
-  // four hinged doors with subtle seams, animated outward
+  // Door hinge groups for lock/unlock animation.
   const doors=[];
-  for(const side of [-1,1])for(const z of [-.57,.73]){
-   const pivot=new THREE.Group();pivot.position.set(side*.99,.72,z);car.add(pivot);
-   const door=box(pivot,.07,.47,1.02,paint,side*.06,0,.51,0,0,side*.02);
-   box(pivot,.045,.08,.65,chrome,side*.09,.12,.5);
-   doors.push({pivot,side,z});
+  for(const side of [-1,1])for(const z of [-.61,.64]){
+   const pivot=new THREE.Group();pivot.position.set(side*1.0,.72,z);car.add(pivot);
+   box(pivot,.055,.48,.91,paint,side*.035,0,.45);
+   box(pivot,.025,.045,.17,chrome,side*.07,.13,.45);
+   doors.push({pivot,side});
   }
-  // front and rear glass highlights
-  box(car,1.62,.025,.06,chrome,0,1.49,.35);
-  const floorGrid=new THREE.GridHelper(12,24,0x1d4160,0x142638);floorGrid.position.y=-.055;scene.add(floorGrid);
-  const state={targetY:.35,targetX:0,lock:0,door:0,blink:0};let dragging=false,lastX=0,lastY=0;
-  canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lastX)*.009;state.targetX=Math.max(-.22,Math.min(.28,state.targetX+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});
+  const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
+  const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:0,mirror:0};let dragging=false,lx=0,ly=0;
+  canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-  window.jetourScene={play(kind){if(kind==='lock'){state.lock=1;state.blink=1;state.door=0}else if(kind==='unlock'){state.lock=0;state.blink=1;state.door=1}}};
-  const ro=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(canvas);
-  const clock=new THREE.Clock();let blinkTime=0;
-  function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime();car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.018;
-   doors.forEach(d=>{const target=state.door?d.side*.72:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.08});
-   const flash=state.blink&&Math.sin(t*16)>0?1:.15;ledMat.color.setHex(state.blink?0xc8eaff:0x8798aa);redMat.color.setHex(state.blink?0xff354d:0x801a2a);
-   if(state.blink){blinkTime+=clock.getDelta();if(blinkTime>1.25){state.blink=0;blinkTime=0}}
-   renderer.render(scene,camera);
+  window.jetourScene={play(kind){const now=performance.now();if(kind==='lock'){state.door=0;state.mirror=1;state.blinkUntil=now+1150;state.lights=0}else if(kind==='unlock'){state.door=0;state.mirror=0;state.blinkUntil=now+1150;state.lights=1}else if(kind==='start'){state.lights=1;state.blinkUntil=now+600}}};
+  const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
+  const clock=new THREE.Clock();
+  function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime(),now=performance.now();car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
+   doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
+   if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.25;tail.emissiveIntensity=on?2:.25}else{led.emissiveIntensity=state.lights?3.2:1.2;tail.emissiveIntensity=state.lights?1.5:.45}
+   renderer.render(scene,camera)
   }frame();
  }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement.classList.add('no-3d')}
 })();
