@@ -869,6 +869,52 @@
 .comfort-apply-heading{display:flex;align-items:center;gap:11px}.comfort-apply-heading b{display:block;font-size:14px}.comfort-apply-heading small{display:block;margin-top:4px;color:var(--muted);line-height:1.4}.comfort-apply-indicator{width:9px;height:9px;flex:none;border-radius:50%;background:#e5ad56;box-shadow:0 0 12px rgba(229,173,86,.35)}
 .comfort-apply-summary{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.comfort-apply-summary span{padding:7px 10px;border-radius:9px;background:rgba(130,160,205,.1);font-size:12px;color:#d9e4f5}
 .comfort-apply-panel button:disabled{width:100%;opacity:.58;cursor:not-allowed;filter:saturate(.5)}.comfort-apply-panel .hint{margin:11px 0 0;font-size:12px;line-height:1.5}
+
+    /* Jetour reference pass: midnight blue surfaces, electric-blue active states */
+    :root{--bg:#080d18;--panel:#101a2a;--panel2:#152238;--line:#293b58;--muted:#9aaac2;--text:#f4f7ff;--green:#54a8ff;--cyan:#67c7ff}
+    body{background:radial-gradient(ellipse at 50% -15%,#1b3155 0,transparent 46%),#080d18;color:#f4f7ff}
+    aside{background:linear-gradient(180deg,#0d1627,#080e19);border-color:#253754}
+    .brand b,.eyebrow{color:#70baff}
+    .nav button.active{background:linear-gradient(100deg,#152c4d,#101c31);border-color:#31598a;color:#e8f4ff;box-shadow:inset 3px 0 #58aaff,0 8px 22px #0005}
+    .card,.screen-card{background:linear-gradient(145deg,#152238,#0d1728);border-color:#2b3d5a;box-shadow:0 16px 38px #0005,inset 0 1px #ffffff08}
+    .badge,.tag{background:#102541;border-color:#315d91;color:#a8d5ff}
+    .primary{background:linear-gradient(135deg,#8bd0ff,#3988e8);color:#061426;box-shadow:0 8px 22px #328de833}
+    .action-btn,.secondary,.field{background:#13223a;border-color:#304867}
+    .controls button,.dashboard-shortcuts button,.dashboard-shortcut{background:linear-gradient(145deg,#1a2a44,#101a2b);border-color:#304768}
+    .controls button:first-child,.dashboard-shortcut.selected{border-color:#3e85cb;color:#a8d7ff;background:linear-gradient(145deg,#19375a,#101c30)}
+    .controls button:hover,.action-btn:hover,.secondary:hover{border-color:#63b5ff}
+    .icon,.more-icon{background:#142a46;border-color:#31547d;color:#79c2ff}
+    .switch{background:#17385c;border-color:#3676b5;color:#c6e7ff}
+    .switch.off{background:#182235;border-color:#39465a;color:#aab7c8}
+    .track i{background:linear-gradient(90deg,#2879d8,#7bc7ff)}
+    .dashboard-fuel-range,.state-section,.state-metric{background:linear-gradient(145deg,#172943,#0e192b);border-color:#2e4567}
+    .fuel-range-icon{background:#1c3557;color:#80c5ff}
+    .fuel-range-track{background:#273a56}.fuel-range-track i{background:linear-gradient(90deg,#347fdf,#80caff)}
+    .jetour-brandbar{background:linear-gradient(110deg,#101d33,#1b3152)!important;border:1px solid #29466d!important}
+    .jetour-wordmark{color:#f1f7ff!important;text-shadow:0 2px 16px #69baff55}
+    .jetour-security.is-armed{border-color:#438bd5!important;box-shadow:0 0 18px #328de855!important}
+    .hero-metric,.jetour-right-actions button{background:linear-gradient(145deg,#1b2b46,#101a2b);border-color:#304768}
+    .hero-metric>span,.jetour-right-actions button span{color:#83c6ff}
+    .jetour-comfort-entry{background:linear-gradient(110deg,#19375a,#101d31)!important;border:1px solid #315987!important;border-radius:18px!important}
+    .jetour-comfort-entry .comfort-entry-icon{color:#82c9ff}
+    .jetour-quick-comfort button{background:linear-gradient(145deg,#1a2b45,#101a2b);border:1px solid #304768;border-radius:15px}
+    .jetour-quick-comfort button.is-selected{background:linear-gradient(145deg,#183a5e,#10223a);border-color:#438bd5;color:#b7e0ff}
+    .engine-timer-card{background:linear-gradient(110deg,#102a42,#101d2b);border-color:#28639a}
+    .bottom-nav{background:linear-gradient(180deg,#14233a,#0b1423)!important;border-color:#2b4263!important}
+    .bottom-nav button.active{background:linear-gradient(145deg,#24558a,#17365b)!important;color:#f4f9ff!important}
+    .comfort-climate,.comfort-page-item,.comfort-apply-panel{background:linear-gradient(145deg,#172943,#0e192b);border-color:#30496d}
+    .comfort-page-icon{background:#1b3556;color:#85caff}
+    .comfort-switch.active{background:#398fe0}
+    .state-chart-link{color:#82c6ff}
+    .notice{background:#13243c;border-color:#3a6597}
+    @media(max-width:650px){
+      .bottom-nav{background:linear-gradient(180deg,#14233a,#0b1423)!important;border-color:#2b4263!important}
+      .bottom-nav button.active{background:linear-gradient(145deg,#24558a,#17365b)!important}
+      .jetour-home .dashboard-car{height:clamp(245px,38svh,330px)!important}
+      .jetour-home .dashboard-car>.jetour-topview{transform:scale(1.02)}
+      .jetour-quick-comfort button{min-height:65px!important}
+    }
+
 </style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
@@ -1394,6 +1440,7 @@
       if(name==='temp-down')comfortSettings.temperature=Math.max(16,comfortSettings.temperature-1);
       else if(name==='temp-up')comfortSettings.temperature=Math.min(30,comfortSettings.temperature+1);
       else if(name==='toggle-climate')comfortSettings.enabled=!comfortSettings.enabled;
+      else if(['seat','steering','windshield','mirrors'].includes(name))comfortSettings[name]=!comfortSettings[name];
       else if(name.startsWith('toggle-')){const key=name.slice(7);comfortSettings[key]=!comfortSettings[key]}
       saveComfortSettings();render();return;
     }
