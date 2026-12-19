@@ -25,6 +25,7 @@ async function liveChecks(browserType,deviceName){
   await context.route('**/*',async r=>{
     const url=new URL(r.request().url());
     if(url.origin===origin)return r.continue();
+    if(url.hostname==='api.open-meteo.com')return r.fulfill({json:{current:{temperature_2m:-16.5,weather_code:0}},headers:{'Access-Control-Allow-Origin':origin}});
     if(url.hostname!=='jetour1.arusck.workers.dev')return r.abort();
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
     if(url.pathname==='/api/events'){
@@ -49,12 +50,19 @@ async function liveChecks(browserType,deviceName){
   const stage=page.locator('.static-vehicle');
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.demo==='false');
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.fresh==='true');
+  await page.locator('.home-event.critical').waitFor();
+  assert.ok((await page.locator('.home-event-description').innerText()).includes('Не удалось поставить на охрану'));
+  await page.waitForFunction(()=>document.querySelector('.home-weather-value strong')?.textContent==='-16.5°');
+  assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
+  assert.equal(await page.locator('.home-weather-source').innerText(),'Open-Meteo');
+  assert.equal(await page.locator('#title').isVisible(),false);
   await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
   await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
   assert.equal(await stage.getAttribute('data-armed'),'false');
   assert.equal(commandCount,1);
   armed=true;
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector('.home-event-description')?.textContent.includes('Автомобиль поставлен на охрану'));
   await page.locator('.jetour-drive-card [data-command="Снять"]').tap();
   await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
   assert.equal(await stage.getAttribute('data-armed'),'true');
@@ -101,8 +109,20 @@ async function check(browserType,deviceName){
  const browser=await browserType.launch({headless:true});
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
+  // WebKit with an active service worker does not reliably route a cross-origin
+  // mocked fetch. Stub only the weather transport before page scripts run.
+  await context.addInitScript(()=>{
+    const realFetch=window.fetch.bind(window);
+    window.fetch=(input,init)=>{
+      if(new URL(typeof input==='string'?input:input.url,location.href).hostname==='api.open-meteo.com'){
+        if(sessionStorage.getItem('mock-weather-unavailable')==='1')return Promise.reject(new TypeError('weather unavailable'));
+        return Promise.resolve(new Response(JSON.stringify({current:{temperature_2m:-16.5,weather_code:0}}),{status:200,headers:{'Content-Type':'application/json'}}));
+      }
+      return realFetch(input,init);
+    };
+  });
   const origin='http://127.0.0.1:'+server.address().port;
-  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  await context.route('**/*',r=>{const url=new URL(r.request().url());if(url.origin===origin)return r.continue();if(url.hostname==='api.open-meteo.com')return r.fulfill({json:{current:{temperature_2m:-16.5,weather_code:0}},headers:{'Access-Control-Allow-Origin':origin}});return r.abort()});
   const page=await context.newPage(),errors=[];
   page.on('console',m=>{if(m.type()==='error')console.log('browser:',m.text().slice(0,200))});
   page.on('pageerror',e=>errors.push(String(e)));
@@ -115,6 +135,12 @@ async function check(browserType,deviceName){
   const stage=page.locator('.static-vehicle'),img=page.locator('.vehicle-render img');
   const attr=name=>stage.getAttribute('data-'+name);
   assert.equal(await attr('demo'),'true');
+  await page.waitForFunction(()=>document.querySelector('.home-weather-value strong')?.textContent==='-16.5°');
+  assert.ok((await page.locator('.home-event-description').innerText()).includes('Подключите StarLine'));
+  assert.equal(await page.locator('#title').isVisible(),false);
+  assert.equal(await page.locator('.top-live').isVisible(),true);
+  assert.equal(await page.locator('.top').evaluate(e=>Math.round(e.getBoundingClientRect().height)),68);
+  assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
   async function checkDashboard(){
     await page.locator('[data-static-view]').selectOption('top');
     const result=await page.evaluate(()=>{
@@ -197,14 +223,16 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v46-events');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v47-header');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
   // Disconnect the local origin instead, so the SW must handle a real failed fetch.
+  await page.evaluate(()=>sessionStorage.setItem('mock-weather-unavailable','1'));
   if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
   await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
+  assert.equal(await page.locator('.home-weather-value strong').innerText(),'—°');
   assert.deepEqual(errors,[]);
   console.log('PASS '+browserType.name()+': mobile layout, six PNGs, five states, animation, offline PWA');
  }finally{serverOffline=false;await browser.close()}
