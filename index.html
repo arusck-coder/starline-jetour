@@ -1413,17 +1413,16 @@
 </svg>`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
   function securityZones(){
-    const doors=liveVehicle?.doors;
-    const trunk=liveVehicle?.trunk;
-    const engine=liveVehicle?.engineRunning;
+    const doors=liveVehicle?.doors,trunk=liveVehicle?.trunk,engine=liveVehicle?.engineRunning;
     const doorOpen=Array.isArray(doors)?doors.map((v,i)=>v===true?['Передняя левая дверь','Передняя правая дверь','Задняя левая дверь','Задняя правая дверь'][i]||'Дверь открыта':null).filter(Boolean):doors===true?['Дверь открыта']:[];
-    const doorKnown=doors!==undefined&&doors!==null;
-    const trunkKnown=trunk!==undefined&&trunk!==null;
-    const doorLabel=doorOpen.length?doorOpen.join(', '):doorKnown?'Все двери закрыты':'Нет данных';
-    const trunkLabel=trunkKnown?(trunk===true?'Багажник открыт':'Багажник закрыт'):'Нет данных';
-    const engineLabel=engine===true?'Двигатель работает':engine===false?'Двигатель выключен':'Нет данных';
-    const zone=(label,value,alert,known)=>'<div class="security-zone '+(alert?'alert':known?'ok':'')+'"><i></i><div><strong>'+label+'</strong>'+value+'</div></div>';
-    return '<section class="security-zones"><div class="security-zones-head">Зоны охраны <span>'+(doorKnown&&trunkKnown&&engine!==null&&engine!==undefined?'Проверено':'Ожидание данных')+'</span></div><div class="security-zone-list">'+zone('Двери',doorLabel,doorOpen.length>0,doorKnown)+zone('Багажник',trunkLabel,trunk===true,trunkKnown)+zone('Двигатель',engineLabel,engine===true,engine!==null&&engine!==undefined)+'</div></section>';
+    const doorKnown=doors!==undefined&&doors!==null,trunkKnown=trunk!==undefined&&trunk!==null,engineKnown=engine!==undefined&&engine!==null;
+    const rows=[
+      {name:'Двери',detail:doorOpen.length?doorOpen.join(', '):doorKnown?'Все двери закрыты':'Нет данных',icon:'▣',alert:doorOpen.length>0,known:doorKnown},
+      {name:'Багажник',detail:trunkKnown?(trunk?'Открыт':'Закрыт'):'Нет данных',icon:'▤',alert:trunk===true,known:trunkKnown},
+      {name:'Двигатель',detail:engineKnown?(engine?'Работает':'Выключен'):'Нет данных',icon:'◉',alert:engine===true,known:engineKnown}
+    ];
+    const verified=rows.every(x=>x.known);
+    return '<section class="security-panel"><div class="security-panel-head"><div><span class="events-kicker">SECURITY MONITOR</span><h3>Зоны автомобиля</h3></div><span class="security-status '+(verified?'verified':'pending')+'"><i></i>'+(verified?'ДАННЫЕ ПОЛУЧЕНЫ':'ОЖИДАНИЕ')+'</span></div><div class="security-car-layout"><div class="security-car-outline"><div class="security-car-window"></div><div class="security-car-cabin"></div><span class="security-car-label">JETOUR X70 PLUS</span></div><div class="security-zone-list">'+rows.map(x=>'<div class="security-zone-card '+(x.alert?'zone-alert':x.known?'zone-ok':'zone-unknown')+'"><span class="security-zone-icon">'+x.icon+'</span><div><b>'+x.name+'</b><small>'+escapeHtml(x.detail)+'</small></div><i class="security-zone-dot"></i></div>').join('')+'</div></div><p class="security-caption">Состояние отображается по последним данным, полученным от StarLine.</p></section>';
   }
   function overview(){
     const batteryValue=numericReading(liveVehicle?.battery);
