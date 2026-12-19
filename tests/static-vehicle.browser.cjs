@@ -27,6 +27,10 @@ async function liveChecks(browserType,deviceName){
     if(url.origin===origin)return r.continue();
     if(url.hostname!=='jetour1.arusck.workers.dev')return r.abort();
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
+    if(url.pathname==='/api/events'){
+      const descriptions=['Не удалось поставить на охрану','Двигатель не запустился','Тревога: сильный удар','Слабый удар','Открыта дверь','Двигатель запущен','Поставлен под охрану','Событие StarLine №123'];
+      return r.fulfill({json:{events:descriptions.map((description,i)=>({description,timestamp:1700000000-i*60}))},headers:{'Access-Control-Allow-Origin':origin}});
+    }
     if(url.pathname==='/api/comfort'){
       if(r.request().method()==='POST'){climateWrites++;const changes=r.request().postDataJSON().changes;assert.equal(changes.filter(x=>x.id==='eng_seat_heater').length,1);options=options.map(o=>({...o,...(changes.find(x=>x.id===o.id)?{enabled:changes.find(x=>x.id===o.id).enabled}:{})}));}
       return r.fulfill({json:{options,confirmed:true},headers:{'Access-Control-Allow-Origin':origin}});
@@ -80,7 +84,17 @@ async function liveChecks(browserType,deviceName){
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await page.locator('.jc-cabin img').evaluate(i=>i.decode());
   await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-ios-mock.png')});
-  console.log('PASS '+browserType.name()+': authenticated mock arm/disarm waits for confirmed status; no real commands');
+  await page.locator('#mobile-nav [data-page="События"]').click();
+  await page.locator('.events-entry').first().waitFor();
+  assert.deepEqual(await page.locator('.events-entry').evaluateAll(nodes=>nodes.map(e=>e.dataset.eventKind)),['critical','critical','alarm','warning','access','engine','security','info']);
+  assert.equal(await page.locator('.events-summary .has-alarms strong').innerText(),'3');
+  assert.equal(await page.locator('.events-summary .has-warnings strong').innerText(),'1');
+  assert.equal(await page.locator('.events-entry-marker svg').count(),8);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-events-ios.png')});
+  await page.locator('#refresh-events').click();
+  await page.locator('.events-entry').first().waitFor();
+  console.log('PASS '+browserType.name()+': authenticated mock arm/disarm, climate and categorized event history; no real commands');
  }finally{await browser.close()}
 }
 async function check(browserType,deviceName){
@@ -183,7 +197,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v45-surround');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v46-events');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.

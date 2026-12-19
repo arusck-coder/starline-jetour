@@ -1298,11 +1298,53 @@
     }catch(error){eventsError=error.message||'Ошибка загрузки журнала';eventsLoaded=true;return false}
     finally{eventsLoading=false;if(current==='События'||current==='Обзор')render()}
   }
+  function classifyVehicleEvent(description){
+    const text=String(description||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
+    const security=/охран|постанов|снят(?:ие|а|о)|блокировк/.test(text);
+    const engine=/двигател|автозапуск|(?:дистанционн\S* )?запуск|заглуш|стартер/.test(text);
+    const access=/двер|капот|багаж|замок/.test(text);
+    const failed=/не удалось|не смог|не состоя|неудач|неуспеш|отклонен|ошибк|отказ|невозмож|не выполн|не произвед|не сработ|не запуст|не запущ|не запуска|не постав|не снят|не включ|не принят|не подтверж|не заверш|запрещ|сбой|провал|превышено время|тайм.?аут/.test(text);
+    const clearedAlarm=/нет тревог|без тревог|отмена тревог|снят(?:ие|а) тревог|тревог\S* (?:снят|заверш|отмен|выключ|прекращ|не актив)/.test(text);
+    const warning=/слаб\S* удар|предупред|предупрежден|перв\S* уровен\S* удар/.test(text);
+    const explicitAlarm=!clearedAlarm&&(/тревог|сильн\S* удар|срабатыван\S* датчик\S* (?:наклон|движен)|сработал\S* датчик\S* (?:наклон|движен)|угон|взлом/.test(text)||(/под охран|в режим\S* охран/.test(text)&&/открыт|открытие/.test(text)&&access));
+    if(failed&&(security||engine))return 'critical';
+    if(explicitAlarm&&!warning)return 'alarm';
+    if(warning)return 'warning';
+    if(failed)return 'warning';
+    if(/срабатыван\S* датчик\S* удар|сработал\S* датчик\S* удар/.test(text))return 'alarm';
+    if(clearedAlarm)return 'info';
+    if(security)return 'security';
+    if(engine)return 'engine';
+    if(access)return 'access';
+    return 'info';
+  }
+  function eventIcon(kind,description=''){
+    const icons={
+      critical:'<circle cx="12" cy="12" r="9"/><path d="M12 6v7m0 4h.01"/>',
+      alarm:'<path d="M3 16h18l-3-4V9a6 6 0 0 0-12 0v3zM10 20h4M3 4l2 2m16-2-2 2"/><path d="M12 7v4"/>',
+      warning:'<path d="M12 3 2 21h20L12 3zM12 9v5m0 3h.01"/>',
+      security:/снят|открыт|разблокир/i.test(description)?'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 9-3M12 14v3"/>':'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/>',
+      engine:'<path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/>',
+      access:'<path d="M4 20V4h12v16M4 4l12-2v20L4 20M12 12h.01"/>',
+      info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
+      refresh:'<path d="M20 5v6h-6M20 11a8 8 0 1 0-2 7"/>',
+      history:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'
+    };
+    return '<svg aria-hidden="true" viewBox="0 0 24 24">'+(icons[kind]||icons.info)+'</svg>';
+  }
   function eventsPage(){
- const items=starlineEvents.map(event=>{const description=String(event.description||'Событие StarLine'),lower=description.toLowerCase();const alert=/тревог|удар|наклон|двер|капот|багаж/.test(lower),security=/охран|постанов|снят/.test(lower),engine=/двигател|запуск|заглуш/.test(lower);return {event,description,icon:alert?'⚠':security?'⌑':engine?'◉':'·',kind:alert?'alert':security?'security':engine?'engine':'info'};});
- const latest=items[0],alerts=items.filter(x=>x.kind==='alert').length;
- return '<div class="events-screen"><section class="events-hero"><div class="events-hero-top"><div><span class="events-kicker">JETOUR CONNECT / ACTIVITY</span><h2>История автомобиля</h2><p>Все зафиксированные события охранного комплекса StarLine</p></div><button class="events-refresh" id="refresh-events" '+(eventsLoading?'disabled':'')+'>↻</button></div><div class="events-summary"><div><strong>'+(eventsLoaded?items.length:'—')+'</strong><span>событий в журнале</span></div><div><strong>'+(eventsLoaded?alerts:'—')+'</strong><span>тревожных событий</span></div><div><strong>'+(latest?new Date(Number(latest.event.timestamp)*1000).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}):'—')+'</strong><span>последняя запись</span></div></div></section><section class="events-log"><div class="events-log-head"><div><span class="events-kicker">LIVE LOG</span><h3>Лента событий</h3></div><span class="events-period">30 дней</span></div>'+(eventsError?'<p class="hint">'+escapeHtml(eventsError)+'</p>':'')+(!eventsLoaded||eventsLoading?'<div class="events-empty"><span class="events-loader"></span><b>Загружаем журнал</b><small>Получаем последние данные StarLine</small></div>':items.length?'<div class="events-timeline">'+items.map(({event,description,icon,kind})=>'<article class="events-entry '+kind+'"><div class="events-entry-marker">'+icon+'</div><div class="events-entry-body"><div class="events-entry-meta"><time>'+new Date(Number(event.timestamp)*1000).toLocaleString('ru-RU',{day:'2-digit',month:'long',hour:'2-digit',minute:'2-digit'})+'</time><span>'+(kind==='alert'?'ТРЕВОГА':kind==='security'?'ОХРАНА':kind==='engine'?'ДВИГАТЕЛЬ':'СИСТЕМА')+'</span></div><p>'+escapeHtml(description)+'</p></div></article>').join('')+'</div>':'<div class="events-empty"><span class="events-empty-icon">◷</span><b>Пока нет событий</b><small>Новые записи появятся после получения данных от StarLine.</small></div>')+'<p class="events-footnote">Отображаются только события, фактически переданные охранным комплексом в журнал StarLine. Приложение не создаёт фиктивные записи.</p></section></div>';
-}  function toast(text){let n=document.querySelector('.notice');if(!n){n=document.createElement('div');n.className='notice';document.body.append(n)}n.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.remove(),2600)}
+    const labels={critical:'КРИТИЧЕСКАЯ ОШИБКА',alarm:'ТРЕВОГА',warning:'ПРЕДУПРЕЖДЕНИЕ',security:'ОХРАНА',engine:'ДВИГАТЕЛЬ',access:'ДОСТУП',info:'СИСТЕМА'};
+    const items=starlineEvents.map(event=>{
+      const description=String(event.description||'Событие StarLine');
+      return {event,description,kind:classifyVehicleEvent(description)};
+    });
+    const alarms=items.filter(x=>x.kind==='alarm'||x.kind==='critical').length;
+    const warnings=items.filter(x=>x.kind==='warning').length;
+    const stamp=event=>Number.isFinite(Number(event.timestamp))&&Number(event.timestamp)>0?new Date(Number(event.timestamp)*1000).toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'Время неизвестно';
+    const rows=items.map(({event,description,kind})=>'<article class="events-entry '+kind+'" data-event-kind="'+kind+'"><div class="events-entry-marker">'+eventIcon(kind,description)+'</div><div class="events-entry-body"><div class="events-entry-meta"><span>'+labels[kind]+'</span><time>'+escapeHtml(stamp(event))+'</time></div><p>'+escapeHtml(description)+'</p></div></article>').join('');
+    return '<div class="events-screen"><section class="events-hero"><div class="events-hero-top"><div><h2>История автомобиля</h2><p>Журнал StarLine · 30 дней</p></div><button type="button" class="events-refresh" id="refresh-events" aria-label="Обновить журнал" '+(eventsLoading?'disabled':'')+'>'+eventIcon('refresh')+'</button></div><div class="events-summary"><div><strong>'+(eventsLoaded?items.length:'—')+'</strong><span>Всего событий</span></div><div class="'+(alarms?'has-alarms':'')+'"><strong>'+(eventsLoaded?alarms:'—')+'</strong><span>Тревоги и ошибки</span></div><div class="'+(warnings?'has-warnings':'')+'"><strong>'+(eventsLoaded?warnings:'—')+'</strong><span>Предупреждения</span></div></div></section><section class="events-log"><div class="events-log-head"><h3>Лента событий</h3></div>'+(eventsError?'<p class="events-load-error" role="status">'+escapeHtml(eventsError)+'</p>':'')+(!eventsLoaded||eventsLoading?'<div class="events-empty"><span class="events-loader"></span><b>Загружаем журнал</b><small>Получаем данные StarLine</small></div>':items.length?'<div class="events-timeline">'+rows+'</div>':'<div class="events-empty"><span class="events-empty-icon">'+eventIcon('history')+'</span><b>'+(eventsError?'Журнал недоступен':'Пока нет событий')+'</b><small>'+(eventsError?'Проверьте подключение StarLine и обновите журнал.':'Новые записи появятся после получения данных от StarLine.')+'</small></div>')+'<p class="events-footnote">События получены из журнала StarLine.</p></section></div>';
+  }
+  function toast(text){let n=document.querySelector('.notice');if(!n){n=document.createElement('div');n.className='notice';document.body.append(n)}n.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.remove(),2600)}
   function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   function formatValue(value,unit){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?`${Number(value)} ${unit}`:'—'}
   function formatTime(seconds){return Number.isFinite(Number(seconds))&&Number(seconds)>0?new Date(Number(seconds)*1000).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}

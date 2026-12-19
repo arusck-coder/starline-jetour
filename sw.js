@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v45-surround';
+const CACHE = 'jetour-connect-shell-v46-events';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
