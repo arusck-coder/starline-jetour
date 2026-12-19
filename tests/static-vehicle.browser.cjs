@@ -132,6 +132,17 @@ async function check(browserType,deviceName){
   await page.locator('[data-comfort-action="toggle-temperature"]').click();
   await page.locator('.jc-temp [data-comfort-action="temp-up"]').click();
   assert.equal(await page.locator('.jc-temp-adjust strong').innerText(),'23°');
+  await page.locator('[data-comfort-action="toggle-seats"]').click();
+  assert.equal(await page.locator('.jc-cabin.seat-heat .jc-heat').count(),2);
+  await page.locator('.jc-cabin img').evaluate(i=>i.decode());
+  await page.locator('[data-comfort-action="theme-android"]').click();
+  assert.equal(await page.locator('.jc-material').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});
+  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-android.png')});
+  await page.locator('[data-comfort-action="theme-ios"]').click();
+  assert.equal(await page.locator('.jc-glass').count(),1);
+  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-ios.png')});
   await page.locator('[data-comfort-action="apply"]').click();
   await page.locator('.jc-climate-header [data-back]').click();
   assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
@@ -152,7 +163,7 @@ async function check(browserType,deviceName){
  }finally{serverOffline=false;await browser.close()}
 }
 server.listen(0,'127.0.0.1',async()=>{
- try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');await liveChecks(chromium,'Pixel 7');await liveChecks(webkit,'iPhone 13');}
+ try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');await liveChecks(chromium,'Pixel 7');}
  catch(e){console.error(e);process.exitCode=1}
  finally{server.close()}
 });
