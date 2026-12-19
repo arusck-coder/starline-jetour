@@ -1469,10 +1469,10 @@
       <section class="lg-home">
         <header class="lg-header">
           <div><h2 class="lg-brand">Jetour <span>X70 Plus</span></h2><div class="lg-model">STARLINE S96 V2</div></div>
-          <div class="jetour-head-tools"><button type="button" class="lg-status" data-open="Подключение"><i class="${apiConnected?'online':''}"></i>${apiConnected?'На связи':liveVehicle?'Нет связи':'Демо · Войти'}</button><button type="button" data-jetour-theme class="jetour-theme" aria-label="Сменить цветовую тему">◐</button></div>
+          <div class="jetour-head-tools"><button type="button" class="lg-status" data-open="Подключение"><i class="${apiConnected?'online':''}"></i>${apiConnected&&liveVehicle?.online===true?'На связи':liveVehicle?'Нет связи':'Демо · Войти'}</button><button type="button" data-jetour-theme class="jetour-theme" aria-label="Сменить цветовую тему">◐</button></div>
         </header>
-        <div class="jetour-drive-card"><div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
-          <div class="lg-car-status" role="status">${!apiConnected&&liveVehicle?'Последние данные · ':''}${liveVehicle?.armed===true?'Под охраной':liveVehicle?.armed===false?'Без охраны':'Охрана: нет данных'} · ${liveVehicle?.engineRunning===true?'Двигатель работает':liveVehicle?.engineRunning===false?'Двигатель выключен':'Двигатель: нет данных'}</div>
+        <div class="jetour-drive-card"><div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected&&liveVehicle?.online===true}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
+          <div class="lg-car-status" role="status">${liveVehicle&&(!apiConnected||liveVehicle.online!==true)?'Последние данные · ':''}${liveVehicle?.armed===true?'Под охраной':liveVehicle?.armed===false?'Без охраны':'Охрана: нет данных'} · ${liveVehicle?.engineRunning===true?'Двигатель работает':liveVehicle?.engineRunning===false?'Двигатель выключен':'Двигатель: нет данных'}</div>
           <div class="vehicle-render">
             <img src="./assets/vehicle/front-quarter.png" alt="Чёрный Jetour X70 Plus, спереди ¾" width="768" height="512" draggable="false">
             <div class="vehicle-perimeter" aria-hidden="true"></div><div class="vehicle-effects" aria-hidden="true"></div><div class="vehicle-smoke" aria-hidden="true"></div><div class="vehicle-zones" aria-hidden="true"></div>
@@ -1732,7 +1732,7 @@
       if(token!==engineMonitorToken)return;
       const ok=await checkApi(true);
       if(token!==engineMonitorToken)return;
-      if(ok&&liveVehicle?.engineRunning===true){
+      if(ok&&liveVehicle?.online===true&&liveVehicle?.engineRunning===true){
         engineCommandState='idle';engineCommandMessage='';
         warmupsLoaded=false;await loadWarmups();
         toast('Автомобиль запущен. Статус подтверждён StarLine.');

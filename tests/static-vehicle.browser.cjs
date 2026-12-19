@@ -15,6 +15,46 @@ const server=http.createServer((req,res)=>{
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
  res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});fs.createReadStream(file).pipe(res);
 });
+async function liveChecks(browserType,deviceName){
+ const browser=await browserType.launch({headless:true});
+ try {
+  const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
+  const origin='http://127.0.0.1:'+server.address().port;
+  let armed=false, commandCount=0;
+  await context.addInitScript(()=>localStorage.setItem('jetour-connect-api-key-v1','mock-test-only'));
+  await context.route('**/*',async r=>{
+    const url=new URL(r.request().url());
+    if(url.origin===origin)return r.continue();
+    if(url.hostname!=='jetour1.arusck.workers.dev')return r.abort();
+    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
+    if(url.pathname==='/api/command'){
+      const data=r.request().postDataJSON();assert.equal(data.action,armed?'disarm':'arm');commandCount++;
+      return r.fulfill({json:{accepted:true},headers:{'Access-Control-Allow-Origin':origin}});
+    }
+    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning:false,alarm:false,doors:[false,false,false,false],hood:false,trunk:false},headers:{'Access-Control-Allow-Origin':origin}});
+    return r.fulfill({json:{events:[],readings:[],sessions:[]},headers:{'Access-Control-Allow-Origin':origin}});
+  });
+  const page=await context.newPage();page.on('dialog',d=>d.accept());
+  await page.goto(origin+'/starline-jetour/');
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.goto(origin+'/starline-jetour/');
+  const stage=page.locator('.static-vehicle');
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.demo==='false');
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.fresh==='true');
+  await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
+  await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
+  assert.equal(await stage.getAttribute('data-armed'),'false');
+  assert.equal(commandCount,1);
+  armed=true;
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:20000});
+  await page.locator('.jetour-drive-card [data-command="Снять"]').click();
+  await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
+  assert.equal(await stage.getAttribute('data-armed'),'true');
+  armed=false;
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:20000});
+  assert.equal(commandCount,2);
+  console.log('PASS '+browserType.name()+': authenticated mock arm/disarm waits for confirmed status; no real commands');
+ }finally{await browser.close()}
+}
 async function check(browserType,deviceName){
  const browser=await browserType.launch({headless:true});
  try {
@@ -74,7 +114,7 @@ async function check(browserType,deviceName){
  }finally{serverOffline=false;await browser.close()}
 }
 server.listen(0,'127.0.0.1',async()=>{
- try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');}
+ try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');await liveChecks(chromium,'Pixel 7');}
  catch(e){console.error(e);process.exitCode=1}
  finally{server.close()}
 });
