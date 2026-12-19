@@ -155,3 +155,28 @@ body .events-screen{--event-surface:color-mix(in srgb,var(--cockpit-panel) 65%,v
 .events-screen .events-empty,.events-screen .events-empty-icon{color:var(--cockpit-ink)}
 .events-screen .events-loader{border-color:var(--cockpit-line);border-top-color:var(--cockpit-ink)}
 @media(max-width:350px){.events-screen .events-entry-meta{flex-wrap:wrap;gap:2px}.events-screen .events-hero,.events-screen .events-log{padding:10px}}
+
+/* Home header: replace only the old generic title/header; same 68px mobile slot. */
+.top-live[hidden]{display:none!important}
+.top.home-live-header{display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;background:var(--cockpit-shadow)!important;border-bottom-color:var(--cockpit-line)!important}
+.top.home-live-header:before{content:none!important;display:none!important}
+.top.home-live-header>div:first-of-type,.top.home-live-header>.top-actions,.top.home-live-header>.back-button{display:none!important}
+.top.home-live-header .top-live{display:grid;grid-template-columns:minmax(0,1fr) minmax(78px,25%);align-items:stretch;gap:6px;width:100%;max-width:520px;min-width:0}
+.top.home-live-header .home-event,.top.home-live-header .home-weather{min-height:48px;min-width:0;border:1px solid var(--cockpit-line);border-radius:13px;background:var(--cockpit-panel);color:var(--cockpit-ink)}
+.top.home-live-header .home-event{display:flex;align-items:center;gap:6px;padding:4px 7px;text-align:left}
+.home-event-icon{width:26px;height:26px;flex:none;display:grid;place-items:center}
+.home-event-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.home-event-text{min-width:0;flex:1;display:grid;gap:2px}
+.home-event-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px;line-height:1.1}
+.home-event-meta b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-event-meta time{flex:none;font-variant-numeric:tabular-nums;opacity:.8}
+.home-event-description{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.3;font-weight:600}
+.top.home-live-header .home-event.critical,.top.home-live-header .home-event.alarm{color:#ff8792;border-color:#ff657888;background:color-mix(in srgb,#ff5261 10%,var(--cockpit-shadow))}
+.top.home-live-header .home-event.warning{color:#ffc86e;border-color:#ffc26088;background:color-mix(in srgb,#ffb750 9%,var(--cockpit-shadow))}
+.top.home-live-header .home-weather{display:grid;justify-items:center;align-content:center;padding:2px;gap:1px}
+.home-weather a{color:inherit;text-decoration:none;text-align:center;line-height:1.05}
+.home-weather-value{display:grid;justify-items:center;gap:1px;width:100%}
+.home-weather-value strong{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.home-weather-value span{font-size:9px;white-space:nowrap}
+.home-weather-source{font-size:8px;opacity:.78;text-decoration:underline!important}
+@media(max-width:650px){.top.home-live-header{height:68px!important;min-height:68px!important;margin:0 -12px 10px!important;padding:8px 14px!important}}
