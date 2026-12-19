@@ -769,7 +769,6 @@
       .top>div:first-of-type:after{content:'X70 Plus 2026';display:block;font-size:11px;color:#c4bddc;margin-top:4px}
       .top-actions{grid-column:3;grid-row:1;justify-self:end}
       .top .badge{font-size:0!important;padding:0!important;border:0!important;background:transparent!important;min-width:22px}
-      .top .badge:after{content:'♧';font-size:23px;color:#fff}
       .back-button{position:absolute!important;left:10px!important;top:18px!important;z-index:2}
       #title{color:#fff}
       .footer{display:none!important}
@@ -1476,7 +1475,22 @@
     const rangeValue=numericReading(liveVehicle?.range??liveVehicle?.remainingRange??liveVehicle?.fuelRange);
     const engine=liveVehicle?.engineRunning===true,armed=liveVehicle?.armed===true;
     const vehicleZones=readVehicleZones(liveVehicle,apiConnected);
-    const metric=(icon,label,value)=>'<div class="lg-metric"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
+    const dashIcon=(shape)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+shape+'</svg>';
+    const dashIcons={
+      fuel:dashIcon('<rect x="3" y="3" width="11" height="17" rx="2"/><path d="M5 6h7v5H5zM2 21h14M14 13h2a2 2 0 0 1 2 2v3a2 2 0 0 0 4 0v-8l-4-4M18 7v4h4"/>'),
+      cabin:dashIcon('<path d="M3 16v-5l3-6h12l3 6v5M3 11h18M3 16h18v3h-3v-3M3 16v3h3v-3M6 13h2m8 0h2"/>'),
+      engine:dashIcon('<path d="M4 10h3l3-4h7v3h3v3h2v5h-3v3H9l-3-4H4zM10 3h7M13 3v3M2 9v8"/>'),
+      battery:dashIcon('<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M6 6V3h3v3m6 0V3h3v3M5 13h6m-3-3v6m6-3h5"/>'),
+      thermometer:dashIcon('<path d="M10 14V5a2 2 0 0 1 4 0v9a5 5 0 1 1-4 0zM12 9v7"/>'),
+      comfort:dashIcon('<circle cx="12" cy="12" r="2"/><path d="M12 10c-6-4-4-8-1-8 3 0 4 4 2 8M14 12c4-6 8-4 8-1 0 3-4 4-8 2M12 14c6 4 4 8 1 8-3 0-4-4-2-8M10 12c-4 6-8 4-8 1 0-3 4-4 8-2"/>'),
+      heat:dashIcon('<path d="M6 21c-5-5 5-7 0-13M12 21c-5-5 5-7 0-13M18 21c-5-5 5-7 0-13"/>'),
+      map:dashIcon('<path d="M20 10c0 6-8 11-8 11s-8-5-8-11a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="3"/>'),
+      history:dashIcon('<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l4 2"/>'),
+      sliders:dashIcon('<path d="M3 5h18M3 12h18M3 19h18M8 3v4m8 3v4M10 17v4"/>'),
+      chart:dashIcon('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+      bell:dashIcon('<path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zM10 20h4"/>')
+    };
+    const metric=(icon,label,value)=>'<div class="lg-metric"><span>'+icon+'</span><b>'+value+'</b><small>'+label+'</small></div>';
     const action=(icon,label,command,active=false)=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'"'+((['Запуск','Заглушить'].includes(command)&&engineCommandState==='checking')||(['Охрана','Снять'].includes(command)&&armCommandState==='checking')?' disabled aria-busy="true"':'')+'><span>'+icon+'</span><b>'+label+'</b></button>';
     return `
       <section class="lg-home">
@@ -1497,7 +1511,7 @@
         </div>
         <div class="lg-actions">
           ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>',armCommandState==='checking'?'Проверка…':armed?'Открыть':'Закрыть',armed?'Снять':'Охрана',armed)}
-          ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>◉</span><b>Датчики</b></button>'}
+          ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>'+dashIcons.thermometer+'</span><b>Датчики</b></button>'}
           ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engineCommandState==='checking'?'Ожидание':engine?'Заглушить':'Запуск',engine?'Заглушить':'Запуск',engine)}
           ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
         </div>
@@ -1507,21 +1521,21 @@
         ${armCommandMessage?'<p class="vehicle-command-status" role="status">'+escapeHtml(armCommandMessage)+'</p>':''}
         ${engineCommandMessage?'<p class="vehicle-command-status" role="status">'+escapeHtml(engineCommandMessage)+'</p>':''}
         <div class="lg-stats">
-          ${metric('♨','Салон',cabinTemp!==null?cabinTemp.toFixed(0)+' °C':'— °C')}
-          ${metric('◉','Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}
-          ${metric('ϟ','АКБ',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}
-          ${metric('⛽','Топливо',liters!==null?liters.toFixed(0)+' л':'— л')}
+          ${metric(dashIcons.fuel,'Топливо',liters!==null?liters.toFixed(0)+' л':'— л')}
+          ${metric(dashIcons.cabin,'Салон',cabinTemp!==null?cabinTemp.toFixed(0)+' °C':'— °C')}
+          ${metric(dashIcons.engine,'Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}
+          ${metric(dashIcons.battery,'АКБ',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}
         </div>
-        <div class="lg-comfort-card"><button class="jetour-comfort-link" data-open="Комфорт"><span class="lg-comfort-symbol">❄</span>
+        <div class="lg-comfort-card"><button class="jetour-comfort-link" data-open="Комфорт"><span class="lg-comfort-symbol">${dashIcons.comfort}</span>
           <span class="lg-comfort-copy"><b>Умный комфорт</b><small>Настройки климата</small></span></button>
           <button type="button" class="jetour-temp-step" data-comfort-action="temp-down" aria-label="Уменьшить заданную температуру">−</button><span class="lg-temp-mini"><b>${Number.isInteger(comfortSettings.temperature)&&!apiKey?comfortSettings.temperature+'°':climateKey===apiKey&&climateOptions&&Number.isInteger(comfortSettings.temperature)?comfortSettings.temperature+'°':'—'}</b></span><button type="button" class="jetour-temp-step" data-comfort-action="temp-up" aria-label="Увеличить заданную температуру">+</button></div>
         <div class="lg-shortcuts">
-          <button data-open="Прогревы">♨ &nbsp; Прогрев двигателя</button>
-          <button data-open="Карта">⌖ &nbsp; Машина на карте</button>
+          <button data-open="Прогревы">${dashIcons.heat} Прогрев двигателя</button>
+          <button data-open="Карта">${dashIcons.map} Машина на карте</button>
         </div>
-        <div class="lg-foot-actions"><button data-open="События">◷ Все события</button><button data-open="Настройки">⚙ Настроить</button><button data-open="Статистика">⌁ Индикаторы</button></div>
+        <div class="lg-foot-actions"><button data-open="События">${dashIcons.history} Все события</button><button data-open="Настройки">${dashIcons.sliders} Настроить</button><button data-open="Статистика">${dashIcons.chart} Индикаторы</button></div>
         ${engine&&apiConnected?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">15:00</strong><small>До окончания прогрева</small></div></section>':''}
-        <button type="button" class="jetour-notification-toggle" id="enable-notifications">♬ &nbsp; Уведомления и звук</button>
+        <button type="button" class="jetour-notification-toggle" id="enable-notifications">${dashIcons.bell} Уведомления и звук</button>
         <div class="lg-last-update"><i class="${apiConnected?'online':''}"></i>${escapeHtml(liveVehicle?.lastUpdate?'Обновлено '+formatTime(liveVehicle.lastUpdate):'Ожидание данных StarLine')}</div>
       </section>`;
   }
