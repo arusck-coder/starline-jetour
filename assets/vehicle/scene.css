@@ -28,3 +28,5 @@
 .vehicle-demo-caption{font-size:10px;color:#b9c9dc;padding:6px 6px 0}
 @media(max-width:650px){.lg-car-stage.static-vehicle{min-height:0!important}.vehicle-render{max-width:430px}.vehicle-controls select{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.vehicle-render img,.vehicle-lamp{transition:none!important;animation:none!important}.static-vehicle[data-alarm="strong"] img{filter:drop-shadow(0 0 7px #ff575c)}.static-vehicle[data-alarm="weak"] img{filter:drop-shadow(0 0 7px #ffcd52)}.static-vehicle[data-alarm="strong"] .vehicle-lamp{opacity:.9}.vehicle-puff{animation:none;opacity:.3;transform:translate(-50%,-50%) scale(.8)}}
+.vehicle-command-status{margin:0 6px 10px;padding:8px 10px;border:1px solid #536e8b;border-radius:10px;color:#c5d6e8;font-size:12px}
+.lg-action:disabled{opacity:.65;cursor:wait}

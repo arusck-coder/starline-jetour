@@ -11,7 +11,7 @@ class Element {
   replaceChildren(...children){this.children=children}
 }
 const stage=new Element(), nodes={};
-for(const name of ['.lg-car-status','[data-static-view]','[data-preview]','.vehicle-demo-control','.vehicle-demo-caption','.vehicle-render img','.vehicle-effects','.vehicle-smoke','.vehicle-zones'])nodes[name]=new Element();
+for(const name of ['.vehicle-render','.lg-car-status','[data-static-view]','[data-preview]','.vehicle-demo-control','.vehicle-demo-caption','.vehicle-render img','.vehicle-effects','.vehicle-smoke','.vehicle-zones'])nodes[name]=new Element();
 stage.querySelector=s=>nodes[s];
 let currentStage=stage, observer, onChange;
 const document={querySelector:s=>s==='.static-vehicle'?currentStage:s==='#content'?{}:null,createElement:()=>new Element(),addEventListener:(name,fn)=>{if(name==='change')onChange=fn}};

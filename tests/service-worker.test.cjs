@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
+(async()=>{
+ const handlers={},deleted=[],cached=new Map();let installed=[],claimed=false,skipped=false,network='ok';
+ const cache={addAll:async requests=>{installed=requests;for(const r of requests)cached.set(r.url,{ok:true,status:200,clone(){return this}})},put:async(k,v)=>cached.set(typeof k==='string'?k:k.url,v),match:async k=>cached.get(typeof k==='string'?k:k.url)};
+ function Request(url,options){this.url=url;this.options=options}
+ const response={ok:true,status:200,clone(){return this}},bad={ok:false,status:503,clone(){return this}};
+ const sandbox={Request,URL,Response:{error:()=>({error:true})},fetch:async()=>{if(network==='offline')throw Error('offline');return network==='bad'?bad:response},caches:{open:async()=>cache,keys:async()=>['jetour-connect-shell-v39-static','unrelated-pwa','jetour-connect-shell-v40-static'],delete:async key=>deleted.push(key)},self:{location:{origin:'https://test.example'},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting:async()=>{skipped=true},clients:{claim:async()=>{claimed=true}}}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8'),sandbox);
+ async function lifecycle(name){let promise;handlers[name]({waitUntil:p=>promise=p});await promise}
+ async function request(url,mode='same-origin',method='GET'){let promise;handlers.fetch({request:{url,mode,method},respondWith:p=>promise=p});return promise}
+ await lifecycle('install');assert.equal(installed.length,13);assert.ok(installed.every(r=>r.options.cache==='reload'));assert.ok(skipped);
+ await lifecycle('activate');assert.deepEqual(deleted,['jetour-connect-shell-v39-static']);assert.ok(claimed);
+ assert.equal(await request('https://test.example/starline-jetour/','navigate'),response);
+ network='offline';assert.equal(await request('https://test.example/starline-jetour/?source=homescreen','navigate'),response);
+ network='bad';assert.equal(await request('https://test.example/starline-jetour/','navigate'),response);
+ assert.equal(await request('https://worker.example/api/status'),undefined);
+ assert.equal(await request('https://test.example/path','same-origin','POST'),undefined);
+ console.log('PASS: service worker install, scope-safe eviction, offline/503 navigation fallback, no caching of remote requests or POST');
+})().catch(error=>{console.error(error);process.exitCode=1});

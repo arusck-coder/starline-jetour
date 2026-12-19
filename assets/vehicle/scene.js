@@ -15,7 +15,7 @@
   };
   const exhausts={'rear-quarter':[[423,379],[454,379],[687,368],[710,366]],rear:[[180,383],[218,383],[539,383],[576,383]],side:[[741,334]]};
   const zoneBoxes=[[448,251,24,72],[296,251,24,72],[448,174,24,72],[296,174,24,72],[314,358,140,75],[315,48,138,52]];
-  let selectedView='auto',preview='off',lastStage=null,lastView=null;
+  let selectedView='auto',preview='off',lastFrame=null,lastView=null,lastBits=null;
   function setShape(node,points){
     node.style.setProperty('--shape','polygon('+points.map(([x,y])=>`${x/768*100}% ${y/512*100}%`).join(',')+')');
   }
@@ -36,8 +36,10 @@
     stage.querySelector('[data-preview]').value=preview;
     stage.querySelector('.vehicle-demo-control').hidden=!demo;
     stage.querySelector('.vehicle-demo-caption').hidden=!demo;
+    const frame=stage.querySelector('.vehicle-render');
     const img=stage.querySelector('.vehicle-render img');
-    if(stage!==lastStage||view!==lastView){
+    const changed=frame!==lastFrame||view!==lastView;
+    if(changed){
       img.src='./assets/vehicle/'+view+'.png';img.alt='Чёрный Jetour X70 Plus · '+options[view];
       const effects=stage.querySelector('.vehicle-effects');effects.replaceChildren();
       for(const [kind,polygons] of Object.entries(shapes[view]||{}))for(const points of polygons){
@@ -49,8 +51,11 @@
         puff.style.setProperty('--x',x/768*100+'%');puff.style.setProperty('--y',y/512*100+'%');
         puff.style.setProperty('--delay',(-i*.59-x/768)+'s');puff.style.setProperty('--dx',(view==='rear-quarter'?26:8)+'px');smoke.append(puff);
       }
-      lastStage=stage;lastView=view;
+      lastFrame=frame;lastView=view;
     }
+    const visibleBits=view==='top'&&!demo?bits:'000000';
+    if(!changed&&visibleBits===lastBits)return;
+    lastBits=visibleBits;
     const zones=stage.querySelector('.vehicle-zones');zones.replaceChildren();
     if(view==='top'&&!demo)zoneBoxes.forEach(([x,y,w,h],i)=>{
       if(bits[i]!=='1')return; const mark=document.createElement('span');mark.className='vehicle-zone';
