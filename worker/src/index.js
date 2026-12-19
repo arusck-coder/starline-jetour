@@ -154,7 +154,7 @@ async function readSupportedComfortOptions(deviceId,cookie) {
     return null;
   }
 }
-async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
+async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -269,6 +269,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
+      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(device.ts_activity)};
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
@@ -336,6 +337,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=data.device_id??basicDevice.device_id;
+      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity)};
       const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
       const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
@@ -460,7 +462,7 @@ async function sendCommand(env, action) {
     start:{type:"ign_start",value:1,capability:"ign_start"},
     stop:{type:"ign_stop",value:1,capability:"ign_stop"}
   };
-  const command=commands[action];
+  let command=commands[action];
   if(!command) throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
   let stage="app_code";
   try {
@@ -475,7 +477,7 @@ async function sendCommand(env, action) {
     const loginUrl=new URL(STARLINE_ID+"/user/login/");
     loginUrl.searchParams.set("token",app.token);
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",body:form}),stage);
+    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
     stage="api_auth";
     const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
     if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
@@ -491,7 +493,7 @@ async function sendCommand(env, action) {
     let info=null;
     try { info=await infoResponse.json(); } catch {}
     let deviceId=null, selectedDevice=null;
-    if(infoResponse.ok&&Number(info?.code)===200) {
+    if(infoResponse.ok&&Number(String(info?.code??"").replace(",",""))===200) {
       const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
       if(candidates.length!==1) throw Object.assign(new Error("multiple_devices"),{stage:"multiple_devices",providerMessage:"Command cancelled: select a single vehicle first"});
       const candidate=candidates[0];
@@ -504,7 +506,7 @@ async function sendCommand(env, action) {
       const listResponse=await fetchWithTimeout(listUrl,{headers});
       let list=null;
       try { list=await listResponse.json(); } catch {}
-      if(!listResponse.ok||Number(list?.code)!==200||!Array.isArray(list?.data?.devices)) {
+      if(!listResponse.ok||Number(String(list?.code??"").replace(",",""))!==200||!Array.isArray(list?.data?.devices)) {
         const providerMessage=String(list?.codestring||"Unable to list devices").replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,120);
         throw Object.assign(new Error("command_device_list"),{stage,providerCode:list?.code??listResponse.status,providerMessage});
       }
@@ -520,9 +522,12 @@ async function sendCommand(env, action) {
     const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
     let library=null;
     try { library=await libraryResponse.json(); } catch {}
-    if(!libraryResponse.ok||Number(library?.code)!==200||!library?.controls) {
+    if(!libraryResponse.ok||Number(String(library?.code??"").replace(",",""))!==200||!library?.controls) {
       const providerMessage=String(library?.codestring||"Unable to read supported controls").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120);
       throw Object.assign(new Error("command_capabilities"),{stage,providerCode:library?.code??libraryResponse.status,providerMessage});
+    }
+    if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)&&["arm","disarm"].includes(action)&&Object.prototype.hasOwnProperty.call(library.controls,"arm")) {
+      command={type:"arm",value:action==="arm"?1:0,capability:"arm"};
     }
     if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)) {
       throw Object.assign(new Error("command_unsupported"),{stage:"command_unsupported",providerMessage:"This StarLine device does not advertise this command"});
@@ -625,7 +630,8 @@ export default {
     }
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0); if(env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      const fast=url.searchParams.get("confirm")==="1";
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(!fast&&env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};

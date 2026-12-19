@@ -20,7 +20,7 @@ async function liveChecks(browserType,deviceName){
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
   const origin='http://127.0.0.1:'+server.address().port;
-  let armed=false, commandCount=0;
+  let armed=false, commandCount=0, failCommand=false;
   await context.addInitScript(()=>localStorage.setItem('jetour-connect-api-key-v1','mock-test-only'));
   await context.route('**/*',async r=>{
     const url=new URL(r.request().url());
@@ -29,6 +29,7 @@ async function liveChecks(browserType,deviceName){
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'}});
     if(url.pathname==='/api/command'){
       const data=r.request().postDataJSON();assert.equal(data.action,armed?'disarm':'arm');commandCount++;
+      if(failCommand)return r.fulfill({status:502,json:{error:'StarLine command failed',stage:'command_send',providerCode:504},headers:{'Access-Control-Allow-Origin':origin}});
       return r.fulfill({json:{accepted:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
     if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning:false,alarm:false,doors:[false,false,false,false],hood:false,trunk:false},headers:{'Access-Control-Allow-Origin':origin}});
@@ -52,6 +53,13 @@ async function liveChecks(browserType,deviceName){
   armed=false;
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:20000});
   assert.equal(commandCount,2);
+  failCommand=true;
+  await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
+  await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('код 504'));
+  assert.equal(await stage.getAttribute('data-armed'),'false');
+  armed=true;
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:20000});
+  assert.equal(commandCount,3,'no resend after ambiguous command failure');
   console.log('PASS '+browserType.name()+': authenticated mock arm/disarm waits for confirmed status; no real commands');
  }finally{await browser.close()}
 }
@@ -103,7 +111,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v41-cockpit');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v42-command');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,8);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
