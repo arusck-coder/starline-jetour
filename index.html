@@ -1165,6 +1165,7 @@
 
   </style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<link rel="stylesheet" href="./assets/vehicle/scene.css">
 </head>
 <body>
 <div class="app">
@@ -1188,6 +1189,7 @@
   const defaultSettings={enabled:false,threshold:-18,duration:15};
   let settings={...defaultSettings,...JSON.parse(localStorage.getItem(storeKey)||'{}')};
   let current='Обзор', noticeTimer;
+  let engineCommandState='idle', engineCommandMessage='', engineMonitorToken=0;
   let starlineEvents=[],eventsLoaded=false,eventsLoading=false,eventsError='';
   const pageStack=[];
   const tabPages=['Обзор','Комфорт','Телеметрия','События','Ещё'];
@@ -1310,7 +1312,6 @@
         }
         if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'online'))throw new Error('Worker вернул неизвестный формат статуса');
         liveVehicle=data;
-        if(window.jetourScene)window.jetourScene.setEngineRunning(data.engineRunning===true);
         saveBatteryReading(liveVehicle);
         await syncBatteryHistory();
         localStorage.setItem(liveStoreKey,JSON.stringify(liveVehicle));
@@ -1436,18 +1437,23 @@
     const engine=liveVehicle?.engineRunning===true,armed=liveVehicle?.armed===true;
     const vehicleZones=readVehicleZones(liveVehicle,apiConnected);
     const metric=(icon,label,value)=>'<div class="lg-metric"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
-    const action=(icon,label,command,active=false)=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'"><span>'+icon+'</span><b>'+label+'</b></button>';
+    const action=(icon,label,command,active=false)=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'"'+(command==='Запуск'&&engineCommandState==='checking'?' disabled aria-busy="true"':'')+'><span>'+icon+'</span><b>'+label+'</b></button>';
     return `
       <section class="lg-home">
         <header class="lg-header">
           <div><div class="lg-brand">JETOUR <span>CONNECT</span></div><div class="lg-model">X70 PLUS · 2026</div></div>
-          <div class="lg-status"><i class="${apiConnected?'online':''}"></i>${apiConnected?'На связи':'Демо · Войти'}</div>
+          <div class="lg-status"><i class="${apiConnected?'online':''}"></i>${apiConnected?'На связи':liveVehicle?'Нет связи':'Демо · Войти'}</div>
         </header>
-        <div data-zone-bits="${vehicleZones.bits}" ${[...vehicleZones.bits].map((bit,i)=>`data-z${i}="${bit}"`).join(' ')} class="lg-car-stage ${armed?'armed':''} ${engine?'running':''}">
-          <div class="lg-car-aura"></div>
-          <div class="lg-car-status">${armed?'Под охраной':'Ожидание'} · ${engine?'Двигатель запущен':'Двигатель выключен'}</div>
-          <div class="jetour3d-wrap"><canvas id="jetour-3d" aria-label="Интерактивная 3D-модель чёрного Jetour X70 Plus 2026"></canvas><div class="jetour-view-fallback">${car}</div><div class="jetour3d-caption"><b>JETOUR X70 PLUS</b><span>2026 · BLACK EDITION · 3D VIEW</span></div><div class="jetour3d-hint">Потяните, чтобы повернуть автомобиль</div></div>
-          <button type="button" class="jetour-view-toggle" data-jetour-view aria-pressed="false">Вид сверху</button>
+        <div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
+          <div class="lg-car-status" role="status">${!apiConnected&&liveVehicle?'Последние данные · ':''}${liveVehicle?.armed===true?'Под охраной':liveVehicle?.armed===false?'Без охраны':'Охрана: нет данных'} · ${liveVehicle?.engineRunning===true?'Двигатель работает':liveVehicle?.engineRunning===false?'Двигатель выключен':'Двигатель: нет данных'}</div>
+          <div class="vehicle-render">
+            <img src="./assets/vehicle/front-quarter.png" alt="Чёрный Jetour X70 Plus, спереди ¾" width="768" height="512" draggable="false">
+            <div class="vehicle-effects" aria-hidden="true"></div><div class="vehicle-smoke" aria-hidden="true"></div><div class="vehicle-zones" aria-hidden="true"></div>
+          </div>
+          <div class="vehicle-controls">
+            <label>Ракурс<select data-static-view><option value="auto">Авто</option><option value="front-quarter">Спереди ¾</option><option value="rear-quarter">Сзади ¾</option><option value="front">Спереди</option><option value="rear">Сзади</option><option value="side">Сбоку</option><option value="top">Сверху</option></select></label>
+            <label class="vehicle-demo-control" hidden>Демо-эффект<select data-preview><option value="off">Выключен</option><option value="running">Автозапуск</option><option value="armed">Охрана</option><option value="weak">Слабый удар</option><option value="strong">Сильный удар</option></select></label>
+          </div><div class="vehicle-demo-caption" hidden>Демонстрация эффектов — команды автомобилю не отправляются.</div>
         </div>
         <p class="jetour-zone-status ${vehicleZones.open.length?'has-open-zone':''}" role="status">${vehicleZones.open.length
           ?'Открыто: '+vehicleZones.open.join(', ')
@@ -1455,9 +1461,10 @@
         <div class="lg-actions">
           ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>','Открыть','Снять',!armed)}
           ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>◉</span><b>Датчики</b></button>'}
-          ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engine?'Работает':'Запуск','Запуск',engine)}
+          ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engine?'Работает':engineCommandState==='checking'?'Ожидание':'Запуск','Запуск',engine)}
           ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
         </div>
+        ${engineCommandMessage?'<p class="vehicle-command-status" role="status">'+escapeHtml(engineCommandMessage)+'</p>':''}
         <div class="lg-stats">
           ${metric('♨','Салон',cabinTemp!==null?cabinTemp.toFixed(0)+' °C':'— °C')}
           ${metric('◉','Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}
@@ -1475,7 +1482,7 @@
           <button data-open="Карта">⌖ &nbsp; Машина на карте</button>
         </div>
         <div class="lg-foot-actions"><button data-open="События">◷ Все события</button><button data-open="Настройки">⚙ Настроить</button><button data-open="Статистика">⌁ Индикаторы</button></div>
-        ${engine?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">15:00</strong><small>До окончания прогрева</small></div></section>':''}
+        ${engine&&apiConnected?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">15:00</strong><small>До окончания прогрева</small></div></section>':''}
         <div class="lg-last-update"><i class="${apiConnected?'online':''}"></i>${escapeHtml(liveVehicle?.lastUpdate?'Обновлено '+formatTime(liveVehicle.lastUpdate):'Ожидание данных StarLine')}</div>
       </section>`;
   }
@@ -1698,6 +1705,7 @@
       await new Promise(resolve=>setTimeout(resolve,3000));
       if(token!==engineMonitorToken)return;
       const ok=await checkApi(true);
+      if(token!==engineMonitorToken)return;
       if(ok&&liveVehicle?.engineRunning===true){
         engineCommandState='idle';engineCommandMessage='';
         warmupsLoaded=false;await loadWarmups();
@@ -1713,9 +1721,9 @@
     setTimeout(()=>{if(token===engineMonitorToken){engineCommandState='idle';engineCommandMessage='';render()}},9000);
   }
   function render(){const badge=document.querySelector('.badge'),footer=document.querySelector('.footer'),demo=document.querySelector('.demo');if(demo)demo.innerHTML=apiConnected?'<strong>● STARLINE ПОДКЛЮЧЁН</strong>Данные автомобиля получены через StarLine.':'<strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.';if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 15 мин':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){
- const vehicleFrame=content.querySelector('.jetour3d-wrap');
+ const vehicleFrame=content.querySelector('.vehicle-render');
  const updatedHome=document.createElement('template');updatedHome.innerHTML=overview();
- const updatedVehicle=updatedHome.content.querySelector('.jetour3d-wrap');
+ const updatedVehicle=updatedHome.content.querySelector('.vehicle-render');
  if(vehicleFrame&&updatedVehicle)updatedVehicle.replaceWith(vehicleFrame);
  content.replaceChildren(updatedHome.content);if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();updateEngineCountdown()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();if(!outsideWeather.updatedAt||Date.now()-Date.parse(outsideWeather.updatedAt)>15*60*1000)loadOutsideWeather();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('click',e=>{
@@ -1734,7 +1742,7 @@
     }
   });
   document.addEventListener('change',e=>{if(e.target?.id==='garage-start-mileage'){const value=e.target.value.trim();if(value===''||(!Number.isFinite(Number(value))||Number(value)<0)){localStorage.removeItem(garageStartMileageKey)}else{localStorage.setItem(garageStartMileageKey,String(Math.round(Number(value))))}render();}});
-  document.addEventListener('click',e=>{if(e.target?.id==='copy-control-capabilities'){const payload={vehicle:'Jetour X70 Plus 2026',securitySystem:'StarLine S96 v2',online:liveVehicle?.online??null,engineRunning:liveVehicle?.engineRunning??null,remoteStart:liveVehicle?.remoteStart??null,controlCapabilities:Array.isArray(liveVehicle?.controlCapabilities)?liveVehicle.controlCapabilities:[]};const value=JSON.stringify(payload,null,2);const copy=async()=>{try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value)}else{const area=document.createElement('textarea');area.value=value;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('copy unavailable')}toast('Список команд скопирован. Вставь его сюда сообщением.')}catch{toast('Не удалось скопировать автоматически. Проверь разрешение на буфер обмена.')}};copy();return}const p=e.target.closest('[data-page]');if(p){setTab(p.dataset.page);return}if(e.target.closest('[data-back],#back-button')){goBack();return}const open=e.target.closest('[data-open]');if(open){setPage(open.dataset.open);return}const ch=e.target.closest('[data-chart]');if(ch){pageStack.push(current);showPage('График:'+ch.dataset.chart,false);if(ch.dataset.chart==='battery'||ch.dataset.chart==='engine'||ch.dataset.chart==='cabin')syncBatteryHistory().then(()=>{if(current==='График:'+ch.dataset.chart)render()});return}const cmd=e.target.closest('[data-command]');if(cmd){const actions={'Охрана':'arm','Снять':'disarm','Запуск':'start','Сигнал':'signal'};const action=actions[cmd.dataset.command];if(!action){toast('Эта команда пока недоступна.');return}if(!apiConnected||!liveVehicle){toast('Сначала подключите StarLine и обновите статус.');return}if(liveVehicle.online!==true){toast('По данным StarLine автомобиль сейчас офлайн.');return}if(action==='start'&&liveVehicle.engineRunning===true){toast('Двигатель уже запущен по данным StarLine.');return}const prompts={arm:'Поставить автомобиль на охрану?',disarm:'Снять автомобиль с охраны?',start:'Запустить двигатель дистанционно? Убедитесь, что автомобиль находится на открытом, хорошо проветриваемом месте.',signal:'Подать сигнал автомобилю сейчас?'};if(!window.confirm(prompts[action]))return;if(action==='start'){engineCommandState='checking';engineCommandMessage='Проверяем автомобиль перед запуском…';render()}cmd.disabled=true;fetch(workerUrl+(action==='start'?'/api/warmup/start':'/api/command'),{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify(action==='start'?{duration:15}:{action})}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.providerMessage||data.error||'Ошибка '+response.status);if(action==='start'){engineCommandMessage='Команда принята. Ожидаем подтверждение запуска от StarLine…';render();void monitorEngineStart(++engineMonitorToken)}else{if(action==='arm')window.jetourScene?.play('lock');if(action==='disarm')window.jetourScene?.play('unlock');toast('Команда принята StarLine. Анимация показана; фактическое состояние подтвердится после обновления статуса.')}}).catch(error=>{if(action==='start'){engineCommandState='idle';engineCommandMessage='';render()}toast('Не удалось отправить команду: '+error.message)}).finally(()=>{cmd.disabled=false});return}if(e.target.id==='start-warmup'){
+  document.addEventListener('click',e=>{if(e.target?.id==='copy-control-capabilities'){const payload={vehicle:'Jetour X70 Plus 2026',securitySystem:'StarLine S96 v2',online:liveVehicle?.online??null,engineRunning:liveVehicle?.engineRunning??null,remoteStart:liveVehicle?.remoteStart??null,controlCapabilities:Array.isArray(liveVehicle?.controlCapabilities)?liveVehicle.controlCapabilities:[]};const value=JSON.stringify(payload,null,2);const copy=async()=>{try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value)}else{const area=document.createElement('textarea');area.value=value;area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();const ok=document.execCommand('copy');area.remove();if(!ok)throw new Error('copy unavailable')}toast('Список команд скопирован. Вставь его сюда сообщением.')}catch{toast('Не удалось скопировать автоматически. Проверь разрешение на буфер обмена.')}};copy();return}const p=e.target.closest('[data-page]');if(p){setTab(p.dataset.page);return}if(e.target.closest('[data-back],#back-button')){goBack();return}const open=e.target.closest('[data-open]');if(open){setPage(open.dataset.open);return}const ch=e.target.closest('[data-chart]');if(ch){pageStack.push(current);showPage('График:'+ch.dataset.chart,false);if(ch.dataset.chart==='battery'||ch.dataset.chart==='engine'||ch.dataset.chart==='cabin')syncBatteryHistory().then(()=>{if(current==='График:'+ch.dataset.chart)render()});return}const cmd=e.target.closest('[data-command]');if(cmd){const actions={'Охрана':'arm','Снять':'disarm','Запуск':'start','Сигнал':'signal'};const action=actions[cmd.dataset.command];if(!action){toast('Эта команда пока недоступна.');return}if(!apiConnected||!liveVehicle){toast('Сначала подключите StarLine и обновите статус.');return}if(liveVehicle.online!==true){toast('По данным StarLine автомобиль сейчас офлайн.');return}if(action==='start'&&engineCommandState==='checking'){toast('Ожидаем подтверждение предыдущего запуска.');return}if(action==='start'&&liveVehicle.engineRunning===true){toast('Двигатель уже запущен по данным StarLine.');return}const prompts={arm:'Поставить автомобиль на охрану?',disarm:'Снять автомобиль с охраны?',start:'Запустить двигатель дистанционно? Убедитесь, что автомобиль находится на открытом, хорошо проветриваемом месте.',signal:'Подать сигнал автомобилю сейчас?'};if(!window.confirm(prompts[action]))return;if(action==='start'){engineCommandState='checking';engineCommandMessage='Проверяем автомобиль перед запуском…';render()}cmd.disabled=true;fetch(workerUrl+(action==='start'?'/api/warmup/start':'/api/command'),{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify(action==='start'?{duration:15}:{action})}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.providerMessage||data.error||'Ошибка '+response.status);if(action==='start'){engineCommandMessage='Команда принята. Ожидаем подтверждение запуска от StarLine…';render();void monitorEngineStart(++engineMonitorToken)}else{toast('Команда принята StarLine. Ожидаем подтверждение состояния.');void checkApi(true)}}).catch(error=>{if(action==='start'){engineCommandState='idle';engineCommandMessage='';render()}toast('Не удалось отправить команду: '+error.message)}).finally(()=>{cmd.disabled=false});return}if(e.target.id==='start-warmup'){
     const duration=Number(document.querySelector('#duration')?.value);
     if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}
     if(!apiConnected||!liveVehicle||liveVehicle.online!==true){toast('Нет подтверждённого подключения к автомобилю StarLine.');return}
@@ -1754,315 +1762,7 @@
 </script>
 <script>if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;window.location.reload()}});window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{}))}</script>
 
-<script type="module">
-const jetourMounted=new WeakSet();
-let showTop=false,threeModule;
-function syncJetourView(){
- const stage=document.querySelector('.lg-car-stage');
- const toggle=stage?.querySelector('[data-jetour-view]');
- if(!toggle)return;
- const fallback=stage.querySelector('.jetour3d-wrap.no-3d');
- stage.dataset.modelTop=String(showTop);
- toggle.hidden=!!fallback;
- toggle.textContent=showTop?'Вернуться к 3D':'Вид сверху';
- toggle.setAttribute('aria-pressed',String(showTop));
-}
-document.addEventListener('click',e=>{
- if(!e.target.closest?.('[data-jetour-view]'))return;
- showTop=!showTop;syncJetourView();
-});
-async function mountJetour(canvas){
- if(!canvas||jetourMounted.has(canvas))return;
- jetourMounted.add(canvas);
- try{
-  const THREE=await (threeModule??=import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js'));
-  if(!canvas.isConnected)return;
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x07111d,.035);
-  const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(6.6,4.15,8.1);camera.lookAt(0,.82,.05);
-  const topCamera=new THREE.OrthographicCamera(-1.6,1.6,3.35,-3.35,.1,60);
-  topCamera.position.set(0,10,0);topCamera.up.set(0,0,1);topCamera.lookAt(0,0,0);
-  scene.add(new THREE.HemisphereLight(0xc9e3ff,0x10151d,2.0));
-  const key=new THREE.DirectionalLight(0xf2f7ff,3.4);key.position.set(4,8,6);scene.add(key);
-  const fill=new THREE.DirectionalLight(0x6aa9ff,2.8);fill.position.set(-6,3,-4);scene.add(fill);
-  const rim=new THREE.DirectionalLight(0xffffff,1.5);rim.position.set(1,5,-7);scene.add(rim);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.5,72),new THREE.MeshBasicMaterial({color:0x12263a,transparent:true,opacity:.3}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;scene.add(floor);
-  const grid=new THREE.GridHelper(12,28,0x24415d,0x14283b);grid.position.y=-.052;scene.add(grid);
-  const car=new THREE.Group();scene.add(car);
-  const paint=new THREE.MeshPhysicalMaterial({color:0x11151c,metalness:.45,roughness:.245,clearcoat:1,clearcoatRoughness:.1});
-  const dark=new THREE.MeshStandardMaterial({color:0x080b0f,metalness:.55,roughness:.32});
-  const glass=new THREE.MeshPhysicalMaterial({color:0x101e2b,metalness:.42,roughness:.12,transparent:true,opacity:.9,clearcoat:1});
-  const chrome=new THREE.MeshStandardMaterial({color:0x9ba8b4,metalness:.96,roughness:.16});
-  const blackChrome=new THREE.MeshStandardMaterial({color:0x252d36,metalness:.82,roughness:.22});
-  const rubber=new THREE.MeshStandardMaterial({color:0x050609,roughness:.86});
-  const led=new THREE.MeshStandardMaterial({color:0xd8edff,emissive:0x8abfff,emissiveIntensity:1.8,metalness:.15,roughness:.18});
-  const tail=new THREE.MeshStandardMaterial({color:0x9e1726,emissive:0x8d0718,emissiveIntensity:.65});
-  const add=(p,g,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o};
-  const box=(p,w,h,d,m,x,y,z,rx=0,ry=0,rz=0)=>add(p,new THREE.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz);
-  const rounded=(p,w,h,d,r,m,x,y,z)=>{const sh=new THREE.Shape();sh.moveTo(-w/2+r,-h/2);sh.lineTo(w/2-r,-h/2);sh.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);sh.lineTo(w/2,h/2-r);sh.quadraticCurveTo(w/2,h/2,w/2-r,h/2);sh.lineTo(-w/2+r,h/2);sh.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);sh.lineTo(-w/2,-h/2+r);sh.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.035});g.translate(0,0,-d/2);return add(p,g,m,x,y,z)};
-  // X70 Plus: 4.724 m long, 1.900 m wide, 1.720 m high; 2.720 m wheelbase.
-  // Reference dimensions, normalized to the existing scene units (maximum shell width 2.18).
-  const loft=(rows,material,cross,subdiv=5)=>{
-    const pts=[],idx=[],cols=17;
-    const tracks=rows[0].map((_,k)=>new THREE.SplineCurve(rows.map((r,i)=>new THREE.Vector2(i,r[k]))));
-    const steps=(rows.length-1)*subdiv;
-    for(let i=0;i<=steps;i++){
-      const row=tracks.map(s=>s.getPoint(i/steps).y);
-      for(let j=0;j<cols;j++)pts.push(...cross(row,2*j/(cols-1)-1));
-    }
-    for(let i=0;i<steps;i++)for(let j=0;j<cols-1;j++){
-      const a=i*cols+j,b=a+1,c=a+cols,d=c+1;idx.push(a,c,b,b,c,d);
-    }
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
-    return add(car,g,material,0,0,0);
-  };
-  const arc=([z,w,y,drop],u)=>[w*u,y-drop*(.30*u*u+.70*Math.pow(Math.abs(u),5)),z];
-  const surface=(rows,material)=>loft(rows,material,arc);
-  const line=(points,r,material)=>add(car,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),Math.max(12,points.length*5),r,5,false),material,0,0,0);
-  paint.side=THREE.DoubleSide; glass.side=THREE.DoubleSide;
-  const body=[
-    [-2.64,.72,.83,.08],[-2.58,.95,.94,.13],[-2.36,1.04,1.035,.13],[-1.88,1.092,1.074,.12],
-    [-1.40,1.092,1.077,.13],[-.65,1.065,1.071,.12],[.2,1.07,1.080,.12],
-    [.95,1.096,1.105,.12],[1.35,1.094,1.105,.12],[1.88,1.097,1.063,.13],
-    [2.26,1.064,1.035,.115],[2.52,1.012,.981,.09],[2.63,.88,.916,.05]
-  ];
-  surface(body,paint).name='x70-plus-body';
-  for(const s of [-1,1]){
-    loft(body,paint,([z,w,y,drop],u)=>{
-      const t=(u+1)*.5;
-      const dz=Math.min(Math.abs(z-1.56),Math.abs(z+1.56));
-      const arch=dz<.51?.47*Math.sqrt(1-(dz/.51)**2):0;
-      const sill=.32+arch;
-      return [s*(w-.045*(1-t)**2-.006*Math.sin(t*Math.PI)),sill+(y-drop-sill)*t,z];
-    });
-  }
-  rounded(car,1.96,.14,4.76,.10,dark,0,.33,0);
-  rounded(car,2.025,.40,.30,.15,paint,0,.58,2.45);
-  rounded(car,2.015,.42,.29,.15,paint,0,.59,-2.46);
-  // Tapered cabin shell; painted roof has separate panoramic glass and rails.
-  const cabin=[
-    [-2.33,.91,1.025,.06],[-2.17,.86,1.16,.11],[-1.89,.83,1.415,.14],[-1.63,.842,1.635,.22],
-    [-1.42,.852,1.730,.27],[-1.08,.877,1.807,.28],[-.64,.904,1.842,.27],
-    [-.16,.911,1.845,.27],[.30,.906,1.816,.26],[.59,.897,1.773,.24],
-    [.77,.895,1.686,.24],[1.10,.955,1.408,.17],[1.43,.981,1.142,.075]
-  ];
-  surface(cabin,paint).name='x70-plus-cabin';
-  const windshield=glass.clone();windshield.transparent=false;windshield.opacity=1;
-  windshield.color.setHex(0x101a24);
-  surface([[.77,.80,1.688,.19],[.94,.822,1.551,.145],[1.12,.855,1.395,.119],[1.34,.885,1.208,.062],[1.41,.89,1.145,.052]],windshield).name='sloped-windshield';
-  surface([[-2.23,.77,1.125,.05],[-2.06,.762,1.255,.093],[-1.89,.756,1.417,.109],[-1.70,.763,1.588,.16],[-1.58,.765,1.666,.19]],windshield).name='rear-window';
-  const panorama=windshield.clone();panorama.color.setHex(0x060b12);panorama.roughness=.24;
-  surface([[-1.39,.53,1.75,.034],[-1.22,.657,1.798,.046],[-.74,.684,1.846,.045],[-.18,.690,1.852,.044],[.34,.66,1.818,.050],[.54,.56,1.784,.046]],panorama).name='panoramic-roof';
-  line([[-.65,1.811,-.50],[0,1.851,-.50],[.65,1.811,-.50]],.009,dark);
-  const satinRail=chrome.clone();satinRail.color.setHex(0x74808a);satinRail.roughness=.32;
-  for(const s of [-1,1]){
-    line([[s*.74,1.703,-1.34],[s*.749,1.771,-1.10],[s*.753,1.796,-.66],[s*.753,1.792,-.08],[s*.747,1.760,.38],[s*.73,1.713,.63]],.029,satinRail);
-    line([[s*.48,1.040,2.43],[s*.59,1.072,2.16],[s*.66,1.098,1.85],[s*.72,1.125,1.49]],.010,blackChrome);
-    line([[s*.975,.955,2.49],[s*1.038,.964,2.36],[s*1.091,.988,2.18],[s*1.066,1.003,2.01]],.030,led);
-    line([[s*.89,.902,-2.56],[s*1.005,.939,-2.49],[s*1.043,.962,-2.32]],.036,tail);
-  }
-  add(car,new THREE.SphereGeometry(1,12,8),paint,0,1.795,-1.49).scale.set(.055,.078,.115);
-  // Side window panels with dark pillars and chrome lower edge.
-  const mirrorPivots=[];
-  for(const side of [-1,1]){
-   box(car,.035,.61,1.08,glass,side*.954,1.25,.48,0,0,side*.02);
-   box(car,.035,.61,1.05,glass,side*.954,1.25,-.73,0,0,-side*.02);
-   box(car,.045,.68,.055,blackChrome,side*.975,1.23,-.12);
-   box(car,.045,.035,2.12,chrome,side*.97,.83,-.12);
-   box(car,.045,.045,1.96,blackChrome,side*1.04,.58,-.12);
-   // Folding mirrors on individual pivots.
-   const mirrorPivot=new THREE.Group();mirrorPivot.position.set(side*1.00,1.16,1.02);car.add(mirrorPivot);
-   rounded(mirrorPivot,.31,.17,.32,.06,paint,side*.15,.01,0);
-   box(mirrorPivot,.035,.045,.23,chrome,side*.29,-.01,0);
-   mirrorPivots.push({pivot:mirrorPivot,side});
-   for(const z of [.5,-.72])box(car,.035,.045,.2,chrome,side*1.105,.86,z);
-   box(car,.09,.14,2.7,dark,side*1.06,.31,-.12);
-  }
-  // Wide signature grille: dark mesh panel, multiple bright horizontal bars, central badge.
-  rounded(car,1.63,.66,.09,.17,dark,0,.63,2.62);
-  for(let i=0;i<5;i++){const y=.39+i*.115;const bar=rounded(car,1.48-i*.045,.035,.035,.016,chrome,0,y,2.665);bar.rotation.z=(i-2)*-.008}
-  // Deep diamond grille texture, kept behind the horizontal chrome signature bars.
-  for(let row=0;row<5;row++)for(let col=-5;col<=5;col++){
-   const x=col*.125+(row%2)*.055,y=.405+row*.105;
-   const cell=box(car,.052,.052,.025,blackChrome,x,y,2.652,0,0,Math.PI/4);
-   cell.scale.x=1.15;cell.scale.y=.82;
-  }
-  box(car,.28,.13,.04,blackChrome,0,.72,2.68);
-  // Raised JETOUR lettering line on the leading edge of the bonnet.
-  box(car,.68,.018,.025,chrome,0,.970,2.54);
-  // Headlamp housings and sharp LED signatures.
-  for(const side of [-1,1]){
-   const lamp=rounded(car,.59,.19,.075,.08,dark,side*.77,.91,2.55);lamp.rotation.z=side*-.12;
-   const light=box(car,.47,.045,.025,led,side*.77,.94,2.632,0,0,side*-.1);
-   box(car,.12,.32,.06,blackChrome,side*.91,.57,2.55,0,0,side*-.1);
-   for(let j=0;j<3;j++)box(car,.045,.045,.025,led,side*(.89+j*.018),.48+j*.075,2.625);
-   box(car,.38,.12,.035,tail,side*.78,.73,-2.60);
-   box(car,.48,.045,.025,tail,side*.78,.79,-2.63);
-  }
-  // Lower air intake, bumper lips and chrome corner accents.
-  rounded(car,1.28,.18,.08,.05,dark,0,.28,2.615);
-  box(car,1.62,.045,.08,blackChrome,0,.19,2.63);
-  for(const side of [-1,1]){box(car,.035,.44,.035,chrome,side*.94,.55,2.61,0,0,side*-.13);box(car,.08,.16,.05,dark,side*.98,.35,2.575)}
-  // Wheel arches, tires, multi-spoke alloys, brake discs.
-  const wheels=[];
-  for(const side of [-1,1])for(const z of [-1.56,1.56]){
-   const x=side*.98;
-   const arch=new THREE.Mesh(new THREE.TorusGeometry(.49,.055,8,36,Math.PI),dark);arch.rotation.z=Math.PI;arch.rotation.y=Math.PI/2;arch.position.set(x,.48,z);car.add(arch);
-   const wheel=add(car,new THREE.CylinderGeometry(.425,.425,.22,40),rubber,x,.46,z,0,0,Math.PI/2);wheels.push(wheel);
-   add(car,new THREE.CylinderGeometry(.31,.31,.235,32),blackChrome,x,.46,z,0,0,Math.PI/2);
-   add(car,new THREE.CylinderGeometry(.245,.245,.24,12),chrome,x,.46,z,0,0,Math.PI/2);
-   for(let k=0;k<10;k++){const a=k*Math.PI/5;const spoke=box(car,.035,.36,.035,chrome,x,.46+Math.sin(a)*.12,z+Math.cos(a)*.12);spoke.rotation.x=a}
-   add(car,new THREE.CylinderGeometry(.09,.09,.25,20),dark,x,.46,z,0,0,Math.PI/2);
-  }
-  // Car coordinates: nose +Z, driver's left +X. The alert tints the shaped panel and its window.
-  const zoneLight=new THREE.MeshBasicMaterial({color:0xff344d,transparent:true,opacity:.76,depthWrite:false});
-  const doorRed=new THREE.Color(0xe82e47), doorGlow=new THREE.Color(0xff263c), darkGlow=new THREE.Color(0x000000);
-  const polygon=points=>{const shape=new THREE.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();return shape};
-  const frontDoor=polygon([[0,.01],[.14,.045],[1.065,.044],[1.11,-.04],[1.08,-.43],[.99,-.48],[.19,-.48],[.04,-.40]]);
-  const rearDoor=polygon([[0,.043],[1.07,.024],[1.12,-.06],[1.07,-.24],[.94,-.43],[.81,-.48],[.015,-.48]]);
-  const frontWindow=polygon([[.07,.075],[.35,.49],[.99,.53],[1.045,.455],[1.045,.085]]);
-  const rearWindow=polygon([[.07,.075],[.07,.49],[.77,.46],[1.015,.30],[1.035,.068]]);
-  const doors=[];
-  function doorPiece(parent,shape,material,side,offset,depth){
-    const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
-    geometry.translate(0,0,-depth/2);geometry.rotateY(Math.PI/2);geometry.translate(side*offset,0,0);
-    const mesh=new THREE.Mesh(geometry,material);parent.add(mesh);return mesh;
-  }
-  function doorEdge(parent,shape,side,offset){
-    const geometry=new THREE.BufferGeometry().setFromPoints(shape.getPoints().map(p=>new THREE.Vector3(side*offset,p.y,-p.x)));
-    const material=new THREE.LineBasicMaterial({color:0xff677c,transparent:true,opacity:0,depthWrite:false});
-    const edge=new THREE.LineLoop(geometry,material);edge.visible=false;parent.add(edge);return edge;
-  }
-  for(const [index,name,side,front] of [[0,'front-left',1,true],[1,'front-right',-1,true],[2,'rear-left',1,false],[3,'rear-right',-1,false]]){
-    const panel=new THREE.Group();panel.name='door-'+name;panel.position.set(0,.96,front?1.13:-.025);car.add(panel);
-    const skin=paint.clone(), glazing=glass.clone();
-    const shape=front?frontDoor:rearDoor, window=front?frontWindow:rearWindow;
-    doorPiece(panel,shape,skin,side,1.106,.048);
-    doorPiece(panel,window,glazing,side,1.003,.033);
-    box(panel,.038,.033,.16,chrome,side*1.138,-.095,-.86);
-    const edges=[doorEdge(panel,shape,side,1.136),doorEdge(panel,window,side,1.025)];
-    doors.push({index,name,side,skin,glazing,edges,tint:0});
-  }
-
-  // The bonnet and liftgate follow the existing body curves, rather than floating over the model.
-  function zoneSurface(name,rows,point){
-    const material=new THREE.MeshBasicMaterial({color:0xff334d,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
-    const mesh=point?loft(rows,material,point):surface(rows,material);
-    mesh.name=name;mesh.visible=false;
-    const edgePoints=[...rows.map(r=>point?point(r,-1):arc(r,-1)),...rows.slice().reverse().map(r=>point?point(r,1):arc(r,1))];
-    const edgeMaterial=new THREE.LineBasicMaterial({color:0xff8595,transparent:true,opacity:0,depthWrite:false});
-    const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edgePoints.map(p=>new THREE.Vector3(...p))),edgeMaterial);
-    edge.visible=false;car.add(edge);
-    return {mesh,material,edge,tint:0};
-  }
-  const hoodZone=zoneSurface('zone-hood',[[1.46,.86,1.129,.091],[1.68,.874,1.11,.082],[1.89,.865,1.085,.057],[2.25,.84,1.055,.052],[2.44,.78,1.02,.051],[2.51,.73,1.002,.042]]);
-  const hatchGlass=zoneSurface('zone-trunk-glass',[[-2.23,.77,1.144,.05],[-2.06,.762,1.274,.093],[-1.89,.756,1.435,.109],[-1.70,.763,1.606,.16],[-1.58,.765,1.685,.19]]);
-  const hatchFace=zoneSurface('zone-trunk-face',[[-2.616,.727,.764,.013],[-2.652,.825,.81,.024],[-2.666,.874,.87,.032],[-2.658,.827,.931,.035],[-2.55,.744,1.008,.034],[-2.31,.733,1.122,.027]],
-    ([z,w,y,drop],u)=>[w*u,y-drop*u*u,z+.026*u*u]);
-  function tintZone(zone,open,ease){
-    zone.tint+=((open?1:0)-zone.tint)*ease;
-    zone.mesh.visible=zone.edge.visible=zone.tint>.015;
-    zone.material.opacity=zone.tint*.58;
-    zone.edge.material.opacity=zone.tint*.91;
-  }
-  const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
-  // Rear light bar and four exhaust tips, matching the owner's rear photo.
-  const rearBar=box(car,1.78,.075,.035,tail,0,.84,-2.605);
-  // Tailgate garnish, model badge and broad grey lower bumper like the reference photo.
-  box(car,1.52,.045,.045,blackChrome,0,.59,-2.595);
-  box(car,.42,.035,.025,chrome,0,.57,-2.625);
-  box(car,1.95,.19,.075,blackChrome,0,.31,-2.535);
-  box(car,1.72,.045,.055,chrome,0,.205,-2.580);
-  for(const side of [-1,1]){
-   box(car,.42,.045,.025,tail,side*.77,.34,-2.600);
-   box(car,.22,.07,.045,blackChrome,side*.99,.28,-2.570);
-  }
-  const rearBadge=box(car,.34,.045,.025,chrome,0,.63,-2.600);
-  const exhausts=[];
-  for(const x of [-.82,-.56,.56,.82]){
-   const rim=add(car,new THREE.CylinderGeometry(.105,.105,.065,24),chrome,x,.22,-2.600,Math.PI/2,0,0);
-   add(car,new THREE.CylinderGeometry(.073,.073,.068,24),rubber,x,.22,-2.640,Math.PI/2,0,0);
-   exhausts.push({x,mesh:rim});
-  }
-  // Soft blue security halo around the vehicle; hidden unless armed.
-  const haloMat=new THREE.MeshBasicMaterial({color:0x36a5ff,transparent:true,opacity:0,side:THREE.DoubleSide});
-  const halo=new THREE.Mesh(new THREE.RingGeometry(2.05,2.24,96),haloMat);halo.rotation.x=-Math.PI/2;halo.position.y=-.018;scene.add(halo);
-  const haloGlow=new THREE.PointLight(0x268dff,0,7);haloGlow.position.set(0,.15,0);scene.add(haloGlow);
-  // Lightweight translucent exhaust particles, activated only while engine is confirmed running.
-  const smokeMat=new THREE.MeshBasicMaterial({color:0xb8c8d8,transparent:true,opacity:.0,depthWrite:false});
-  const smoke=[];
-  for(let i=0;i<36;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%4)*.012,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/36,exhaust:[-.82,-.56,.56,.82][i%4]})}
-  const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:1,mirror:0,armed:false,engine:false,view:'front'};let dragging=false,lx=0,ly=0;
-  canvas.addEventListener('pointerdown',e=>{if(showTop)return;dragging=true;manualView=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
-  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
-  canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-  const sceneControl=window.jetourScene={
-   play(kind){const now=performance.now();
-    if(kind==='lock'){state.armed=true;state.engine=false;state.view='front';state.door=0;state.mirror=1;state.blinkUntil=now+1150;state.lights=0}
-    else if(kind==='unlock'){state.armed=false;state.view='front';state.door=0;state.mirror=0;state.blinkUntil=now+1150;state.lights=1}
-    else if(kind==='start'){state.engine=true;state.armed=false;state.view='rear';state.lights=1;state.blinkUntil=now+650}
-    else if(kind==='stop'){state.engine=false;state.view='front';state.lights=0}
-   },
-   setEngineRunning(running){if(running){state.engine=true;state.view='rear';state.lights=1;state.armed=false}else if(state.engine){state.engine=false;state.view='front';state.lights=0}},
-   setArmed(armed){state.armed=!!armed;if(armed){state.engine=false;state.lights=0;state.view='front'}}
-  };
-  const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const halfW=Math.max(1.6,3.35*w/h),halfH=halfW*h/w;topCamera.left=-halfW;topCamera.right=halfW;topCamera.top=halfH;topCamera.bottom=-halfH;topCamera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1),cameraZone=new THREE.Vector3();
-  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
-  let lastZoneBits=null, manualView=false;
-  function frame(){
-   if(!canvas.isConnected){
-    ro.disconnect();
-    const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);if(o.material)resources.add(o.material);});
-    resources.forEach(r=>r.dispose());renderer.dispose();
-    if(window.jetourScene===sceneControl)delete window.jetourScene;
-    return;
-   }
-   requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
-   const zones=canvas.closest('.lg-car-stage')?.dataset.zoneBits||'000000';
-   if(zones!==lastZoneBits){lastZoneBits=zones;manualView=false;}
-   const focus=zones.indexOf('1');
-   let targetCamera=state.view==='rear'?cameraRear:cameraFront;
-   if(focus>=0&&!manualView){
-    const side=focus%2===0?1:-1,z=focus<2?3.5:-3.5;
-    const angle=car.rotation.y;
-    const x=focus<4?side*9.8:5.6,baseZ=focus<4?z:focus===4?8.3:-8.3;
-    targetCamera=cameraZone.set(x*Math.cos(angle)+baseZ*Math.sin(angle),focus<4?3.5:5.6,baseZ*Math.cos(angle)-x*Math.sin(angle));
-   }
-   camera.position.lerp(targetCamera,reduce.matches?1:.07);camera.lookAt(0,.82,0);
-   car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=reduce.matches?0:Math.sin(t*1.1)*.009;
-   const zoneEase=reduce.matches?1:1-Math.exp(-dt*12);
-   doors.forEach(d=>{
-    d.tint+=((zones[d.index]==='1'?1:0)-d.tint)*zoneEase;
-    d.skin.color.copy(paint.color).lerp(doorRed,d.tint*.88);
-    d.skin.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.skin.emissiveIntensity=d.tint*.50;
-    d.glazing.color.copy(glass.color).lerp(doorRed,d.tint*.48);
-    d.glazing.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.glazing.emissiveIntensity=d.tint*.29;
-    for(const edge of d.edges){edge.visible=d.tint>.015;edge.material.opacity=d.tint*.96;}
-   });
-   tintZone(hoodZone,zones[4]==='1',zoneEase);
-   tintZone(hatchGlass,zones[5]==='1',zoneEase);
-   tintZone(hatchFace,zones[5]==='1',zoneEase);
-   // Mirrors fold inward when armed and unfold on unlock / engine start.
-   mirrorPivots.forEach(m=>{const target=state.armed?m.side*-.72:0;m.pivot.rotation.y+=(target-m.pivot.rotation.y)*.075});
-   if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
-   haloMat.opacity+=((state.armed ? .68 : 0)-haloMat.opacity)*.08;
-   if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
-   halo.rotation.z=t*.035;
-   smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.68-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
-   if(showTop){
-    const rx=car.rotation.x,ry=car.rotation.y;car.rotation.x=car.rotation.y=0;grid.visible=floor.visible=halo.visible=false;
-    renderer.render(scene,topCamera);car.rotation.x=rx;car.rotation.y=ry;grid.visible=floor.visible=halo.visible=true;
-   }else renderer.render(scene,camera);
-  }frame();
-  canvas.parentElement?.classList.add('jetour-model-ready');syncJetourView();
- }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement?.classList.add('no-3d');syncJetourView()}
-}
-const refreshJetour=()=>{syncJetourView();void mountJetour(document.getElementById('jetour-3d'))};
-new MutationObserver(records=>{if(records.some(r=>r.target===document.getElementById('content')))refreshJetour()}).observe(document.getElementById('content'),{childList:true});
-refreshJetour();
-</script>
+<script src="./assets/vehicle/scene.js" defer></script>
 </body>
 </html>
 

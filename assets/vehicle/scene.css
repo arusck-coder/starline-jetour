@@ -1,0 +1,32 @@
+/* Static, aligned vehicle artwork. Effects never change the base PNG. */
+.lg-car-stage.static-vehicle{height:auto;min-height:0;display:block;overflow:visible;padding:0 4px 8px;isolation:isolate}
+.static-vehicle .lg-car-status{position:relative;inset:auto;min-height:18px;padding:5px 8px;color:#c5d6e8;font-size:11px}
+.vehicle-render{position:relative;isolation:isolate;aspect-ratio:3/2;width:100%;max-width:480px;margin:auto}
+.vehicle-render img{width:100%;height:100%;display:block;object-fit:contain;position:relative;z-index:1;pointer-events:none;user-select:none;filter:drop-shadow(0 10px 12px #000b);transition:filter .35s}
+.static-vehicle[data-armed="true"] img{filter:drop-shadow(0 0 2px #56ff9c) drop-shadow(0 0 9px #26de8b) drop-shadow(0 10px 12px #000b)}
+.static-vehicle[data-alarm="weak"] img{animation:vehicle-alert-weak 1.65s ease-in-out infinite}
+.static-vehicle[data-alarm="strong"] img{animation:vehicle-alert-strong 1.2s ease-in-out infinite}
+@keyframes vehicle-alert-weak{0%,100%{filter:drop-shadow(0 0 2px #ffcd52) drop-shadow(0 0 5px #ffbf4088)}50%{filter:drop-shadow(0 0 4px #ffde7a) drop-shadow(0 0 15px #ffbf40)}}
+@keyframes vehicle-alert-strong{0%,100%{filter:drop-shadow(0 0 2px #ff575c) drop-shadow(0 0 6px #ff343488)}50%{filter:drop-shadow(0 0 4px #ff7b82) drop-shadow(0 0 17px #ff3434)}}
+.vehicle-effects,.vehicle-zones{position:absolute;inset:0;pointer-events:none;z-index:2}
+.vehicle-lamp{position:absolute;inset:0;opacity:0;transition:opacity .55s;filter:drop-shadow(0 0 4px #c5e9ff) drop-shadow(0 0 11px #8acbff)}
+.vehicle-lamp:before{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#f1f8ff}
+.vehicle-lamp[data-kind="rear"]{filter:drop-shadow(0 0 4px #ff3c46) drop-shadow(0 0 10px #ff374a)}
+.vehicle-lamp[data-kind="rear"]:before{background:#ff293e}
+.static-vehicle[data-engine="true"] .vehicle-lamp{opacity:.94}
+.static-vehicle[data-alarm="strong"] .vehicle-lamp{animation:vehicle-lights-alert 1.2s steps(1,end) infinite}
+@keyframes vehicle-lights-alert{0%,100%{opacity:.9}50%{opacity:0}}
+.vehicle-smoke{position:absolute;inset:0;z-index:3;pointer-events:none;display:none}
+.static-vehicle[data-engine="true"] .vehicle-smoke{display:block}
+.vehicle-puff{position:absolute;left:var(--x);top:var(--y);width:7%;aspect-ratio:1;border-radius:50%;background:radial-gradient(ellipse,#dce8f3a6 0%,#b4c6d45c 36%,transparent 71%);opacity:0;animation:vehicle-exhaust 2.45s linear infinite;animation-delay:var(--delay);filter:blur(2px)}
+@keyframes vehicle-exhaust{0%{transform:translate(-50%,-50%) scale(.25);opacity:.55}35%{opacity:.42}100%{transform:translate(calc(-50% + var(--dx)),20%) scale(2.2);opacity:0}}
+.vehicle-zone{position:absolute;background:#ff54604d;border:1px solid #ff7c89;border-radius:6px;box-shadow:0 0 8px #ff526d;opacity:.95}
+.vehicle-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 6px}
+.vehicle-controls label{font-size:11px;color:#a8bed7;flex:1;min-width:120px;display:grid;gap:4px}
+.vehicle-controls select{border:1px solid #526b87;border-radius:10px;padding:8px;color:#eef6ff;background:#15273e;width:100%;min-height:40px;font:inherit;font-size:12px}
+.vehicle-controls [hidden]{display:none}
+.vehicle-demo-caption{font-size:10px;color:#b9c9dc;padding:6px 6px 0}
+@media(max-width:650px){.lg-car-stage.static-vehicle{min-height:0!important}.vehicle-render{max-width:430px}.vehicle-controls select{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.vehicle-render img,.vehicle-lamp{transition:none!important;animation:none!important}.static-vehicle[data-alarm="strong"] img{filter:drop-shadow(0 0 7px #ff575c)}.static-vehicle[data-alarm="weak"] img{filter:drop-shadow(0 0 7px #ffcd52)}.static-vehicle[data-alarm="strong"] .vehicle-lamp{opacity:.9}.vehicle-puff{animation:none;opacity:.3;transform:translate(-50%,-50%) scale(.8)}}
+.vehicle-command-status{margin:0 6px 10px;padding:8px 10px;border:1px solid #536e8b;border-radius:10px;color:#c5d6e8;font-size:12px}
+.lg-action:disabled{opacity:.65;cursor:wait}

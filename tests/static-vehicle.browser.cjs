@@ -1,0 +1,68 @@
+/* Requires playwright. Run against a local copy, never against a real car. */
+const {chromium,webkit,devices}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const http=require('node:http');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
+let serverOffline=false;
+const server=http.createServer((req,res)=>{
+ if(serverOffline){req.socket.destroy();return}
+ const url=new URL(req.url,'http://localhost');
+ const pathname=url.pathname.replace(/^\/starline-jetour\/?/,'/');
+ const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+ res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});fs.createReadStream(file).pipe(res);
+});
+async function check(browserType,deviceName){
+ const browser=await browserType.launch({headless:true});
+ try {
+  const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
+  const origin='http://127.0.0.1:'+server.address().port;
+  await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(String(e)));
+  const url=origin+'/starline-jetour/?source=homescreen';
+  await page.goto(url);await page.locator('.static-vehicle').waitFor();
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  // A new worker may trigger a reload; start from a controlled document.
+  await page.goto(url);await page.locator('.static-vehicle').waitFor();
+  const stage=page.locator('.static-vehicle'),img=page.locator('.vehicle-render img');
+  const attr=name=>stage.getAttribute('data-'+name);
+  assert.equal(await attr('demo'),'true');
+  for(const view of ['front-quarter','rear-quarter','front','rear','side','top']){
+    await page.locator('[data-static-view]').selectOption(view);
+    assert.ok((await img.getAttribute('src')).endsWith(view+'.png'));await img.evaluate(i=>i.decode());
+    assert.equal(await img.evaluate(i=>i.naturalWidth),768);
+  }
+  await page.locator('[data-static-view]').selectOption('auto');
+  await page.locator('[data-preview]').selectOption('running');
+  assert.equal(await attr('engine'),'true');assert.ok((await img.getAttribute('src')).endsWith('rear-quarter.png'));
+  assert.ok(await page.locator('.vehicle-puff').count()>0);await page.locator('.vehicle-smoke').waitFor({state:'visible'});
+  await page.waitForTimeout(700);assert.ok(Number(await page.locator('.vehicle-lamp').first().evaluate(e=>getComputedStyle(e).opacity))>.5);
+  for(const [mode,key,val] of [['armed','armed','true'],['weak','alarm','weak'],['strong','alarm','strong'],['off','engine','false']]){
+    await page.locator('[data-preview]').selectOption(mode);assert.equal(await attr(key),val);
+  }
+  await page.locator('[data-static-view]').selectOption('front-quarter');
+  await img.evaluate(i=>i.decode());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v40-static');return (await c.keys()).map(x=>x.url)});
+  assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,8);
+  // Chromium supports browser-context offline emulation. In headless WebKit the
+  // same setting can abort a navigation before the active service worker runs.
+  // Disconnect the local origin instead, so the SW must handle a real failed fetch.
+  if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
+  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
+  await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
+  assert.deepEqual(errors,[]);
+  console.log('PASS '+browserType.name()+': mobile layout, six PNGs, five states, animation, offline PWA');
+ }finally{serverOffline=false;await browser.close()}
+}
+server.listen(0,'127.0.0.1',async()=>{
+ try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');}
+ catch(e){console.error(e);process.exitCode=1}
+ finally{server.close()}
+});
