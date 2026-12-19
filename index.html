@@ -2008,7 +2008,7 @@ const mounted=new WeakSet();
    box(pivot,.055,.48,.91,paint,side*.035,0,.45);
    box(pivot,.025,.045,.17,chrome,side*.07,.13,.45);
    const light=box(pivot,.036,.41,.76,zoneLight,side*.075,0,.43);light.visible=false;
-   const index=(z>0?0:2)+(side<0?0:1);
+   const index=(z>0?0:2)+(side>0?0:1);
    doors.push({pivot,side,light,index});
   }
   const hoodAlert=box(car,1.58,.075,.82,zoneLight,0,1.12,1.67);hoodAlert.visible=false;
