@@ -1478,14 +1478,18 @@
       const open=i<4?demoVehicle.doors[i]:demoVehicle[i===4?'hood':'trunk'];
       return '<button type="button" data-demo-zone="'+i+'" aria-pressed="'+open+'">'+label+'</button>';
     }).join('');
-    return '<section class="jc-zones jc-demo-controls"><h2>Стенд · управление макетом</h2><p>Команды и статусы ниже имитируются. Автомобиль не подключён.</p>'+
-      '<div class="jc-zone-grid">'+buttons+'<button type="button" data-demo-scenario="stop">Заглушить макет</button>'+
-      '<button type="button" data-demo-scenario="warning" aria-pressed="'+(demoVehicle.alarmSeverity==='warning')+'">Слабый удар</button>'+
-      '<button type="button" data-demo-scenario="alarm" aria-pressed="'+(demoVehicle.alarmSeverity==='alarm')+'">Сильный удар</button>'+
-      '<button type="button" data-demo-scenario="clear-alarm">Сбросить тревогу</button></div>'+
+    return '<section class="jc-zones jc-demo-controls jc-demo-quick"><h2>Двери и обогревы</h2><p>Только демо · без связи с машиной</p>'+
+      '<div class="jc-zone-grid">'+buttons+'</div>'+
       '<h2>Обогревы · имитация</h2><div class="jc-zone-grid">'+
       [['seat','Сиденья'],['windshield','Лобовое стекло'],['mirrors','Боковые зеркала']].map(([key,label])=>
         '<button type="button" data-demo-heat="'+key+'" aria-pressed="'+demoHeat[key]+'">'+label+(demoHeat[key]?' · вкл.':' · выкл.')+'</button>').join('')+'</div></section>';
+  }
+  function demoScenarios(){
+    return '<section class="jc-demo-controls"><div class="jc-zone-grid">'+
+      '<button type="button" data-demo-scenario="stop">Заглушить макет</button>'+
+      '<button type="button" data-demo-scenario="warning" aria-pressed="'+(demoVehicle.alarmSeverity==='warning')+'">Слабый удар</button>'+
+      '<button type="button" data-demo-scenario="alarm" aria-pressed="'+(demoVehicle.alarmSeverity==='alarm')+'">Сильный удар</button>'+
+      '<button type="button" data-demo-scenario="clear-alarm">Сбросить тревогу</button></div></section>';
   }
   function demoOverlay(){
     if(!demoSheet)return '';
@@ -1581,6 +1585,7 @@
         ${homeMode!=='key'?actions:''}
         <div class="jc-command-note" role="status" ${commandMessage?'':'hidden'}>${escapeHtml((demoMode?'Имитация: ':'')+commandMessage)}</div>
         ${timer}
+        ${demoMode?demoControls():''}
         ${zoneBits.includes('1')?securityZones(online,alarm):''}
         <div class="lg-stats">
           ${metric(icon('<path d="M7 3h7v18H5V3h2zM14 8h2l3 3v7a2 2 0 0 1-4 0v-3M7 6h5v5H7z"/>'),'Топливо',fuelText)}
@@ -1600,7 +1605,7 @@
         </div>
         <div class="lg-foot-actions"><button data-open="События">Все события</button><button data-open="Настройки">Настройки</button><button data-open="Статистика">Графики</button></div>
         <div class="lg-last-update"><i class="${online?'online':''}"></i>${demoMode?'Тестовые показания · автомобиль не подключён':liveVehicle?.lastUpdate?'Данные StarLine: '+escapeHtml(formatTime(liveVehicle.lastUpdate)):'Ожидание данных StarLine'}${!online&&liveVehicle?' · не подтверждены сейчас':''}</div>
-        ${demoMode?`<details class="jc-demo-drawer"><summary>Тестовые сценарии</summary>${demoControls()}</details>${demoOverlay()}`:''}
+        ${demoMode?`<details class="jc-demo-drawer"><summary>Тестовые сценарии</summary>${demoScenarios()}</details>${demoOverlay()}`:''}
       </section>`;
   }
   function securitySummary(){
@@ -2294,6 +2299,8 @@ const mounted=new WeakSet();
 .jc-zones{margin-top:9px;padding:11px;border:1px solid #8fb7eb30;border-radius:18px;background:linear-gradient(145deg,#172e4a,#101e32)}
 .jc-zone-mark{fill:#ff405e;stroke:#ff98a6;stroke-width:3;opacity:0;transition:opacity .2s}
 .jc-key-car[data-z0="1"] .z0,.jc-key-car[data-z1="1"] .z1,.jc-key-car[data-z2="1"] .z2,.jc-key-car[data-z3="1"] .z3,.jc-key-car[data-z4="1"] .z4,.jc-key-car[data-z5="1"] .z5{opacity:.85}
+.jc-demo-quick .jc-zone-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jc-demo-quick button{padding:4px 3px;line-height:1.15}
 .jc-demo-controls{margin:8px 0}.jc-demo-controls p{margin:2px 0 8px;color:#bbd1ec;font-size:11px}
 .jc-demo-controls h2:not(:first-child){margin-top:11px}
 .jc-demo-controls button{min-height:44px;background:#183754;color:#e4f0ff;border:1px solid #718fb650;border-radius:10px;font-size:12px}
