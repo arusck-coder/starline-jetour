@@ -109,6 +109,18 @@ async function check(browserType,deviceName){
  const browser=await browserType.launch({headless:true});
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
+  // WebKit with an active service worker does not reliably route a cross-origin
+  // mocked fetch. Stub only the weather transport before page scripts run.
+  await context.addInitScript(()=>{
+    const realFetch=window.fetch.bind(window);
+    window.fetch=(input,init)=>{
+      if(new URL(typeof input==='string'?input:input.url,location.href).hostname==='api.open-meteo.com'){
+        if(sessionStorage.getItem('mock-weather-unavailable')==='1')return Promise.reject(new TypeError('weather unavailable'));
+        return Promise.resolve(new Response(JSON.stringify({current:{temperature_2m:-16.5,weather_code:0}}),{status:200,headers:{'Content-Type':'application/json'}}));
+      }
+      return realFetch(input,init);
+    };
+  });
   const origin='http://127.0.0.1:'+server.address().port;
   await context.route('**/*',r=>{const url=new URL(r.request().url());if(url.origin===origin)return r.continue();if(url.hostname==='api.open-meteo.com')return r.fulfill({json:{current:{temperature_2m:-16.5,weather_code:0}},headers:{'Access-Control-Allow-Origin':origin}});return r.abort()});
   const page=await context.newPage(),errors=[];
@@ -216,9 +228,11 @@ async function check(browserType,deviceName){
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
   // Disconnect the local origin instead, so the SW must handle a real failed fetch.
+  await page.evaluate(()=>sessionStorage.setItem('mock-weather-unavailable','1'));
   if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
   await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
+  assert.equal(await page.locator('.home-weather-value strong').innerText(),'—°');
   assert.deepEqual(errors,[]);
   console.log('PASS '+browserType.name()+': mobile layout, six PNGs, five states, animation, offline PWA');
  }finally{serverOffline=false;await browser.close()}
