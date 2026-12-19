@@ -1102,6 +1102,67 @@
       .bottom-nav{border-radius:20px 20px 0 0}
     }
 
+  
+    /* iOS Liquid Glass reference layout — screen geometry and control language */
+    .lg-home{width:min(100%,520px);margin:0 auto;padding:7px 3px 18px;color:#f5f8ff}
+    .lg-header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 4px}
+    .lg-brand{font-size:21px;font-weight:850;letter-spacing:-.7px}.lg-brand span{color:#8ed2ff}
+    .lg-model{font-size:10px;letter-spacing:.13em;color:#9eb3d2;margin-top:3px}
+    .lg-status{font-size:10px;color:#b8c9e2;border:1px solid rgba(133,180,244,.24);background:rgba(22,48,88,.58);padding:7px 10px;border-radius:20px;backdrop-filter:blur(16px)}
+    .lg-status i,.lg-last-update i{display:inline-block;width:6px;height:6px;background:#d7a866;border-radius:50%;margin-right:5px}.lg-status i.online,.lg-last-update i.online{background:#68dca4;box-shadow:0 0 8px #68dca4}
+    .lg-car-stage{height:clamp(190px,52vw,275px);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:2px 0 0;border-radius:22px}
+    .lg-car-aura{position:absolute;width:90%;height:65%;bottom:3%;background:radial-gradient(ellipse,rgba(65,132,226,.34),transparent 68%);filter:blur(18px);transition:.3s}
+    .lg-car-stage.armed .lg-car-aura{background:radial-gradient(ellipse,rgba(47,131,255,.52),transparent 68%);animation:lg-aura 2.8s ease-in-out infinite}
+    @keyframes lg-aura{50%{opacity:.55;transform:scale(1.05)}}
+    .lg-car-image{position:relative;width:100%;height:88%;object-fit:contain;filter:drop-shadow(0 20px 20px #000b);z-index:1}
+    .lg-car-status{position:absolute;top:10px;left:11px;z-index:2;color:#b8c9e2;font-size:10px;letter-spacing:.02em}
+    .lg-car-stage.running .lg-car-image{filter:drop-shadow(0 0 12px #80caff77) drop-shadow(0 20px 20px #000b)}
+    .lg-car-dots{position:absolute;bottom:3px;display:flex;gap:6px;z-index:2}.lg-car-dots i{width:5px;height:5px;border-radius:50%;background:#62738e}.lg-car-dots i.selected{width:16px;border-radius:8px;background:#8fd2ff}
+    .lg-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:12px 2px 9px}
+    .lg-action{min-width:0;border:1px solid rgba(129,173,231,.2);border-radius:17px;background:linear-gradient(145deg,rgba(35,62,104,.82),rgba(12,28,58,.92));padding:10px 3px 9px;color:#c9d8ed;display:grid;justify-items:center;gap:5px;box-shadow:inset 0 1px 0 #ffffff12;transition:.18s}
+    .lg-action span{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:rgba(96,140,202,.15);border:1px solid rgba(149,190,245,.25);font-size:18px}
+    .lg-action svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+    .lg-action b{font-size:10px;font-weight:550;white-space:nowrap}.lg-action.is-active{color:#9ed8ff;border-color:#5baef4}
+    .lg-action.is-active span{background:linear-gradient(145deg,#66bfff,#2d7fd2);color:#06162e;border:0;box-shadow:0 4px 16px #399ce966}
+    .lg-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 2px 10px}
+    .lg-metric{min-width:0;padding:9px 5px 8px;border:1px solid rgba(123,163,220,.19);border-radius:13px;background:linear-gradient(145deg,rgba(25,49,88,.78),rgba(11,26,54,.88));display:grid;grid-template-columns:17px 1fr;align-items:center;column-gap:4px}
+    .lg-metric span{font-size:13px;color:#8dcfff}.lg-metric small{font-size:9px;color:#8fa6c9;white-space:nowrap}.lg-metric b{grid-column:1/-1;font-size:15px;margin-top:4px;white-space:nowrap}
+    .lg-comfort-card{width:100%;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(128,173,235,.25);border-radius:16px;background:linear-gradient(120deg,rgba(26,52,93,.86),rgba(10,25,52,.92));color:#eff7ff;text-align:left;box-shadow:inset 0 1px 0 #ffffff12}
+    .lg-comfort-symbol{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(86,153,227,.2);color:#91d2ff;font-size:18px}
+    .lg-comfort-copy{display:grid;gap:2px;flex:1}.lg-comfort-copy b{font-size:12px}.lg-comfort-copy small{font-size:9px;color:#91a9cd}.lg-temp-mini{font-size:17px}.lg-comfort-arrow{font-size:23px;color:#7da9d6}
+    .lg-shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.lg-shortcuts button,.lg-foot-actions button{background:rgba(17,37,71,.75);border:1px solid rgba(122,164,221,.2);color:#b9cce8;border-radius:12px;padding:10px 6px;font-size:10px}
+    .lg-foot-actions{display:flex;justify-content:space-around;gap:5px;margin-top:9px}.lg-foot-actions button{background:transparent;border:0;padding:7px 3px}
+    .lg-last-update{text-align:center;color:#7189ad;font-size:9px;padding-top:12px}
+    .lg-comfort-page{width:min(100%,520px);margin:0 auto;padding:9px 12px 22px;border:1px solid rgba(128,177,238,.24);border-radius:26px;background:linear-gradient(180deg,rgba(20,43,82,.94),rgba(5,16,37,.98));box-shadow:0 20px 60px #0008,inset 0 1px 0 #ffffff18;overflow:hidden}
+    .lg-sheet-grabber{width:34px;height:4px;border-radius:5px;background:#8096b7;margin:0 auto 13px}
+    .lg-comfort-header{display:grid;grid-template-columns:38px 1fr 34px;align-items:center;gap:8px;text-align:center}.lg-comfort-header b{display:block;font-size:14px}.lg-comfort-header small{display:block;font-size:9px;color:#91a9cb;margin-top:4px}
+    .lg-round-close,.lg-round-info{width:32px;height:32px;border-radius:50%;border:1px solid rgba(138,177,230,.22);background:rgba(63,96,145,.24);color:#c6d9f4;font-size:19px}.lg-round-info{font-size:14px}
+    .lg-climate-pills{display:flex;justify-content:center;gap:8px;margin:15px 0 7px}.lg-climate-pills span{padding:5px 11px;border-radius:20px;background:rgba(83,126,185,.24);border:1px solid rgba(150,189,239,.22);font-size:10px;color:#c8dcf8}
+    .lg-cabin{position:relative;padding:12px 14px 14px;border-radius:20px;background:linear-gradient(180deg,#0d1d38,#09152a 62%,#071226);overflow:hidden;border:1px solid rgba(123,169,231,.2)}
+    .lg-cabin:before{content:"";position:absolute;inset:30px 4% 5%;background:radial-gradient(ellipse,rgba(70,128,201,.24),transparent 68%);pointer-events:none}
+    .lg-dashboard-strip{height:24px;display:flex;align-items:center;justify-content:space-between;color:#8099bd;font-size:8px;letter-spacing:.13em;position:relative}
+    .lg-dashboard-strip i{height:2px;flex:1;margin:0 12px;background:linear-gradient(90deg,transparent,#6e9bcf,transparent)}
+    .lg-seat-layout{position:relative;display:grid;gap:9px;padding:6px 0}
+    .lg-seat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .lg-seat-control{min-height:92px;border:1px solid rgba(142,180,231,.22);border-radius:17px;background:linear-gradient(145deg,#243d60,#101f39);color:#c5d8f2;display:grid;justify-items:center;align-content:center;gap:4px;box-shadow:inset 0 1px 0 #ffffff12}
+    .lg-seat-control span{width:35px;height:35px;border-radius:12px;background:#38577e;display:grid;place-items:center;font-size:20px;color:#a8d7ff}
+    .lg-seat-control b{font-size:10px;font-weight:550}.lg-seat-control i{font-style:normal;font-size:8px;color:#7f9abb}
+    .lg-seat-control.active{border-color:#64baff;background:linear-gradient(145deg,#28558a,#122c50);color:#eff8ff}.lg-seat-control.active span{background:linear-gradient(145deg,#78ceff,#327ec8);color:#06172f;box-shadow:0 0 16px #4ba9ff55}
+    .lg-console{margin-top:5px;border-radius:14px;padding:9px 12px;background:linear-gradient(145deg,#172e4d,#0c1a32);border:1px solid rgba(132,172,226,.2)}
+    .lg-console-screen{display:flex;justify-content:space-between;font-size:9px;color:#93afd3}.lg-console-screen b{color:#8fd0ff}
+    .lg-console-buttons{display:flex;justify-content:space-around;padding-top:8px;color:#b6cce9;font-size:10px}
+    .lg-temperature-panel{margin-top:12px;border-radius:18px;padding:13px 14px;background:linear-gradient(145deg,rgba(35,62,103,.85),rgba(12,27,55,.94));border:1px solid rgba(138,180,237,.25)}
+    .lg-temperature-head{display:flex;align-items:center;justify-content:space-between}.lg-temperature-head b{display:block;font-size:11px}.lg-temperature-head small{display:block;font-size:9px;color:#91a9c8;margin-top:3px}
+    .lg-temperature-adjust{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;gap:12px;margin-top:8px}
+    .lg-temperature-adjust button{height:36px;border-radius:50%;border:1px solid rgba(146,185,235,.25);background:#263e60;color:#d9ecff;font-size:19px}
+    .lg-temperature-adjust strong{text-align:center;font-size:28px;font-weight:550}
+    .lg-mode-row{display:flex;justify-content:center;gap:8px;margin-top:10px}.lg-mode-row button{border:1px solid rgba(132,174,230,.24);background:rgba(9,24,49,.7);border-radius:20px;padding:6px 18px;color:#9cb4d5;font-size:9px}.lg-mode-row button.selected{background:#3989d4;color:#fff;border-color:#70c4ff}
+    .lg-comfort-caption{text-align:center;color:#8ba5c8;font-size:9px;padding:10px 0 7px}
+    .lg-comfort-submit{width:100%;padding:12px;border:1px solid #8ad1ff;border-radius:22px;background:linear-gradient(135deg,#83d4ff,#368ee0);color:#07162e;font-weight:750;font-size:11px;box-shadow:0 7px 22px #328fe044}
+    .lg-comfort-warning{font-size:9px;line-height:1.5;color:#8298b8;margin:9px 4px 0;text-align:center}
+    @media(min-width:700px){.lg-home{max-width:500px}.lg-comfort-page{max-width:500px}}
+    @media(max-width:650px){.main{padding:calc(10px + env(safe-area-inset-top)) 10px calc(78px + env(safe-area-inset-bottom))}.top{display:none}.lg-home{padding-top:2px}.lg-car-stage{height:clamp(185px,56vw,245px)}.lg-actions{gap:6px}.lg-action{padding:8px 2px}.lg-action span{width:34px;height:34px}.lg-stats{gap:4px}.lg-metric{padding:8px 3px}.lg-metric b{font-size:13px}.lg-comfort-page{border-radius:24px;padding:9px 10px 18px}.lg-seat-control{min-height:85px}}
+
   </style>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
@@ -1374,33 +1435,52 @@
   function overview(){
     const batteryValue=numericReading(liveVehicle?.battery);
     const engineTemp=numericReading(liveVehicle?.engineTemperature);
+    const cabinTemp=numericReading(liveVehicle?.cabinTemperature);
     const fuelPercentRaw=numericReading(liveVehicle?.fuelPercent);
     const fuelPercent=fuelPercentRaw!==null&&fuelPercentRaw>=0&&fuelPercentRaw<=100?Math.round(fuelPercentRaw):null;
     const fuelLiters=numericReading(liveVehicle?.fuelLiters);
     const liters=fuelLiters!==null&&fuelLiters>=0?fuelLiters:fuelPercent!==null?57*fuelPercent/100:null;
     const rangeValue=numericReading(liveVehicle?.range??liveVehicle?.remainingRange??liveVehicle?.fuelRange);
-    const rangeText=rangeValue!==null&&rangeValue>=0?Math.round(rangeValue).toLocaleString('ru-RU')+' км':'— км';
-    const fuelText=liters===null?'—':liters.toLocaleString('ru-RU',{maximumFractionDigits:1})+' л';
-    const engine=liveVehicle?.engineRunning===true;
-    const armed=liveVehicle?.armed===true;
-    const doors=liveVehicle?.doors;
-    const doorOpen=Array.isArray(doors)?doors.some(Boolean):doors===true;
-    const carStatus=armed?'Охрана включена':liveVehicle?.armed===false?'Открыт':'Ожидание StarLine';
-    const metric=(icon,label,value)=>'<div class="hero-metric"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
-    const action=(icon,label,command)=>'<button type="button" data-command="'+command+'"><span>'+icon+'</span><b>'+label+'</b></button>';
+    const engine=liveVehicle?.engineRunning===true,armed=liveVehicle?.armed===true;
+    const metric=(icon,label,value)=>'<div class="lg-metric"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
+    const action=(icon,label,command,active=false)=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'"><span>'+icon+'</span><b>'+label+'</b></button>';
     return `
-      <section class="dashboard-screen jetour-home">
-        <div class="jetour-brandbar"><div class="jetour-mountain"></div><div class="jetour-wordmark">JETOUR</div><div class="jetour-subtitle">X70 PLUS · 2026</div><div class="jetour-live"><i class="${apiConnected?'is-online':''}"></i>${apiConnected?'На связи':'Нет связи'}</div><div class="jetour-security ${armed?'is-armed':''}">♙ &nbsp;${escapeHtml(carStatus)}</div></div>
-        <div class="jetour-hero">
-          <div class="jetour-left-metrics">${metric('▣','Аккумулятор',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}${metric('♨','Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}${metric('↗','Пробег',numericReading(liveVehicle?.mileage)!==null?Math.round(numericReading(liveVehicle.mileage)).toLocaleString('ru-RU')+' км':'— км')}</div>
-          <div class="dashboard-car ${engine?'engine-running':'engine-stopped'} ${armed?'vehicle-armed':''}"><div class="car-glow"></div><div class="car-energy-lines" aria-hidden="true"></div>${car}<div class="vehicle-lights" aria-hidden="true"><i class="front-lights"></i><i class="rear-lights"></i></div></div>
-          <div class="jetour-right-actions">${action('♙','Охрана','Охрана')}${action('♧','Снять','Снять')}${action('⏻',engine?'Запущен':'Запуск','Запуск')}${action('◉','Сигнал','Сигнал')}</div>
+      <section class="lg-home">
+        <header class="lg-header">
+          <div><div class="lg-brand">JETOUR <span>CONNECT</span></div><div class="lg-model">X70 PLUS · 2026</div></div>
+          <div class="lg-status"><i class="${apiConnected?'online':''}"></i>${apiConnected?'На связи':'Демо · Войти'}</div>
+        </header>
+        <div class="lg-car-stage ${armed?'armed':''} ${engine?'running':''}">
+          <div class="lg-car-aura"></div>
+          <div class="lg-car-status">${armed?'Под охраной':'Ожидание'} · ${engine?'Двигатель запущен':'Двигатель выключен'}</div>
+          <img class="lg-car-image" src="./assets/jetour-cover.png" alt="Jetour X70 Plus">
+          <div class="lg-car-dots"><i class="selected"></i><i></i><i></i><i></i></div>
         </div>
+        <div class="lg-actions">
+          ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>','Открыть','Снять',!armed)}
+          ${action('<svg viewBox="0 0 24 24"><path d="M12 3v18M8 7l4-4 4 4M5 14a7 7 0 1 0 14 0"/></svg>','Датчики','Сигнал')}
+          ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engine?'Работает':'Запуск','Запуск',engine)}
+          ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
+        </div>
+        <div class="lg-stats">
+          ${metric('♨','Салон',cabinTemp!==null?cabinTemp.toFixed(0)+' °C':'— °C')}
+          ${metric('◉','Двигатель',engineTemp!==null?engineTemp.toFixed(0)+' °C':'— °C')}
+          ${metric('ϟ','АКБ',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}
+          ${metric('⛽','Топливо',liters!==null?liters.toFixed(0)+' л':'— л')}
+        </div>
+        <button class="lg-comfort-card" data-open="Комфорт">
+          <span class="lg-comfort-symbol">❄</span>
+          <span class="lg-comfort-copy"><b>Умный комфорт</b><small>Задано в салоне</small></span>
+          <span class="lg-temp-mini"><b>${comfortSettings.temperature}°</b></span>
+          <span class="lg-comfort-arrow">›</span>
+        </button>
+        <div class="lg-shortcuts">
+          <button data-open="Прогревы">♨ &nbsp; Прогрев двигателя</button>
+          <button data-open="Карта">⌖ &nbsp; Машина на карте</button>
+        </div>
+        <div class="lg-foot-actions"><button data-open="События">◷ Все события</button><button data-open="Настройки">⚙ Настроить</button><button data-open="Статистика">⌁ Индикаторы</button></div>
         ${engine?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">15:00</strong><small>До окончания прогрева</small></div></section>':''}
-        <button class="jetour-comfort-entry" data-open="Комфорт"><span class="comfort-entry-icon">❄</span><span><b>Климат и комфорт</b><small>${comfortSettings.temperature} °C · ${comfortSettings.mode==='auto'?'AUTO':'Ручной режим'}</small></span><strong>›</strong></button>
-        <div class="jetour-quick-comfort">${[['seat','Сиденья','♨'],['steering','Руль','◉'],['windshield','Стёкла','▱'],['mirrors','Зеркала','◇']].map(([key,label,icon])=>'<button class="'+(comfortSettings[key]?'is-selected':'')+'" data-comfort-action="'+key+'"><span>'+icon+'</span><b>'+label+'</b></button>').join('')}</div>
-        <section class="dashboard-fuel-range jetour-fuel-card"><div class="fuel-range-cell"><span class="fuel-range-icon">⛽</span><div><small>ТОПЛИВО</small><strong>${fuelText} / 57 л</strong><div class="fuel-range-track"><i style="width:${liters!==null?Math.min(100,liters/57*100):0}%"></i></div></div></div><div class="fuel-range-cell"><span class="fuel-range-icon">⌁</span><div><small>ЗАПАС ХОДА</small><strong>${rangeText}</strong><small>${rangeValue!==null?'По данным StarLine':'Нет данных от StarLine'}</small></div></div></section>
-        <div class="jetour-home-footer"><span class="${apiConnected?'online':''}"></span>${escapeHtml(liveVehicle?.lastUpdate?'StarLine · обновлено '+formatTime(liveVehicle.lastUpdate):'Ожидание данных StarLine')}</div>
+        <div class="lg-last-update"><i class="${apiConnected?'online':''}"></i>${escapeHtml(liveVehicle?.lastUpdate?'Обновлено '+formatTime(liveVehicle.lastUpdate):'Ожидание данных StarLine')}</div>
       </section>`;
   }
   function securitySummary(){
@@ -1449,18 +1529,35 @@
   function saveComfortSettings(){localStorage.setItem(comfortSettingsKey,JSON.stringify(comfortSettings))}
   function comfortPage(){
     const items=comfortItems();
-    const controls=[['seat','Подогрев сидений'],['mirrors','Обогрев зеркал'],['windshield','Обогрев лобового стекла'],['steering','Подогрев руля']];
-    return `<div class="screen-grid" style="grid-template-columns:1fr"><section class="screen-card">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px"><button class="secondary" data-back aria-label="Назад">←</button><div><h2 style="margin:0">Умный комфорт</h2><p class="muted" style="margin:4px 0 0">Климат и обогревы Jetour X70 Plus</p></div></div>
-      <div class="comfort-climate">
-        <div class="comfort-climate-head"><div><b>Температура в салоне</b><small>Желаемая температура</small></div><div style="display:flex;align-items:center;gap:9px"><span class="comfort-auto-label">AUTO</span><button class="comfort-switch ${comfortSettings.enabled?'active':''}" data-comfort-action="toggle-climate" aria-label="Включить или выключить режим AUTO"><i></i></button></div></div>
-        <div class="comfort-temperature"><button class="comfort-temp-button" data-comfort-action="temp-down" aria-label="Уменьшить температуру">−</button><div class="comfort-temp-value">${comfortSettings.temperature}°<small>ЦЕЛЕВАЯ ТЕМПЕРАТУРА</small></div><button class="comfort-temp-button" data-comfort-action="temp-up" aria-label="Увеличить температуру">+</button></div>
-        <p class="comfort-climate-hint">Установите желаемую температуру и включите или выключите автоматический режим климат-контроля.</p>
+    const itemButton=(key,title,icon)=>'<button class="lg-seat-control '+(comfortSettings[key]?'active':'')+'" data-comfort-action="toggle-'+key+'"><span>'+icon+'</span><b>'+title+'</b><i>'+(comfortSettings[key]?'ВКЛ':'ВЫКЛ')+'</i></button>';
+    return `<section class="lg-comfort-page">
+      <div class="lg-sheet-grabber"></div>
+      <header class="lg-comfort-header"><button class="lg-round-close" data-back>×</button><div><b>Умный комфорт</b><small>Температура в салоне и подогрев перед поездкой</small></div><button class="lg-round-info" type="button" title="О возможностях StarLine">ⓘ</button></header>
+      <div class="lg-climate-pills"><span>❄ ${liveVehicle?.outsideTemperature??'—'}°C</span><span>♨ ${numericReading(liveVehicle?.cabinTemperature)!==null?Math.round(numericReading(liveVehicle.cabinTemperature)):'—'}°C</span></div>
+      <div class="lg-cabin">
+        <div class="lg-cabin-glow"></div>
+        <div class="lg-dashboard-strip"><span>JETOUR</span><i></i><span>DUAL CLIMATE</span></div>
+        <div class="lg-seat-layout">
+          <div class="lg-seat-row">
+            ${itemButton('seat','Сиденье водителя','♨')}
+            ${itemButton('steering','Подогрев руля','◉')}
+          </div>
+          <div class="lg-seat-row">
+            ${itemButton('mirrors','Зеркала','◇')}
+            ${itemButton('windshield','Стекло','▱')}
+          </div>
+        </div>
+        <div class="lg-console"><div class="lg-console-screen"><span>CLIMATE</span><b>${comfortSettings.mode==='auto'?'AUTO':'MANUAL'}</b></div><div class="lg-console-buttons"><i>◀</i><b>AC</b><i>❄</i><i>▶</i></div></div>
       </div>
-      <h3 style="font-size:16px;margin:20px 0 11px">Обогревы</h3>
-      <div class="comfort-page-grid">${items.map(item=>`<div class="comfort-page-item"><span class="comfort-page-icon">${comfortIcon(item.icon)}</span><div><b>${item.title}</b><small>${item.detail}</small></div><button class="comfort-switch ${comfortSettings[item.icon]?'active':''}" data-comfort-action="toggle-${item.icon}" aria-label="${item.title}"><i></i></button></div>`).join('')}</div>
-      <section class="comfort-apply-panel"><div class="comfort-apply-heading"><span class="comfort-apply-indicator"></span><div><b>Выбранный набор комфорта</b><small>Настройки сохранены на этом устройстве. Команды автомобилю ещё не отправлены.</small></div></div><div class="comfort-apply-summary"><span>${comfortSettings.temperature} °C</span><span>${comfortSettings.enabled?'AUTO':'Ручной режим'}</span><span>${[comfortSettings.seat,comfortSettings.steering,comfortSettings.windshield,comfortSettings.mirrors].filter(Boolean).length} функций выбрано</span></div><button class="primary" type="button" disabled aria-disabled="true">Применение через StarLine пока недоступно</button><p class="hint">StarLine не предоставил подтверждённую таблицу команд ручного управления для этого устройства. Не отправляю неподтверждённые команды, чтобы не включить не ту функцию. Штатный сценарий «Холод» продолжает работать отдельно.</p></section>
-    </section></div>`;
+      <section class="lg-temperature-panel">
+        <div class="lg-temperature-head"><div><b>Температура °C</b><small>Целевая температура салона</small></div><button class="comfort-switch ${comfortSettings.enabled?'active':''}" data-comfort-action="toggle-climate"><i></i></button></div>
+        <div class="lg-temperature-adjust"><button data-comfort-action="temp-down">−</button><strong>${comfortSettings.temperature}</strong><button data-comfort-action="temp-up">＋</button></div>
+        <div class="lg-mode-row"><button class="${comfortSettings.mode==='auto'?'selected':''}" data-comfort-action="mode-auto">AUTO</button><button class="${comfortSettings.mode==='manual'?'selected':''}" data-comfort-action="mode-manual">РУЧНОЙ</button></div>
+      </section>
+      <div class="lg-comfort-caption">${comfortSettings.enabled?'Умный комфорт включён':'Умный комфорт выключен'}</div>
+      <button class="lg-comfort-submit" data-comfort-action="toggle-climate">✣ &nbsp; ${comfortSettings.enabled?'Выключить':'Включить'} умный комфорт</button>
+      <p class="lg-comfort-warning">Параметры сохраняются в приложении. Фактическое включение функций зависит от команд, поддерживаемых StarLine для вашего автомобиля.</p>
+    </section>`;
   }
   function dashboardEvents(){
     const recent=starlineEvents.slice().filter(event=>Number.isFinite(Number(event.timestamp))).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp)).slice(0,1);
