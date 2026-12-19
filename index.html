@@ -1445,7 +1445,7 @@
         <div class="lg-car-stage ${armed?'armed':''} ${engine?'running':''}">
           <div class="lg-car-aura"></div>
           <div class="lg-car-status">${armed?'Под охраной':'Ожидание'} · ${engine?'Двигатель запущен':'Двигатель выключен'}</div>
-          <img class="lg-car-image" src="./assets/jetour-cover.png" alt="Jetour X70 Plus">
+          <div class="jetour3d-wrap"><canvas id="jetour-3d" aria-label="Интерактивная 3D-модель чёрного Jetour X70 Plus 2026"></canvas><div class="jetour3d-caption"><b>JETOUR X70 PLUS</b><span>2026 · BLACK EDITION · 3D VIEW</span></div><div class="jetour3d-hint">Потяните, чтобы повернуть автомобиль</div></div>
           <div class="lg-car-dots"><i class="selected"></i><i></i><i></i><i></i></div>
         </div>
         <div class="lg-actions">
@@ -1744,6 +1744,83 @@
 })();
 </script>
 <script>if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;window.location.reload()}});window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{}))}</script>
+
+<script type="module">
+(async()=>{
+ const canvas=document.getElementById('jetour-3d');if(!canvas)return;
+ try{
+  const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+  if(!document.getElementById('jetour-3d'))return;
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;
+  const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x08121c,.045);
+  const camera=new THREE.PerspectiveCamera(33,canvas.clientWidth/canvas.clientHeight,.1,100);camera.position.set(6.9,5.1,8.5);camera.lookAt(0,.65,0);
+  scene.add(new THREE.HemisphereLight(0xbfdcff,0x111722,2.1));
+  const key=new THREE.DirectionalLight(0xe6f1ff,3.3);key.position.set(4,8,5);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x368bff,3.8);rim.position.set(-5,3,-4);scene.add(rim);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.2,64),new THREE.MeshBasicMaterial({color:0x102336,transparent:true,opacity:.32}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;scene.add(floor);
+  const glow=new THREE.PointLight(0x2e7dff,18,8);glow.position.set(0,.25,0);scene.add(glow);
+  const car=new THREE.Group();scene.add(car);
+  const paint=new THREE.MeshPhysicalMaterial({color:0x090c11,metalness:.88,roughness:.22,clearcoat:1,clearcoatRoughness:.12});
+  const trim=new THREE.MeshStandardMaterial({color:0x111923,metalness:.72,roughness:.3});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x101f2c,metalness:.35,roughness:.12,transparent:true,opacity:.88,clearcoat:1});
+  const chrome=new THREE.MeshStandardMaterial({color:0x8998a8,metalness:.95,roughness:.18});
+  const tire=new THREE.MeshStandardMaterial({color:0x050609,roughness:.9});
+  const ledMat=new THREE.MeshBasicMaterial({color:0xd8f0ff});
+  const redMat=new THREE.MeshBasicMaterial({color:0xff263f});
+  function box(parent,w,h,d,mat,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);parent.add(m);return m}
+  // SUV body: long, upright X70 Plus proportions, sculpted dark body and panoramic roof.
+  box(car,2.22,.52,4.45,paint,0,.56,0);
+  box(car,2.12,.2,4.12,trim,0,.35,0);
+  const cabin=box(car,1.86,.76,2.72,glass,0,1.12,-.12);
+  box(car,1.95,.12,2.82,paint,0,1.51,-.12);
+  box(car,1.88,.11,1.05,paint,0,1.55,.86);
+  box(car,1.88,.11,.72,paint,0,1.55,-1.02);
+  // front fascia and wide grille
+  box(car,1.56,.24,.12,trim,0,.52,2.23);
+  box(car,1.28,.12,.035,chrome,0,.56,2.30);
+  box(car,.48,.16,.045,ledMat,-.79,.78,2.23);
+  box(car,.48,.16,.045,ledMat,.79,.78,2.23);
+  box(car,.42,.12,.035,redMat,-.83,.72,-2.22);
+  box(car,.42,.12,.035,redMat,.83,.72,-2.22);
+  // wheel arches and four wheels
+  const wheels=[];
+  for(const x of [-1.13,1.13])for(const z of [-1.42,1.42]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.22,32),tire);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.43,z);car.add(wheel);wheels.push(wheel);
+   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.235,12),chrome);hub.rotation.z=Math.PI/2;hub.position.set(x*1.01,.43,z);car.add(hub);
+  }
+  // side mirrors
+  box(car,.28,.16,.28,paint,-1.18,1.04,.72,0,0,-.18);box(car,.28,.16,.28,paint,1.18,1.04,.72,0,0,.18);
+  // roof rails
+  for(const x of [-.76,.76])box(car,.045,.07,2.25,chrome,x,1.63,-.1);
+  // four hinged doors with subtle seams, animated outward
+  const doors=[];
+  for(const side of [-1,1])for(const z of [-.57,.73]){
+   const pivot=new THREE.Group();pivot.position.set(side*.99,.72,z);car.add(pivot);
+   const door=box(pivot,.07,.47,1.02,paint,side*.06,0,.51,0,0,side*.02);
+   box(pivot,.045,.08,.65,chrome,side*.09,.12,.5);
+   doors.push({pivot,side,z});
+  }
+  // front and rear glass highlights
+  box(car,1.62,.025,.06,chrome,0,1.49,.35);
+  const floorGrid=new THREE.GridHelper(12,24,0x1d4160,0x142638);floorGrid.position.y=-.055;scene.add(floorGrid);
+  const state={targetY:.35,targetX:0,lock:0,door:0,blink:0};let dragging=false,lastX=0,lastY=0;
+  canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lastX)*.009;state.targetX=Math.max(-.22,Math.min(.28,state.targetX+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});
+  canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
+  window.jetourScene={play(kind){if(kind==='lock'){state.lock=1;state.blink=1;state.door=0}else if(kind==='unlock'){state.lock=0;state.blink=1;state.door=1}}};
+  const ro=new ResizeObserver(()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()});ro.observe(canvas);
+  const clock=new THREE.Clock();let blinkTime=0;
+  function frame(){requestAnimationFrame(frame);const t=clock.getElapsedTime();car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.018;
+   doors.forEach(d=>{const target=state.door?d.side*.72:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.08});
+   const flash=state.blink&&Math.sin(t*16)>0?1:.15;ledMat.color.setHex(state.blink?0xc8eaff:0x8798aa);redMat.color.setHex(state.blink?0xff354d:0x801a2a);
+   if(state.blink){blinkTime+=clock.getDelta();if(blinkTime>1.25){state.blink=0;blinkTime=0}}
+   renderer.render(scene,camera);
+  }frame();
+ }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement.classList.add('no-3d')}
+})();
+</script>
 </body>
 </html>
 
@@ -1802,4 +1879,17 @@
 .security-zone-card.zone-alert .security-zone-icon,.security-zone-card.zone-alert .security-zone-dot{background:#e8786d;color:#fff}
 .security-caption{margin:12px 0 0;color:#89929b;font-size:10px}
 @media(max-width:650px){.events-hero,.events-log,.security-panel{padding:15px;border-radius:19px}.events-hero h2{font-size:19px}.events-summary{gap:5px}.events-summary>div{padding:9px 7px}.events-summary strong{font-size:18px}.events-summary span{font-size:9px}.security-car-layout{grid-template-columns:100px minmax(0,1fr);gap:9px}.security-car-outline{height:170px}.security-zone-card{padding:10px 8px;gap:7px}.security-zone-card small{font-size:9px}}
+</style>
+<style>
+.lg-car-stage{min-height:310px;overflow:hidden;position:relative}
+.jetour3d-wrap{position:relative;width:100%;height:300px;isolation:isolate}
+#jetour-3d{display:block;width:100%;height:100%;touch-action:pan-y;outline:0}
+.jetour3d-caption{position:absolute;left:18px;bottom:15px;display:grid;gap:2px;pointer-events:none;text-shadow:0 2px 8px #000}
+.jetour3d-caption b{font-size:11px;letter-spacing:.16em;color:#e9eef5}
+.jetour3d-caption span{font-size:8px;letter-spacing:.13em;color:#a8b4c4}
+.jetour3d-hint{position:absolute;right:14px;bottom:17px;color:#8e9cac;font-size:9px;pointer-events:none}
+.lg-car-stage.armed .jetour3d-wrap:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #5d9fff55;box-shadow:inset 0 0 42px #347cff24;animation:jetour-armed-pulse 2.4s ease-in-out infinite}
+.lg-car-stage.running .jetour3d-wrap:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 65%,#f0a64b18,transparent 55%)}
+@keyframes jetour-armed-pulse{50%{opacity:.35}}
+@media(max-width:650px){.lg-car-stage{min-height:270px}.jetour3d-wrap{height:265px}.jetour3d-hint{font-size:8px}}
 </style>
