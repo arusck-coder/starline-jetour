@@ -1408,69 +1408,40 @@
   function setPage(name){showPage(name,true)}
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
-  const car=`<svg class="jetour-topview" viewBox="0 0 420 760" role="img" aria-label="Jetour X70 Plus, вид сверху с прозрачной крышей">
+  const car=`<svg class="jetour-topview" viewBox="0 0 420 760" role="img" aria-label="Чёрный Jetour X70 Plus, вид сверху">
 <defs>
- <linearGradient id="bodyPaint" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#aeb9ce"/><stop offset=".18" stop-color="#323b50"/><stop offset=".48" stop-color="#111a2b"/><stop offset=".78" stop-color="#3d4b63"/><stop offset="1" stop-color="#101725"/></linearGradient>
- <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#273c5b"/><stop offset=".5" stop-color="#101a2b"/><stop offset="1" stop-color="#38516d"/></linearGradient>
- <linearGradient id="seat" x1="0" x2="1"><stop stop-color="#252d40"/><stop offset=".5" stop-color="#68758a"/><stop offset="1" stop-color="#1b2435"/></linearGradient>
- <filter id="carShadow" x="-40%" y="-20%" width="180%" height="150%"><feGaussianBlur stdDeviation="12"/></filter>
- <filter id="blueGlow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="8"/></filter>
+ <linearGradient id="bodyPaint"><stop stop-color="#161b22"/><stop offset=".09" stop-color="#6e7c8f"/><stop offset=".16" stop-color="#242b35"/><stop offset=".37" stop-color="#0e131a"/><stop offset=".62" stop-color="#242b35"/><stop offset=".86" stop-color="#121821"/><stop offset=".94" stop-color="#4f5c6e"/><stop offset="1" stop-color="#151a22"/></linearGradient>
+ <linearGradient id="glass" x2=".24" y2="1"><stop stop-color="#4e6378"/><stop offset=".45" stop-color="#111c29"/><stop offset="1" stop-color="#080c12"/></linearGradient>
+ <linearGradient id="roofGlass" x2=".25" y2="1"><stop stop-color="#283846"/><stop offset=".35" stop-color="#0c141e"/><stop offset="1" stop-color="#101922"/></linearGradient>
+ <linearGradient id="hoodGlow" x2="0" y2="1"><stop stop-color="#91a2ba" stop-opacity=".34"/><stop offset=".55" stop-color="#71839a" stop-opacity=".1"/><stop offset="1" stop-opacity=".0"/></linearGradient>
 </defs>
-<ellipse cx="210" cy="390" rx="145" ry="340" fill="#477dff" opacity=".12" filter="url(#blueGlow)"/>
-<g class="body-glow"><path d="M210 20 C145 20 105 55 91 119 L65 244 Q48 300 52 390 L62 588 Q67 672 124 716 Q155 740 210 740 Q265 740 296 716 Q353 672 358 588 L368 390 Q372 300 355 244 L329 119 Q315 55 275 20 Q245 7 210 20Z" fill="#5d8cff" opacity=".4" filter="url(#blueGlow)"/></g>
-<path d="M210 18 C145 18 105 55 91 119 L65 244 Q48 300 52 390 L62 588 Q67 672 124 716 Q155 740 210 740 Q265 740 296 716 Q353 672 358 588 L368 390 Q372 300 355 244 L329 119 Q315 55 275 20 Q245 7 210 18Z" fill="#050914" stroke="#8294b8" stroke-width="5"/>
-<path d="M210 31 C153 31 119 65 108 127 L83 250 Q70 310 74 390 L83 579 Q88 650 136 692 Q165 718 210 718 Q255 718 284 692 Q332 650 337 579 L346 390 Q350 310 337 250 L312 127 Q301 65 267 31Z" fill="url(#bodyPaint)" stroke="#bac8df" stroke-opacity=".45" stroke-width="3"/>
-<path d="M117 143 Q125 81 173 63 L210 57 L247 63 Q295 81 303 143 L319 257 Q210 278 101 257Z" fill="url(#glass)" stroke="#8196b7" stroke-width="3"/>
-<path d="M103 270 Q210 292 317 270 L324 462 Q210 478 96 462Z" fill="#0b1424" stroke="#8ca0c1" stroke-width="3"/>
-<path d="M96 470 Q210 486 324 470 L310 592 Q210 612 110 592Z" fill="url(#glass)" stroke="#8196b7" stroke-width="3"/>
-<path d="M128 604 Q210 624 292 604 L277 671 Q210 713 143 671Z" fill="#111b2b" stroke="#8b9bb5" stroke-width="3"/>
-<path d="M210 59V701" stroke="#a9b8d2" stroke-opacity=".3" stroke-width="2" stroke-dasharray="8 9"/>
-<g fill="#0a101b" stroke="#71819b" stroke-width="3"><path d="M64 198 88 202 78 300 53 296Z"/><path d="M356 198 332 202 342 300 367 296Z"/><path d="M62 520 88 518 92 612 66 620Z"/><path d="M358 520 332 518 328 612 354 620Z"/></g>
-<g fill="url(#seat)" stroke="#9aa9c2" stroke-width="2">
- <rect x="119" y="294" width="78" height="104" rx="23"/><rect x="223" y="294" width="78" height="104" rx="23"/>
- <rect x="119" y="417" width="78" height="94" rx="22"/><rect x="223" y="417" width="78" height="94" rx="22"/>
- <rect x="108" y="548" width="91" height="95" rx="24"/><rect x="221" y="548" width="91" height="95" rx="24"/>
+<path d="M92 183h26v116H83zM328 183h-26v116h35zM87 515h27v119H80zM333 515h-27v119h34z" fill="#06080d"/>
+<path d="M99 48Q134 28 210 28Q286 28 321 48Q351 74 352 139L358 234Q358 303 351 341L354 501Q364 586 350 653Q344 704 313 719Q282 735 210 735Q138 735 107 719Q76 704 70 653Q56 586 66 501L69 341Q62 303 62 234L68 139Q69 74 99 48Z" fill="url(#bodyPaint)" stroke="#738095" stroke-opacity=".72" stroke-width="2.5"/>
+<path d="M94 61Q128 44 210 40Q292 44 326 61L318 162Q304 178 292 203Q210 183 128 203Q116 178 102 162Z" fill="url(#hoodGlow)" stroke="#101822" stroke-width="3"/>
+<path d="M125 70Q132 132 147 180M295 70Q288 132 273 180" fill="none" stroke="#667589" stroke-opacity=".48" stroke-width="3"/>
+<path d="M124 209Q210 176 296 209L311 279Q211 302 109 279Z" fill="url(#glass)" stroke="#48596b" stroke-width="2.5"/>
+<path d="M110 295Q210 312 310 295L307 570Q210 593 113 570Z" fill="url(#bodyPaint)" stroke="#4b5766" stroke-width="2"/>
+<path d="M131 311Q210 326 289 311Q296 338 291 537Q210 557 129 537Q124 338 131 311Z" fill="url(#roofGlass)" stroke="#394a5d" stroke-width="3"/>
+<path d="M130 430Q210 442 290 430" fill="none" stroke="#05080e" stroke-width="7"/>
+<path d="M116 309L114 517q0 26 6 46M304 309l2 208q0 26-6 46" fill="none" stroke="#8c9aaa" stroke-width="5" stroke-linecap="round"/>
+<path d="M116 580Q210 601 304 580L315 643Q210 674 105 643Z" fill="url(#glass)" stroke="#4a5967" stroke-width="2.5"/>
+<path d="M105 654Q210 683 315 654L327 697Q210 731 93 697Z" fill="#18212b" fill-opacity=".72"/>
+<path d="M72 319Q88 305 105 315L100 424 70 435ZM70 441L100 431 103 526 76 569ZM348 319Q332 305 315 315L320 424 350 435ZM350 441L320 431 317 526 344 569Z" fill="#111922" fill-opacity=".4" stroke="#566575" stroke-opacity=".65" stroke-width="2"/>
+<path d="M88 57Q147 34 210 35Q273 34 332 57" fill="none" stroke="#8491a4" stroke-width="2.5" opacity=".8"/>
+<path class="front-lamp" d="M75 85Q84 65 130 60L124 74Q90 79 73 107ZM345 85Q336 65 290 60L296 74Q330 79 347 107Z" fill="#c6d9eb"/>
+<path class="rear-lamp" d="M76 660q7 31 32 43 102 37 204 0 25-12 32-43l-10 4q-10 20-26 25-98 32-196 0-16-5-26-25z" fill="#a83142"/>
+<g fill="#282d37" stroke="#8593a6" stroke-width="2">
+ <path class="jc-mirror-left" d="M70 282q-20-15-30-4l-7 14q-4 12 9 14l26-4z"/>
+ <path class="jc-mirror-right" d="M350 282q20-15 30-4l7 14q4 12-9 14l-26-4z"/>
 </g>
-<g class="seat-heating" fill="none" stroke="#ff9d55" stroke-width="4" stroke-linecap="round"><path d="M144 321q-9 13 0 25t0 25M169 321q-9 13 0 25t0 25M248 321q-9 13 0 25t0 25M273 321q-9 13 0 25t0 25M144 442q-9 13 0 25t0 25M169 442q-9 13 0 25t0 25"/></g>
-<g fill="#f5fbff" stroke="#a9cfff" stroke-width="2"><path class="front-lamp" d="M157 45 201 36 198 51 160 61Z"/><path class="front-lamp" d="M263 45 219 36 222 51 260 61Z"/></g>
-<g fill="#ff4d62" stroke="#ff8a9b" stroke-width="2"><path class="rear-lamp" d="M121 679 164 704 151 716 112 694Z"/><path class="rear-lamp" d="M299 679 256 704 269 716 308 694Z"/></g>
-<path d="M104 247 Q210 270 316 247 M95 530 Q210 549 325 530" fill="none" stroke="#8ebaff" stroke-opacity=".7" stroke-width="3"/>
-<!-- Panoramic roof glazing, dashboard and cockpit details -->
-<path d="M121 143 Q210 160 299 143 L316 252 Q210 270 104 252Z" fill="#17263b" fill-opacity=".34" stroke="#a8c6e8" stroke-opacity=".7" stroke-width="2"/>
-<path d="M132 151 Q210 165 288 151 L300 239 Q210 255 120 239Z" fill="none" stroke="#d0e3ff" stroke-opacity=".22" stroke-width="2"/>
-<path d="M108 275 Q210 294 312 275 M101 458 Q210 475 319 458" fill="none" stroke="#d5e4fb" stroke-opacity=".45" stroke-width="2"/>
-<path d="M112 270 Q210 286 308 270 L302 285 Q210 301 118 285Z" fill="#8fa5c3" opacity=".25"/>
-<path d="M116 524 Q210 542 304 524" fill="none" stroke="#b5c9e7" stroke-opacity=".5" stroke-width="3"/>
-<g fill="#111a2a" stroke="#a5b6d0" stroke-width="2">
- <path d="M125 282q0-12 12-12h45q12 0 12 12v9h-69z"/>
- <path d="M226 282q0-12 12-12h45q12 0 12 12v9h-69z"/>
- <path d="M128 516h55q12 0 12 12v9h-67z"/>
- <path d="M237 516h55q12 0 12 12v9h-67z"/>
-</g>
-<g fill="none" stroke="#d2dced" stroke-opacity=".58" stroke-width="2">
- <rect x="130" y="302" width="56" height="83" rx="17"/><rect x="234" y="302" width="56" height="83" rx="17"/>
- <rect x="130" y="424" width="56" height="75" rx="16"/><rect x="234" y="424" width="56" height="75" rx="16"/>
- <path d="M143 395h134M143 510h134M113 652q97 45 194 0"/>
-</g>
-<g fill="none" stroke="#d7e4f5" stroke-opacity=".75" stroke-width="3">
- <circle cx="210" cy="274" r="17"/><path d="M210 258v32M194 274h32"/>
- <path d="M192 405q18 10 36 0M192 516q18 10 36 0"/>
-</g>
-<g fill="#101827" stroke="#9fb0c9" stroke-width="2">
- <path class="jc-mirror-left" d="M49 248q-12-7-17 7l-4 27q-1 8 7 9l19-2z"/>
- <path class="jc-mirror-right" d="M371 248q12-7 17 7l4 27q1 8-7 9l-19-2z"/>
- <path d="M62 594q-12 1-12 14l4 24q2 8 10 6l18-8z"/>
- <path d="M358 594q12 1 12 14l-4 24q-2 8-10 6l-18-8z"/>
-</g>
-<g fill="#d9e7fb" opacity=".5"><path d="M101 180l-15 68 7 1 16-67z"/><path d="M319 180l15 68-7 1-16-67z"/></g>
-<g fill="#a8b8d2" opacity=".7"><circle cx="210" cy="24" r="4"/><circle cx="210" cy="735" r="4"/></g>
+<path d="M207 574q-6-4-4-11l7-21 7 21q2 7-4 11z" fill="#394554"/>
 <g aria-hidden="true">
- <rect class="jc-zone-mark z0" x="75" y="286" width="21" height="114" rx="8"/>
- <rect class="jc-zone-mark z1" x="324" y="286" width="21" height="114" rx="8"/>
- <rect class="jc-zone-mark z2" x="75" y="408" width="21" height="111" rx="8"/>
- <rect class="jc-zone-mark z3" x="324" y="408" width="21" height="111" rx="8"/>
- <rect class="jc-zone-mark z4" x="121" y="94" width="178" height="89" rx="26"/>
- <rect class="jc-zone-mark z5" x="121" y="620" width="178" height="77" rx="26"/>
+ <path class="jc-zone-mark z0" d="M72 319Q88 305 105 315L100 424 70 435Z"/>
+ <path class="jc-zone-mark z1" d="M348 319Q332 305 315 315L320 424 350 435Z"/>
+ <path class="jc-zone-mark z2" d="M70 441L100 431 103 526 76 569Z"/>
+ <path class="jc-zone-mark z3" d="M350 441L320 431 317 526 344 569Z"/>
+ <path class="jc-zone-mark z4" d="M94 61Q128 44 210 40Q292 44 326 61L318 162Q304 178 292 203Q210 183 128 203Q116 178 102 162Z"/>
+ <path class="jc-zone-mark z5" d="M105 654Q210 683 315 654L327 697Q210 731 93 697Z"/>
 </g></svg>`;
   function demoControls(){
     const labels=['Передняя левая','Передняя правая','Задняя левая','Задняя правая','Капот','Багажник'];
@@ -1554,7 +1525,7 @@
     const zoneBits=(online?['doors','doors','doors','doors','hood','trunk'].map((k,i)=>i<4?Array.isArray(liveVehicle.doors)&&liveVehicle.doors[i]===true:liveVehicle[k]===true):Array(6).fill(false)).map(Number).join('');
     const zoneAttr=' data-zones="'+zoneBits+'" data-zone-focus="'+(demoMode?demoFocusedZone:-1)+'"'+[...zoneBits].map((bit,i)=>' data-z'+i+'="'+bit+'"').join('');
     const stage=homeMode==='key'
-      ?'<div class="jc-key-car" data-armed="'+(armed??'unknown')+'"'+zoneAttr+'>'+car+'</div>'
+      ?'<div class="jc-key-car" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" data-flash="'+pulseUntil+'"'+zoneAttr+'><canvas id="jetour-3d" data-top="true" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" data-flash="'+pulseUntil+'"'+zoneAttr+' aria-label="Чёрный Jetour X70 Plus, вид сверху"></canvas>'+car+'</div>'
       :'<div class="jetour3d-wrap"><img class="jc3d-fallback" src="./assets/jetour-cover.png" alt="Jetour X70 Plus"><canvas id="jetour-3d" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" data-flash="'+pulseUntil+'" data-interactive="'+(homeMode==='3d')+'"'+zoneAttr+' aria-label="3D-модель Jetour X70 Plus"></canvas><div class="jc-zone-fallback">'+car+'</div><div class="jetour3d-hint">Потяните, чтобы повернуть</div></div>';
     const timer=engine===true?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель работает</b><small>'+ (demoMode?'Тестовый ответ':'Подтверждено StarLine') +'</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">—:—</strong><small>До планового окончания*</small></div></section><p class="jc-note">* Плановое время — не команда остановки двигателя.</p>':'';
     const actions=`<div class="lg-actions ${homeMode==='key'?'jc-orbit-actions':''}">
@@ -1889,6 +1860,7 @@
         const value=incoming.dataset[field];
         if(value!=='unknown'||field!=='armed')existing.dataset[field]=value;
       }
+      if(previous.matches('.jc-key-car'))for(const [field,value] of Object.entries(next.dataset))previous.dataset[field]=value;
       next.replaceWith(previous);
     }
     content.replaceChildren(template.content);
@@ -1994,15 +1966,18 @@ const mounted=new WeakSet();
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x07111d,.035);
-  const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(6.6,4.15,8.1);camera.lookAt(0,.82,.05);
+  const isTop=canvas.dataset.top==='true';
+  const camera=isTop?new THREE.OrthographicCamera(-1.5,1.5,3.35,-3.35,.1,60):new THREE.PerspectiveCamera(32,1,.1,100);
+  if(isTop){camera.position.set(0,10,0);camera.up.set(0,0,1);camera.lookAt(0,0,0);}
+  else{camera.position.set(6.6,4.15,8.1);camera.lookAt(0,.82,.05);}
   scene.add(new THREE.HemisphereLight(0xc9e3ff,0x10151d,2.0));
   const key=new THREE.DirectionalLight(0xf2f7ff,3.4);key.position.set(4,8,6);scene.add(key);
   const fill=new THREE.DirectionalLight(0x6aa9ff,2.8);fill.position.set(-6,3,-4);scene.add(fill);
   const rim=new THREE.DirectionalLight(0xffffff,1.5);rim.position.set(1,5,-7);scene.add(rim);
-  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.5,72),new THREE.MeshBasicMaterial({color:0x12263a,transparent:true,opacity:.3}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;scene.add(floor);
-  const grid=new THREE.GridHelper(12,28,0x24415d,0x14283b);grid.position.y=-.052;scene.add(grid);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(5.5,72),new THREE.MeshBasicMaterial({color:0x12263a,transparent:true,opacity:.3}));floor.rotation.x=-Math.PI/2;floor.position.y=-.06;if(!isTop)scene.add(floor);
+  const grid=new THREE.GridHelper(12,28,0x24415d,0x14283b);grid.position.y=-.052;if(!isTop)scene.add(grid);
   const car=new THREE.Group();scene.add(car);
-  const paint=new THREE.MeshPhysicalMaterial({color:0x080b10,metalness:.82,roughness:.2,clearcoat:1,clearcoatRoughness:.1});
+  const paint=new THREE.MeshPhysicalMaterial({color:0x11151c,metalness:.45,roughness:.245,clearcoat:1,clearcoatRoughness:.1});
   const dark=new THREE.MeshStandardMaterial({color:0x080b0f,metalness:.55,roughness:.32});
   const glass=new THREE.MeshPhysicalMaterial({color:0x101e2b,metalness:.42,roughness:.12,transparent:true,opacity:.9,clearcoat:1});
   const chrome=new THREE.MeshStandardMaterial({color:0x9ba8b4,metalness:.96,roughness:.16});
@@ -2014,63 +1989,110 @@ const mounted=new WeakSet();
   const add=(p,g,m,x,y,z,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o};
   const box=(p,w,h,d,m,x,y,z,rx=0,ry=0,rz=0)=>add(p,new THREE.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz);
   const rounded=(p,w,h,d,r,m,x,y,z)=>{const sh=new THREE.Shape();sh.moveTo(-w/2+r,-h/2);sh.lineTo(w/2-r,-h/2);sh.quadraticCurveTo(w/2,-h/2,w/2,-h/2+r);sh.lineTo(w/2,h/2-r);sh.quadraticCurveTo(w/2,h/2,w/2-r,h/2);sh.lineTo(-w/2+r,h/2);sh.quadraticCurveTo(-w/2,h/2,-w/2,h/2-r);sh.lineTo(-w/2,-h/2+r);sh.quadraticCurveTo(-w/2,-h/2,-w/2+r,-h/2);const g=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.045,bevelThickness:.035});g.translate(0,0,-d/2);return add(p,g,m,x,y,z)};
-  // Sculpted body and high, gently tapered X70 Plus cabin.
-  rounded(car,2.18,.67,4.48,.22,paint,0,.57,0);
-  rounded(car,2.06,.12,4.18,.07,dark,0,.28,0);
-  // Hood, shoulder line and lower front/rear bumpers.
-  rounded(car,2.08,.19,1.25,.12,paint,0,.91,1.48);
-  rounded(car,2.12,.2,.42,.09,paint,0,.43,2.22);
-  rounded(car,2.1,.22,.4,.08,dark,0,.42,-2.2);
-  // Cabin silhouette, windscreen and rear glass.
-  rounded(car,1.88,.84,2.63,.24,paint,0,1.19,-.12);
-  box(car,1.72,.68,.035,glass,0,1.22,1.16,-.22);
-  box(car,1.72,.65,.035,glass,0,1.22,-1.43,.22);
-  // Roof and panoramic black insert, plus rails.
-  rounded(car,1.88,.13,2.58,.1,paint,0,1.64,-.12);
-  rounded(car,1.38,.025,1.85,.06,dark,0,1.713,-.12);
-  for(const x of [-.78,.78]){box(car,.045,.055,2.18,chrome,x,1.72,-.12);box(car,.045,.045,.28,chrome,x,1.69,1.0)}
+  // X70 Plus: 4.724 m long, 1.900 m wide, 1.720 m high; 2.720 m wheelbase.
+  // Reference dimensions, normalized to the existing scene units (maximum shell width 2.18).
+  const loft=(rows,material,cross,subdiv=5)=>{
+    const pts=[],idx=[],cols=17;
+    const tracks=rows[0].map((_,k)=>new THREE.SplineCurve(rows.map((r,i)=>new THREE.Vector2(i,r[k]))));
+    const steps=(rows.length-1)*subdiv;
+    for(let i=0;i<=steps;i++){
+      const row=tracks.map(s=>s.getPoint(i/steps).y);
+      for(let j=0;j<cols;j++)pts.push(...cross(row,2*j/(cols-1)-1));
+    }
+    for(let i=0;i<steps;i++)for(let j=0;j<cols-1;j++){
+      const a=i*cols+j,b=a+1,c=a+cols,d=c+1;idx.push(a,c,b,b,c,d);
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
+    return add(car,g,material,0,0,0);
+  };
+  const arc=([z,w,y,drop],u)=>[w*u,y-drop*(.30*u*u+.70*Math.pow(Math.abs(u),5)),z];
+  const surface=(rows,material)=>loft(rows,material,arc);
+  const line=(points,r,material)=>add(car,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),Math.max(12,points.length*5),r,5,false),material,0,0,0);
+  paint.side=THREE.DoubleSide; glass.side=THREE.DoubleSide;
+  const body=[
+    [-2.64,.72,.83,.08],[-2.58,.95,.94,.13],[-2.36,1.04,1.035,.13],[-1.88,1.092,1.074,.12],
+    [-1.40,1.092,1.077,.13],[-.65,1.065,1.071,.12],[.2,1.07,1.080,.12],
+    [.95,1.096,1.105,.12],[1.35,1.094,1.105,.12],[1.88,1.097,1.063,.13],
+    [2.26,1.064,1.035,.115],[2.52,1.012,.981,.09],[2.63,.88,.916,.05]
+  ];
+  surface(body,paint).name='x70-plus-body';
+  for(const s of [-1,1]){
+    loft(body,paint,([z,w,y,drop],u)=>{
+      const t=(u+1)*.5;
+      const dz=Math.min(Math.abs(z-1.56),Math.abs(z+1.56));
+      const arch=dz<.51?.47*Math.sqrt(1-(dz/.51)**2):0;
+      const sill=.32+arch;
+      return [s*(w-.045*(1-t)**2-.006*Math.sin(t*Math.PI)),sill+(y-drop-sill)*t,z];
+    });
+  }
+  rounded(car,1.96,.14,4.76,.10,dark,0,.33,0);
+  rounded(car,2.025,.40,.30,.15,paint,0,.58,2.45);
+  rounded(car,2.015,.42,.29,.15,paint,0,.59,-2.46);
+  // Tapered cabin shell; painted roof has separate panoramic glass and rails.
+  const cabin=[
+    [-2.33,.91,1.025,.06],[-2.17,.86,1.16,.11],[-1.89,.83,1.415,.14],[-1.63,.842,1.635,.22],
+    [-1.42,.852,1.730,.27],[-1.08,.877,1.807,.28],[-.64,.904,1.842,.27],
+    [-.16,.911,1.845,.27],[.30,.906,1.816,.26],[.59,.897,1.773,.24],
+    [.77,.895,1.686,.24],[1.10,.955,1.408,.17],[1.43,.981,1.142,.075]
+  ];
+  surface(cabin,paint).name='x70-plus-cabin';
+  const windshield=glass.clone();windshield.transparent=false;windshield.opacity=1;
+  windshield.color.setHex(0x101a24);
+  surface([[.77,.80,1.688,.19],[.94,.822,1.551,.145],[1.12,.855,1.395,.119],[1.34,.885,1.208,.062],[1.41,.89,1.145,.052]],windshield).name='sloped-windshield';
+  surface([[-2.23,.77,1.125,.05],[-2.06,.762,1.255,.093],[-1.89,.756,1.417,.109],[-1.70,.763,1.588,.16],[-1.58,.765,1.666,.19]],windshield).name='rear-window';
+  const panorama=windshield.clone();panorama.color.setHex(0x060b12);panorama.roughness=.24;
+  surface([[-1.39,.53,1.75,.034],[-1.22,.657,1.798,.046],[-.74,.684,1.846,.045],[-.18,.690,1.852,.044],[.34,.66,1.818,.050],[.54,.56,1.784,.046]],panorama).name='panoramic-roof';
+  line([[-.65,1.811,-.50],[0,1.851,-.50],[.65,1.811,-.50]],.009,dark);
+  const satinRail=chrome.clone();satinRail.color.setHex(0x74808a);satinRail.roughness=.32;
+  for(const s of [-1,1]){
+    line([[s*.74,1.703,-1.34],[s*.749,1.771,-1.10],[s*.753,1.796,-.66],[s*.753,1.792,-.08],[s*.747,1.760,.38],[s*.73,1.713,.63]],.029,satinRail);
+    line([[s*.48,1.040,2.43],[s*.59,1.072,2.16],[s*.66,1.098,1.85],[s*.72,1.125,1.49]],.010,blackChrome);
+    line([[s*.975,.955,2.49],[s*1.038,.964,2.36],[s*1.091,.988,2.18],[s*1.066,1.003,2.01]],.030,led);
+    line([[s*.89,.902,-2.56],[s*1.005,.939,-2.49],[s*1.043,.962,-2.32]],.036,tail);
+  }
+  add(car,new THREE.SphereGeometry(1,12,8),paint,0,1.795,-1.49).scale.set(.055,.078,.115);
   // Side window panels with dark pillars and chrome lower edge.
   const mirrorPivots=[];
   for(const side of [-1,1]){
-   box(car,.045,.68,.055,blackChrome,side*.997,1.23,-.09);
+   box(car,.036,.42,.061,blackChrome,side*.989,1.24,-.09);
    box(car,.045,.035,2.12,chrome,side*.97,.83,-.12);
    box(car,.045,.045,1.96,blackChrome,side*1.04,.58,-.12);
    // Folding mirrors on individual pivots.
-   const mirrorPivot=new THREE.Group();mirrorPivot.position.set(side*1.02,1.12,.91);car.add(mirrorPivot);
+   const mirrorPivot=new THREE.Group();mirrorPivot.position.set(side*1.00,1.16,1.02);car.add(mirrorPivot);
    rounded(mirrorPivot,.31,.17,.32,.06,paint,side*.15,.01,0);
    box(mirrorPivot,.035,.045,.23,chrome,side*.29,-.01,0);
    mirrorPivots.push({pivot:mirrorPivot,side});
    box(car,.09,.14,2.7,dark,side*1.06,.31,-.12);
   }
   // Wide signature grille: dark mesh panel, multiple bright horizontal bars, central badge.
-  rounded(car,1.63,.66,.09,.17,dark,0,.63,2.29);
-  for(let i=0;i<5;i++){const y=.39+i*.115;const bar=rounded(car,1.48-i*.045,.035,.035,.016,chrome,0,y,2.355);bar.rotation.z=(i-2)*-.008}
+  rounded(car,1.63,.66,.09,.17,dark,0,.63,2.62);
+  for(let i=0;i<5;i++){const y=.39+i*.115;const bar=rounded(car,1.48-i*.045,.035,.035,.016,chrome,0,y,2.665);bar.rotation.z=(i-2)*-.008}
   // Deep diamond grille texture, kept behind the horizontal chrome signature bars.
   for(let row=0;row<5;row++)for(let col=-5;col<=5;col++){
    const x=col*.125+(row%2)*.055,y=.405+row*.105;
-   const cell=box(car,.052,.052,.025,blackChrome,x,y,2.342,0,0,Math.PI/4);
+   const cell=box(car,.052,.052,.025,blackChrome,x,y,2.652,0,0,Math.PI/4);
    cell.scale.x=1.15;cell.scale.y=.82;
   }
-  box(car,.28,.13,.04,blackChrome,0,.72,2.38);
+  box(car,.28,.13,.04,blackChrome,0,.72,2.68);
   // Raised JETOUR lettering line on the leading edge of the bonnet.
-  box(car,.68,.018,.025,chrome,0,1.015,2.12);
+  box(car,.68,.018,.025,chrome,0,.970,2.54);
   // Headlamp housings and sharp LED signatures.
   for(const side of [-1,1]){
-   const lamp=rounded(car,.59,.19,.075,.08,dark,side*.77,.91,2.22);lamp.rotation.z=side*-.12;
-   const light=box(car,.47,.045,.025,led,side*.77,.94,2.275,0,0,side*-.1);
-   box(car,.12,.32,.06,blackChrome,side*.91,.57,2.22,0,0,side*-.1);
-   for(let j=0;j<3;j++)box(car,.045,.045,.025,led,side*(.89+j*.018),.48+j*.075,2.26);
-   box(car,.38,.12,.035,tail,side*.78,.73,-2.25);
-   box(car,.48,.045,.025,tail,side*.78,.79,-2.28);
+   const lamp=rounded(car,.59,.19,.075,.08,dark,side*.77,.91,2.55);lamp.rotation.z=side*-.12;
+   const light=box(car,.47,.045,.025,led,side*.77,.94,2.632,0,0,side*-.1);
+   box(car,.12,.32,.06,blackChrome,side*.91,.57,2.55,0,0,side*-.1);
+   for(let j=0;j<3;j++)box(car,.045,.045,.025,led,side*(.89+j*.018),.48+j*.075,2.625);
+   box(car,.38,.12,.035,tail,side*.78,.73,-2.60);
+   box(car,.48,.045,.025,tail,side*.78,.79,-2.63);
   }
   // Lower air intake, bumper lips and chrome corner accents.
-  rounded(car,1.28,.18,.08,.05,dark,0,.28,2.28);
-  box(car,1.62,.045,.08,blackChrome,0,.19,2.3);
-  for(const side of [-1,1]){box(car,.035,.44,.035,chrome,side*.94,.55,2.27,0,0,side*-.13);box(car,.08,.16,.05,dark,side*.98,.35,2.22)}
+  rounded(car,1.28,.18,.08,.05,dark,0,.28,2.615);
+  box(car,1.62,.045,.08,blackChrome,0,.19,2.63);
+  for(const side of [-1,1]){box(car,.035,.44,.035,chrome,side*.94,.55,2.61,0,0,side*-.13);box(car,.08,.16,.05,dark,side*.98,.35,2.575)}
   // Wheel arches, tires, multi-spoke alloys, brake discs.
   const wheels=[];
-  for(const side of [-1,1])for(const z of [-1.48,1.48]){
-   const x=side*1.08;
+  for(const side of [-1,1])for(const z of [-1.56,1.56]){
+   const x=side*.98;
    const arch=new THREE.Mesh(new THREE.TorusGeometry(.49,.055,8,36,Math.PI),dark);arch.rotation.z=Math.PI;arch.rotation.y=Math.PI/2;arch.position.set(x,.48,z);car.add(arch);
    const wheel=add(car,new THREE.CylinderGeometry(.425,.425,.22,40),rubber,x,.46,z,0,0,Math.PI/2);wheels.push(wheel);
    add(car,new THREE.CylinderGeometry(.31,.31,.235,32),blackChrome,x,.46,z,0,0,Math.PI/2);
@@ -2111,21 +2133,21 @@ const mounted=new WeakSet();
   const trunkAlert=box(car,1.65,.53,.055,zoneLight,0,1.01,-2.36);trunkAlert.visible=false;
   const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
   // Rear light bar and four exhaust tips, matching the owner's rear photo.
-  const rearBar=box(car,1.78,.075,.035,tail,0,.84,-2.315);
+  const rearBar=box(car,1.78,.075,.035,tail,0,.84,-2.605);
   // Tailgate garnish, model badge and broad grey lower bumper like the reference photo.
-  box(car,1.52,.045,.045,blackChrome,0,.59,-2.305);
-  box(car,.42,.035,.025,chrome,0,.57,-2.335);
-  box(car,1.95,.19,.075,blackChrome,0,.31,-2.245);
-  box(car,1.72,.045,.055,chrome,0,.205,-2.29);
+  box(car,1.52,.045,.045,blackChrome,0,.59,-2.595);
+  box(car,.42,.035,.025,chrome,0,.57,-2.625);
+  box(car,1.95,.19,.075,blackChrome,0,.31,-2.535);
+  box(car,1.72,.045,.055,chrome,0,.205,-2.580);
   for(const side of [-1,1]){
-   box(car,.42,.045,.025,tail,side*.77,.34,-2.31);
-   box(car,.22,.07,.045,blackChrome,side*.99,.28,-2.28);
+   box(car,.42,.045,.025,tail,side*.77,.34,-2.600);
+   box(car,.22,.07,.045,blackChrome,side*.99,.28,-2.570);
   }
-  const rearBadge=box(car,.34,.045,.025,chrome,0,.63,-2.31);
+  const rearBadge=box(car,.34,.045,.025,chrome,0,.63,-2.600);
   const exhausts=[];
   for(const x of [-.82,-.56,.56,.82]){
-   const rim=add(car,new THREE.CylinderGeometry(.105,.105,.065,24),chrome,x,.22,-2.31,Math.PI/2,0,0);
-   add(car,new THREE.CylinderGeometry(.073,.073,.068,24),rubber,x,.22,-2.35,Math.PI/2,0,0);
+   const rim=add(car,new THREE.CylinderGeometry(.105,.105,.065,24),chrome,x,.22,-2.600,Math.PI/2,0,0);
+   add(car,new THREE.CylinderGeometry(.073,.073,.068,24),rubber,x,.22,-2.640,Math.PI/2,0,0);
    exhausts.push({x,mesh:rim});
   }
   // Soft blue security halo around the vehicle; hidden unless armed.
@@ -2137,8 +2159,8 @@ const mounted=new WeakSet();
   const smoke=[];
   for(let i=0;i<36;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%4)*.012,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/36,exhaust:[-.82,-.56,.56,.82][i%4]})}
   for(const side of [-1,1]){
-    box(car,.18,.045,.032,amber,side*.95,.95,2.29);
-    box(car,.19,.04,.027,amber,side*.94,.72,-2.36);
+    box(car,.18,.045,.032,amber,side*.95,.95,2.64);
+    box(car,.19,.04,.027,amber,side*.94,.72,-2.65);
   }
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const state={targetY:.36,targetX:0,manual:false,lastZoneKey:null};let dragging=false,lx=0,ly=0;
@@ -2147,7 +2169,7 @@ const mounted=new WeakSet();
   canvas.addEventListener('pointerdown',e=>{if(canvas.dataset.interactive!=='true')return;dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.manual=true;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-  const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
+  const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);if(isTop){const halfW=Math.max(1.50,3.35*w/h),halfH=halfW*h/w;camera.left=-halfW;camera.right=halfW;camera.top=halfH;camera.bottom=-halfH;}else camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   const clock=new THREE.Clock();
   const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
   const cameraZone=new THREE.Vector3(),worldUp=new THREE.Vector3(0,1,0);
@@ -2169,9 +2191,9 @@ const mounted=new WeakSet();
      else cameraZone.set(5.2,4.1,focus===4?8.7:-8.7);
      targetCamera=cameraZone.applyAxisAngle(worldUp,car.rotation.y);
    }
-   moveCamera(targetCamera,reduced?1:1-Math.exp(-dt*3.4));
+   if(!isTop)moveCamera(targetCamera,reduced?1:1-Math.exp(-dt*3.4));
    const ease=reduced?1:1-Math.exp(-dt*12);
-   car.rotation.y+=(state.targetY-car.rotation.y)*ease;car.rotation.x+=(state.targetX-car.rotation.x)*ease;
+   if(!isTop)car.rotation.y+=(state.targetY-car.rotation.y)*ease;car.rotation.x+=(state.targetX-car.rotation.x)*ease;
    car.position.y=reduced?0:Math.sin(t*1.1)*.009;
    mirrorPivots.forEach(({pivot,side})=>{pivot.rotation.y+=(mirrorAngle(side)-pivot.rotation.y)*ease});
    doors.forEach(d=>{
@@ -2187,9 +2209,9 @@ const mounted=new WeakSet();
    amber.emissiveIntensity=reduced?0:4*Math.max(0,Math.min(1,flash/170));
    led.emissiveIntensity+=( (lights?3.2:.03)-led.emissiveIntensity)*ease;
    tail.emissiveIntensity+=( (lights?1.35:.06)-tail.emissiveIntensity)*ease;
-   haloMat.opacity+=((armed ? .72 : 0)-haloMat.opacity)*ease;
+   haloMat.opacity+=((armed&&!isTop ? .72 : 0)-haloMat.opacity)*ease;
    haloGlow.intensity=armed?3.5:0;
-   smoke.forEach((p,i)=>{if(!engine||reduced){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.39-rise*.18);p.mesh.scale.setScalar(.65+phase*3.3);p.mesh.material.opacity=(1-phase)*.22});
+   smoke.forEach((p,i)=>{if(!engine||reduced){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.68-rise*.18);p.mesh.scale.setScalar(.65+phase*3.3);p.mesh.material.opacity=(1-phase)*.22});
    renderer.render(scene,camera)
   }frame();canvas.parentElement?.classList.add('jc3d-ready');
  }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement?.classList.add('no-3d')}
@@ -2442,4 +2464,13 @@ body:has(.jc-ios-home) .bottom-nav{margin:0 12px 6px;border:1px solid #8aadd44a;
 .jc-stage-key.running .jc-key-engine-vfx i+i{left:62%;animation-delay:.7s}
 @keyframes jc-smoke{0%{opacity:0;transform:translateY(0) scale(.5)}35%{opacity:.55}100%{opacity:0;transform:translateY(22px) scale(1.7)}}
 @media(prefers-reduced-motion:reduce){.jc-stage-key .jc-key-engine-vfx i{display:none!important}}
+</style>
+
+<style>
+.jc-ios-home .jc-stage-key .jc-key-car{position:absolute;left:26%;top:9.5%;min-width:0;min-height:0}
+.jc-key-car #jetour-3d,.jc-key-car>.jetour-topview{position:absolute;inset:0;width:100%;height:100%}
+.jc-key-car.jc3d-ready>.jetour-topview{visibility:hidden}
+.jc-stage-key:has(.jc3d-ready) .jc-guard-ring{display:block}
+.jc-key-car:has(canvas[data-z0="1"],canvas[data-z1="1"],canvas[data-z2="1"],canvas[data-z3="1"],canvas[data-z4="1"],canvas[data-z5="1"]).jc3d-ready>.jetour-topview{visibility:visible}
+.jc-key-car:has(canvas[data-z0="1"],canvas[data-z1="1"],canvas[data-z2="1"],canvas[data-z3="1"],canvas[data-z4="1"],canvas[data-z5="1"]).jc3d-ready>#jetour-3d{visibility:hidden}
 </style>
