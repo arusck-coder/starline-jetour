@@ -454,7 +454,58 @@ async function readWarmupSessions(env) {
   return result.results||[];
 }
 
-async function sendCommand(env, action) {
+// Public StarLine OpenAPI comfort-option IDs, not arbitrary CAN or flexible-logic commands.
+const COMFORT_IDS=new Set(["eng_steering_wheel_heater","eng_window_mirror_heater","eng_seat_heater","eng_climate_cfg","eng_climate_cfg_auto","eng_seat_cooler"]);
+function comfortError(stage,providerCode=null){return Object.assign(new Error(stage),{stage,providerCode})}
+function normalizeComfort(payload){
+  if(!Array.isArray(payload?.comfort_options))throw comfortError("comfort_format");
+  const seen=new Set(), options=[];
+  for(const item of payload.comfort_options){
+    if(!COMFORT_IDS.has(item?.id))continue;
+    if(seen.has(item.id)||typeof item.enabled!=="boolean")throw comfortError("comfort_format");
+    seen.add(item.id);const option={id:item.id,enabled:item.enabled};
+    if(item.id==="eng_climate_cfg"){
+      const m=item.modifier;
+      if(m&&[m.min,m.max,m.step,m.value].every(Number.isInteger)&&m.step>0&&m.min>=0&&m.max<=50&&m.min<=m.value&&m.value<=m.max&&(m.value-m.min)%m.step===0)option.modifier={min:m.min,max:m.max,step:m.step,value:m.value};
+    }
+    options.push(option);
+  }
+  return options;
+}
+async function comfortRequest(deviceId,headers,changes=null){
+  const base=STARLINE_API+"/json/v1/device/"+encodeURIComponent(deviceId);
+  async function read(){
+    const response=await fetchWithTimeout(base+"/supported_comfort_options",{headers});
+    let data;try{data=await response.json()}catch{throw comfortError("comfort_read",response.status)}
+    if(!response.ok||Number(String(data?.code??"").replace(",",""))!==200)throw comfortError("comfort_read",data?.code??response.status);
+    return normalizeComfort(data);
+  }
+  const options=await read();
+  if(changes===null)return {options,confirmed:true};
+  const byId=new Map(options.map(o=>[o.id,o]));
+  for(const delta of changes){
+    const option=byId.get(delta.id);
+    if(!option)throw comfortError("comfort_unsupported");
+    if(delta.id==="eng_climate_cfg"&&(!option.modifier||!Number.isInteger(delta.value)||delta.value<option.modifier.min||delta.value>option.modifier.max||(delta.value-option.modifier.min)%option.modifier.step!==0))throw comfortError("comfort_range");
+  }
+  // Send only documented supported options, maintaining unchanged settings as read from StarLine.
+  const body=options.map(o=>{const delta=changes.find(d=>d.id===o.id);const entry={id:o.id,enabled:delta?.enabled??o.enabled};if(o.modifier)entry.modifier={value:delta?.value??o.modifier.value};return entry});
+  let response,data,accepted=false;
+  try{
+    response=await fetchWithTimeout(base+"/put_comfort_options",{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({comfort_options:body})});
+    data=await response.json();
+    accepted=response.ok&&Number(String(data?.code??"").replace(",",""))===200;
+  }catch{}
+  // Never resend an uncertain request. Confirm by independent readback.
+  let actual;try{actual=await read()}catch{return {options:null,accepted,confirmed:false,stage:"comfort_verify",providerCode:data?.code??response?.status??null}}
+  const confirmed=changes.every(d=>{const a=actual.find(o=>o.id===d.id);return a&&a.enabled===d.enabled&&(d.id!=="eng_climate_cfg"||a.modifier?.value===d.value)});
+  return {options:actual,accepted,confirmed,stage:confirmed?null:"comfort_verify",providerCode:data?.code??response?.status??null};
+}
+function validComfortChanges(changes){
+  return Array.isArray(changes)&&changes.length>0&&changes.length<=COMFORT_IDS.size&&new Set(changes.map(x=>x?.id)).size===changes.length&&changes.every(x=>x&&COMFORT_IDS.has(x.id)&&typeof x.enabled==="boolean"&&(x.id==="eng_climate_cfg"?Number.isInteger(x.value):x.value===undefined));
+}
+
+async function sendCommand(env, action, changes=null) {
   const commands={
     signal:{type:"poke",value:1,capability:"poke"},
     arm:{type:"arm_start",value:1,capability:"arm_start"},
@@ -463,7 +514,7 @@ async function sendCommand(env, action) {
     stop:{type:"ign_stop",value:1,capability:"ign_stop"}
   };
   let command=commands[action];
-  if(!command) throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
+  if(!command&&action!=="comfort_read"&&action!=="comfort_write") throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -517,7 +568,9 @@ async function sendCommand(env, action) {
     if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
     const reportedOnline=Number(selectedDevice?.status)===1
       || String(selectedDevice?.status||"").toLowerCase()==="online";
+    if(action==="comfort_read")return await comfortRequest(deviceId,headers);
     if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
+    if(action==="comfort_write"){stage="comfort_write";return await comfortRequest(deviceId,headers,changes)}
     stage="command_capabilities";
     const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
     let library=null;
@@ -571,16 +624,27 @@ export default {
     const statusRoute=request.method==="GET"&&path==="/api/status";
     const trackRoute=request.method==="GET"&&path==="/api/track";
     const commandRoute=request.method==="POST"&&path==="/api/command";
+    const comfortRoute=["GET","POST"].includes(request.method)&&path==="/api/comfort";
     const batteryHistoryRoute=request.method==="GET"&&path==="/api/battery-history";
     const mileageHistoryRoute=request.method==="GET"&&path==="/api/mileage-history";
     const eventsRoute=request.method==="GET"&&path==="/api/events";
     const warmupsRoute=request.method==="GET"&&path==="/api/warmups";
     const warmupStartRoute=request.method==="POST"&&path==="/api/warmup/start";
-    if(!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!mileageHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
+    if(!comfortRoute&&!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!mileageHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
     if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
+    if(comfortRoute){
+      let changes=null;
+      if(request.method==="POST"){
+        let body;try{body=await request.json()}catch{return json({error:"Invalid request"},400,allowed)}
+        changes=body?.changes;
+        if(!validComfortChanges(changes))return json({error:"Invalid comfort options",stage:"comfort_input"},400,allowed);
+      }
+      try{return json(await sendCommand(env,changes===null?"comfort_read":"comfort_write",changes),200,allowed)}
+      catch(error){return json({error:"StarLine comfort failed",stage:error?.stage||"comfort_unknown",providerCode:error?.providerCode??null},502,allowed)}
+    }
     if(batteryHistoryRoute) {
       try { return json({readings:await readBatteryHistory(env,url.searchParams.get("hours"))},200,allowed); }
       catch(error) { return json({error:"Battery history storage is not configured"},503,allowed); }

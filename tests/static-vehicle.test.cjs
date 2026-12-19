@@ -42,7 +42,7 @@ preview('strong');assert.equal(stage.dataset.alarm,'none','demo mode cannot over
 stage.dataset.liveAlarm='true';stage.dataset.zoneBits='100001';observer();
 assert.equal(img.src,'./assets/vehicle/top.png');assert.equal(stage.dataset.alarm,'strong');assert.equal(nodes['.vehicle-zones'].children.length,2);
 const sw=read('sw.js');new vm.Script(sw);
-for(const v of ['front-quarter','rear-quarter','front','rear','side','top','scene.css','scene.js']){
+for(const v of ['front-quarter','rear-quarter','front','rear','side','top','scene.css','scene.js','cabin.webp']){
  const filename=v.includes('.')?v:v+'.png';assert.ok(sw.includes('./assets/vehicle/'+filename));
 }
 const html=read('index.html');

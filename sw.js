@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v42-command';
+const CACHE = 'jetour-connect-shell-v43-climate';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
@@ -14,7 +14,8 @@ const SHELL = [
   './assets/vehicle/front.png',
   './assets/vehicle/rear.png',
   './assets/vehicle/side.png',
-  './assets/vehicle/top.png'
+  './assets/vehicle/top.png',
+  './assets/vehicle/cabin.webp'
 ];
 
 self.addEventListener('install', event => {
