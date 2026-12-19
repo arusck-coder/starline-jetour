@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v40-static';
+const CACHE = 'jetour-connect-shell-v41-cockpit';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
@@ -57,3 +57,5 @@ self.addEventListener('fetch', event => {
     } catch { return Response.error(); }
   })());
 });
+
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});const scope=self.registration.scope;const tab=tabs.find(client=>client.url.startsWith(scope));if(tab)return tab.focus();return self.clients.openWindow(scope)})())});

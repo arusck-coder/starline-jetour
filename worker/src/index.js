@@ -457,7 +457,8 @@ async function sendCommand(env, action) {
     signal:{type:"poke",value:1,capability:"poke"},
     arm:{type:"arm_start",value:1,capability:"arm_start"},
     disarm:{type:"arm_stop",value:1,capability:"arm_stop"},
-    start:{type:"ign_start",value:1,capability:"ign_start"}
+    start:{type:"ign_start",value:1,capability:"ign_start"},
+    stop:{type:"ign_stop",value:1,capability:"ign_stop"}
   };
   const command=commands[action];
   if(!command) throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
@@ -657,7 +658,7 @@ export default {
     }
     let body;
     try { body=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
-    if(!["signal","arm","disarm","start"].includes(body?.action)) return json({error:"Unsupported command"},400,allowed);
+    if(!["signal","arm","disarm","start","stop"].includes(body?.action)) return json({error:"Unsupported command"},400,allowed);
     try { return json(await sendCommand(env,body.action),200,allowed); }
     catch(error) {
       const stage=typeof error?.stage==="string"?error.stage:"unknown";
