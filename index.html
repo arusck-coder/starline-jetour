@@ -1410,8 +1410,8 @@
  <path d="M192 405q18 10 36 0M192 516q18 10 36 0"/>
 </g>
 <g fill="#101827" stroke="#9fb0c9" stroke-width="2">
- <path d="M49 248q-12-7-17 7l-4 27q-1 8 7 9l19-2z"/>
- <path d="M371 248q12-7 17 7l4 27q1 8-7 9l-19-2z"/>
+ <path class="jc-mirror-left" d="M49 248q-12-7-17 7l-4 27q-1 8 7 9l19-2z"/>
+ <path class="jc-mirror-right" d="M371 248q12-7 17 7l4 27q1 8-7 9l-19-2z"/>
  <path d="M62 594q-12 1-12 14l4 24q2 8 10 6l18-8z"/>
  <path d="M358 594q12 1 12 14l-4 24q-2 8-10 6l-18-8z"/>
 </g>
@@ -1419,17 +1419,16 @@
 <g fill="#a8b8d2" opacity=".7"><circle cx="210" cy="24" r="4"/><circle cx="210" cy="735" r="4"/></g>
 </svg>`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
-  function securityZones(){
-    const doors=liveVehicle?.doors,trunk=liveVehicle?.trunk,engine=liveVehicle?.engineRunning;
-    const doorOpen=Array.isArray(doors)?doors.map((v,i)=>v===true?['Передняя левая дверь','Передняя правая дверь','Задняя левая дверь','Задняя правая дверь'][i]||'Дверь открыта':null).filter(Boolean):doors===true?['Дверь открыта']:[];
-    const doorKnown=doors!==undefined&&doors!==null,trunkKnown=trunk!==undefined&&trunk!==null,engineKnown=engine!==undefined&&engine!==null;
-    const rows=[
-      {name:'Двери',detail:doorOpen.length?doorOpen.join(', '):doorKnown?'Все двери закрыты':'Нет данных',icon:'▣',alert:doorOpen.length>0,known:doorKnown},
-      {name:'Багажник',detail:trunkKnown?(trunk?'Открыт':'Закрыт'):'Нет данных',icon:'▤',alert:trunk===true,known:trunkKnown},
-      {name:'Двигатель',detail:engineKnown?(engine?'Работает':'Выключен'):'Нет данных',icon:'◉',alert:engine===true,known:engineKnown}
-    ];
-    const verified=rows.every(x=>x.known);
-    return '<section class="security-panel"><div class="security-panel-head"><div><span class="events-kicker">SECURITY MONITOR</span><h3>Зоны автомобиля</h3></div><span class="security-status '+(verified?'verified':'pending')+'"><i></i>'+(verified?'ДАННЫЕ ПОЛУЧЕНЫ':'ОЖИДАНИЕ')+'</span></div><div class="security-car-layout"><div class="security-car-outline"><div class="security-car-window"></div><div class="security-car-cabin"></div><span class="security-car-label">JETOUR X70 PLUS</span></div><div class="security-zone-list">'+rows.map(x=>'<div class="security-zone-card '+(x.alert?'zone-alert':x.known?'zone-ok':'zone-unknown')+'"><span class="security-zone-icon">'+x.icon+'</span><div><b>'+x.name+'</b><small>'+escapeHtml(x.detail)+'</small></div><i class="security-zone-dot"></i></div>').join('')+'</div></div><p class="security-caption">Состояние отображается по последним данным, полученным от StarLine.</p></section>';
+  function securityZones(online,alarm){
+    const labels=['Передняя левая','Передняя правая','Задняя левая','Задняя правая'];
+    const doors=online?liveVehicle?.doors:null;
+    const open=Array.isArray(doors)?labels.filter((_,i)=>doors[i]===true):[];
+    const doorState=open.length||doors===true?true:doors===false||Array.isArray(doors)&&labels.every((_,i)=>doors[i]===false)?false:null;
+    const row=(name,value,detail)=>'<div class="jc-zone '+(value===true?'jc-zone-open':'')+'"><b>'+name+'</b><span>'+detail+'</span></div>';
+    return '<section class="jc-zones" aria-label="Охранные зоны"><h2>Охранные зоны</h2><div class="jc-zone-grid">'+
+      row('Двери',doorState,open.length?open.join(', '):doorState===true?'Открыта дверь':doorState===false?'Закрыты':'Нет данных')+
+      [['Капот',online?liveVehicle?.hood:null],['Багажник',online?liveVehicle?.trunk:null]].map(([label,value])=>row(label,value,value===true?'Открыт':value===false?'Закрыт':'Нет данных')).join('')+
+      row('Тревога',alarm,alarm===true?'Активна':alarm===false?'Нет тревоги':'Нет данных')+'</div></section>';
   }
   function overview(){
     const battery=numericReading(liveVehicle?.battery), cabin=numericReading(liveVehicle?.cabinTemperature), engineTemp=numericReading(liveVehicle?.engineTemperature);
@@ -1450,7 +1449,8 @@
     const action=(symbol,label,command,enabled,active=false,hint='')=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'" '+(enabled?'':'disabled')+' title="'+hint+'"><span>'+symbol+'</span><b>'+label+'</b></button>';
     const blocked=commandPending||engineCommandState!=='idle';
     const lockAction=armed===true?'disarm':'arm';
-    const stage=homeMode==='key'?'<div class="jc-key-car">'+car+'</div>':homeMode==='3d'?'<div class="jetour3d-wrap"><img class="jc3d-fallback" src="./assets/jetour-cover.png" alt="Jetour X70 Plus"><canvas id="jetour-3d" data-armed="'+(armed===true)+'" data-running="'+(engine===true)+'" aria-label="Интерактивная 3D-модель Jetour X70 Plus"></canvas><div class="jetour3d-hint">Потяните, чтобы повернуть</div></div>':'<img class="jc-cover" src="./assets/jetour-cover.png" alt="Чёрный Jetour X70 Plus">';
+    const lights=online?liveVehicle.headlights:null;
+    const stage=homeMode==='key'?'<div class="jc-key-car" data-armed="'+(armed??'unknown')+'">'+car+'</div>':homeMode==='3d'?'<div class="jetour3d-wrap"><img class="jc3d-fallback" src="./assets/jetour-cover.png" alt="Jetour X70 Plus"><canvas id="jetour-3d" data-armed="'+(armed??'unknown')+'" data-guard="'+(armed??'unknown')+'" data-running="'+(engine??'unknown')+'" data-lights="'+(lights??'unknown')+'" aria-label="Интерактивная 3D-модель Jetour X70 Plus"></canvas><div class="jetour3d-hint">Потяните, чтобы повернуть</div></div>':'<img class="jc-cover" src="./assets/jetour-cover.png" alt="Чёрный Jetour X70 Plus">';
     const timer=engine===true?'<section class="engine-timer-card"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель работает</b><small>Подтверждено StarLine</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">—:—</strong><small>До планового окончания*</small></div></section><p class="jc-note">* Плановое время — не команда остановки двигателя.</p>':'';
     return `
       <section class="lg-home jc-home">
@@ -1463,10 +1463,10 @@
         </div>
         <div class="lg-car-stage jc-stage jc-stage-${homeMode} ${armed===true?'armed':''} ${engine===true?'running':''} ${alarm===true?'jc-alarm':''}">
           <div class="lg-car-aura"></div>
-          <div class="jc-stage-status"><span class="${armed===true?'jc-secure':''}">${armed===true?lock:armed===false?unlock:pulse}${guard}</span><span>${motor}</span></div>
+          <div class="jc-stage-status"><span class="${armed===true?'jc-secure':''}">${armed===true?lock:armed===false?unlock:pulse}${guard}</span><span class="${engine===true?'jc-engine-on':''}">${motor}</span></div>
           ${stage}
           ${alarm===true?'<div class="jc-alarm-label" role="alert">Тревога · StarLine</div>':''}
-          <div class="jc-stage-caption">StarLine S96 v2</div>
+          <div class="jc-stage-caption">StarLine S96 v2</div><div class="jc-stage-lights">Фары: ${lights===true?'включены':lights===false?'выключены':'нет данных'}</div>
         </div>
         <div class="lg-actions">
           ${action(armed===true?unlock:lock,armed===true?'Снять':'Охрана',armed===true?'Снять':'Охрана',!blocked&&typeof armed==='boolean'&&canSend(lockAction),false,'Постановка и снятие с охраны')}
@@ -1476,6 +1476,7 @@
         </div>
         ${engineCommandMessage?'<div class="jc-command-note" role="status">'+escapeHtml(engineCommandMessage)+'</div>':''}
         ${timer}
+        ${homeMode==='key'?securityZones(online,alarm):''}
         <div class="lg-stats">
           ${metric(icon('<path d="M7 3h7v18H5V3h2zM14 8h2l3 3v7a2 2 0 0 1-4 0v-3M7 6h5v5H7z"/>'),'Топливо',fuelText)}
           ${metric(icon('<path d="M12 3a2 2 0 0 0-2 2v9a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2z"/>'),'Салон',cabin!==null?cabin.toFixed(0)+' °C':'—')}
@@ -1730,7 +1731,24 @@
     render();
     setTimeout(()=>{if(token===engineMonitorToken){engineCommandState='idle';engineCommandMessage='';render()}},9000);
   }
-  function render(){const badge=document.querySelector('.badge'),footer=document.querySelector('.footer'),demo=document.querySelector('.demo');if(demo)demo.innerHTML=apiConnected?'<strong>● STARLINE ПОДКЛЮЧЁН</strong>Данные автомобиля получены через StarLine.':'<strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.';if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 15 мин':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){content.innerHTML=overview();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();updateEngineCountdown()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();if(!outsideWeather.updatedAt||Date.now()-Date.parse(outsideWeather.updatedAt)>15*60*1000)loadOutsideWeather();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
+  function renderOverview(){
+    const template=document.createElement('template');
+    template.innerHTML=overview();
+    // Keep the car node so each status poll updates rather than recreates its animation.
+    for(const selector of ['.jc-key-car','.jetour3d-wrap']){
+      const previous=content.querySelector(selector),next=template.content.querySelector(selector);
+      if(!previous||!next)continue;
+      const incoming=next.querySelector('canvas')||next;
+      const existing=previous.querySelector('canvas')||previous;
+      for(const field of Object.keys(incoming.dataset)){
+        const value=incoming.dataset[field];
+        if(value!=='unknown'||field!=='armed')existing.dataset[field]=value;
+      }
+      next.replaceWith(previous);
+    }
+    content.replaceChildren(template.content);
+  }
+  function render(){const badge=document.querySelector('.badge'),footer=document.querySelector('.footer'),demo=document.querySelector('.demo');if(demo)demo.innerHTML=apiConnected?'<strong>● STARLINE ПОДКЛЮЧЁН</strong>Данные автомобиля получены через StarLine.':'<strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.';if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 15 мин':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){renderOverview();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();updateEngineCountdown()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();if(!outsideWeather.updatedAt||Date.now()-Date.parse(outsideWeather.updatedAt)>15*60*1000)loadOutsideWeather();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('click',e=>{
     const mode=e.target.closest('[data-home-mode]');
     if(mode){homeMode=mode.dataset.homeMode;localStorage.setItem(viewKey,homeMode);render();return}
@@ -1901,33 +1919,26 @@ const mounted=new WeakSet();
   const smokeMat=new THREE.MeshBasicMaterial({color:0xb8c8d8,transparent:true,opacity:.0,depthWrite:false});
   const smoke=[];
   for(let i=0;i<36;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%4)*.012,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/36,exhaust:[-.82,-.56,.56,.82][i%4]})}
-  const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:canvas.dataset.running==='true'?1:0,mirror:0,armed:canvas.dataset.armed==='true',engine:canvas.dataset.running==='true',view:'front'};let dragging=false,lx=0,ly=0;
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const state={targetY:.36,targetX:0};let dragging=false,lx=0,ly=0;
+  const mirrorAngle=side=>canvas.dataset.armed==='true'?-side*.96:0;
+  mirrorPivots.forEach(({pivot,side})=>{pivot.rotation.y=mirrorAngle(side)});
   canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-  window.jetourScene={
-   play(kind){const now=performance.now();
-    if(kind==='lock'){state.armed=true;state.engine=false;state.view='front';state.door=0;state.mirror=1;state.blinkUntil=now+1150;state.lights=0}
-    else if(kind==='unlock'){state.armed=false;state.view='front';state.door=0;state.mirror=0;state.blinkUntil=now+1150;state.lights=1}
-    else if(kind==='start'){state.engine=true;state.armed=false;state.view='rear';state.lights=1;state.blinkUntil=now+650}
-    else if(kind==='stop'){state.engine=false;state.view='front';state.lights=0}
-   },
-   setEngineRunning(running){if(running){state.engine=true;state.view='rear';state.lights=1;state.armed=false}else if(state.engine){state.engine=false;state.view='front';state.lights=0}},
-   setArmed(armed){state.armed=!!armed;if(armed){state.engine=false;state.lights=0;state.view='front'}}
-  };
   const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
-  function frame(){if(!canvas.isConnected){ro.disconnect();const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const material of (Array.isArray(o.material)?o.material:[o.material]))if(material)resources.add(material)});resources.forEach(x=>x.dispose());renderer.dispose();renderer.forceContextLoss();return}requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();const targetCamera=state.view==='rear'?cameraRear:cameraFront;
-   camera.position.lerp(targetCamera,.035);camera.lookAt(0,.82,0);
-   car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
-   doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
-   // Mirrors fold inward when armed and unfold on unlock / engine start.
-   mirrorPivots.forEach(m=>{const target=state.armed?m.side*-.72:0;m.pivot.rotation.y+=(target-m.pivot.rotation.y)*.075});
-   if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
-   haloMat.opacity+=((state.armed ? .68 : 0)-haloMat.opacity)*.08;
-   if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
-   halo.rotation.z=t*.035;
-   smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.39-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
+  function frame(){if(!canvas.isConnected){ro.disconnect();const resources=new Set();scene.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const material of (Array.isArray(o.material)?o.material:[o.material]))if(material)resources.add(material)});resources.forEach(x=>x.dispose());renderer.dispose();renderer.forceContextLoss();return}requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;const reduced=motion.matches,engine=canvas.dataset.running==='true',lights=canvas.dataset.lights==='true',armed=canvas.dataset.guard==='true';const targetCamera=engine?cameraRear:cameraFront;
+   camera.position.lerp(targetCamera,reduced?1:1-Math.exp(-dt*3));camera.lookAt(0,.82,0);
+   const ease=reduced?1:1-Math.exp(-dt*12);
+   car.rotation.y+=(state.targetY-car.rotation.y)*ease;car.rotation.x+=(state.targetX-car.rotation.x)*ease;
+   car.position.y=reduced?0:Math.sin(t*1.1)*.009;
+   mirrorPivots.forEach(({pivot,side})=>{pivot.rotation.y+=(mirrorAngle(side)-pivot.rotation.y)*ease});
+   led.emissiveIntensity+=( (lights?3.2:.03)-led.emissiveIntensity)*ease;
+   tail.emissiveIntensity+=( (lights?1.35:.06)-tail.emissiveIntensity)*ease;
+   haloMat.opacity+=((armed?.64:0)-haloMat.opacity)*ease;
+   haloGlow.intensity=armed?3.5:0;
+   smoke.forEach((p,i)=>{if(!engine||reduced){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.39-rise*.18);p.mesh.scale.setScalar(.65+phase*3.3);p.mesh.material.opacity=(1-phase)*.22});
    renderer.render(scene,camera)
   }frame();canvas.parentElement?.classList.add('jc3d-ready');
  }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement?.classList.add('no-3d')}
@@ -2060,5 +2071,18 @@ const mounted=new WeakSet();
 .jc-command-note,.jc-note{font-size:11px;line-height:1.45;color:#bfd0e3;padding:8px 10px;margin:0 0 6px}
 .jc-command-note{background:#152c4b;border-radius:12px}
 @media(max-width:375px){.jc-home h1.lg-brand{font-size:27px}.jc-home .jc-stage{height:235px;min-height:235px}.jc-home .jc-stage-key{height:270px;min-height:270px}.jc-home .lg-metric{padding:8px 4px}.jc-home .lg-metric b{font-size:15px}.jc-home .lg-action b{font-size:10px}.jc-stage-status{font-size:10px}}
+.jc-mirror-left,.jc-mirror-right{transition:transform .32s ease-out}
+.jc-mirror-left{transform-origin:49px 248px}.jc-mirror-right{transform-origin:371px 248px}
+.jc-key-car[data-armed="true"] .jc-mirror-left{transform:rotate(-46deg)}
+.jc-key-car[data-armed="true"] .jc-mirror-right{transform:rotate(46deg)}
+.jc-stage-lights{position:absolute;bottom:11px;right:14px;z-index:3;font-size:10px;color:#c1d4ec;text-shadow:0 2px 8px #000}
+.jc-stage .jetour3d-hint{bottom:29px}
+.jc-stage-status .jc-engine-on{color:#92e5bf;border-color:#76dfac50}
+.jc-home .jc-stage,.jc-view-tabs button{transition:background-color .2s,border-color .2s,box-shadow .2s}
+.jc-zones{margin-top:9px;padding:11px;border:1px solid #8fb7eb30;border-radius:18px;background:linear-gradient(145deg,#172e4a,#101e32)}
+.jc-zones h2{margin:0 0 7px;font-size:13px;color:#e3efff}
+.jc-zone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.jc-zone{display:grid;gap:3px;padding:6px 8px;background:#a6cfff0b;border-radius:9px;color:#bccfe6;font-size:11px}
+.jc-zone-open{color:#ffc1c8;background:#ff61732b}
 @media(prefers-reduced-motion:reduce){.jc-home *{animation:none!important;transition:none!important}}
 </style>
