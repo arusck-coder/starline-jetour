@@ -1,4 +1,4 @@
-name: Static vehicle browser smoke test
+name: iPhone UI and PWA smoke test
 on:
   pull_request:
     paths:
@@ -32,6 +32,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mobile-vehicle-screenshots
+          name: iphone-vehicle-screenshots
           path: test-results/
           if-no-files-found: ignore
