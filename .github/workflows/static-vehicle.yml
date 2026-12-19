@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/static-vehicle.test.cjs
+      - run: node tests/events.test.cjs
       - run: node tests/service-worker.test.cjs
       - run: node tests/worker-preview.test.cjs
       - run: node tests/worker-command.test.cjs

@@ -123,3 +123,35 @@ body[data-jetour-theme="mint"]{--cockpit-accent:#8be4c3;--cockpit-panel:#16342f;
   padding:6px 1px;align-content:center;
 }
 .lg-home .vehicle-visual + .vehicle-controls{margin-top:5px}
+
+/* Event journal shares the dashboard palette. Only safety states use signal colors. */
+body .events-screen{--event-surface:color-mix(in srgb,var(--cockpit-panel) 65%,var(--cockpit-shadow));--event-muted:color-mix(in srgb,var(--cockpit-ink) 70%,var(--cockpit-shadow));color:var(--cockpit-ink);max-width:520px;gap:12px}
+.events-screen .events-hero,.events-screen .events-log{background:var(--event-surface);border:1px solid var(--cockpit-line);border-radius:20px;box-shadow:none;padding:14px}
+.events-screen .events-hero h2,.events-screen .events-log h3{margin:0;color:var(--cockpit-ink);font-size:clamp(17px,4.7vw,21px)}
+.events-screen .events-hero p,.events-screen .events-summary span,.events-screen .events-entry-meta time,.events-screen .events-empty small,.events-screen .events-footnote{color:var(--event-muted)}
+.events-screen .events-refresh{display:grid;place-items:center;background:var(--cockpit-panel);color:var(--cockpit-ink);border-color:var(--cockpit-line);width:44px;height:44px;flex:none}
+.events-screen svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.events-screen .events-summary{gap:0;margin-top:12px;border:1px solid var(--cockpit-line);border-radius:14px;background:var(--cockpit-shadow)}
+.events-screen .events-summary>div{border:0;border-radius:0;background:transparent;text-align:center;padding:9px 2px}
+.events-screen .events-summary>div+div{border-left:1px solid var(--cockpit-line)}
+.events-screen .events-summary strong{font-size:20px;color:var(--cockpit-ink)}
+.events-screen .events-summary span{font-size:10px;line-height:1.2}
+.events-screen .events-summary .has-alarms strong{color:#ff8792}
+.events-screen .events-summary .has-warnings strong{color:#ffc86e}
+.events-screen .events-timeline{display:grid;gap:7px;margin-top:10px}
+.events-screen .events-timeline:before{display:none}
+.events-screen .events-entry,.events-screen .events-entry+.events-entry{gap:10px;align-items:center;padding:10px 8px;border:1px solid var(--cockpit-line);border-radius:13px;background:var(--cockpit-shadow)}
+.events-screen .events-entry-marker{width:38px;height:38px;border:1px solid var(--cockpit-line);border-radius:12px;color:var(--cockpit-ink);background:var(--cockpit-panel)}
+.events-screen .events-entry-meta span{font-size:9px;line-height:1.25;font-weight:650;letter-spacing:.02em;color:var(--event-muted)}
+.events-screen .events-entry-meta time{flex:none;font-size:10px;white-space:nowrap}
+.events-screen .events-entry-body p{margin:4px 0 0;color:var(--cockpit-ink);font-size:13px;overflow-wrap:anywhere;line-height:1.4}
+.events-screen .events-entry.critical,.events-screen .events-entry.alarm{border-color:#ff657866;background:color-mix(in srgb,#ff5261 9%,var(--cockpit-shadow))}
+.events-screen .events-entry.critical .events-entry-marker,.events-screen .events-entry.alarm .events-entry-marker{color:#ff8792;border-color:#ff657880;background:#ff52611c}
+.events-screen .events-entry.critical .events-entry-meta span,.events-screen .events-entry.alarm .events-entry-meta span{color:#ff8792}
+.events-screen .events-entry.warning{border-color:#ffc26066;background:color-mix(in srgb,#ffb750 8%,var(--cockpit-shadow))}
+.events-screen .events-entry.warning .events-entry-marker{color:#ffc86e;border-color:#ffc26080;background:#ffb7501c}
+.events-screen .events-entry.warning .events-entry-meta span,.events-screen .events-load-error{color:#ffc86e}
+.events-screen .events-load-error{font-size:12px;padding:8px;border:1px solid #ffc26066;border-radius:10px}
+.events-screen .events-empty,.events-screen .events-empty-icon{color:var(--cockpit-ink)}
+.events-screen .events-loader{border-color:var(--cockpit-line);border-top-color:var(--cockpit-ink)}
+@media(max-width:350px){.events-screen .events-entry-meta{flex-wrap:wrap;gap:2px}.events-screen .events-hero,.events-screen .events-log{padding:10px}}
