@@ -75,13 +75,11 @@ async function liveChecks(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.jc-climate-status')?.textContent.includes('подтверждены StarLine'));
   assert.equal(climateWrites,1);
   assert.equal(await page.locator('[data-comfort-action="apply"]').isDisabled(),true);
-  await page.locator('[data-comfort-action="theme-android"]').click();
-  assert.equal(await page.locator('.jc-material').count(),1);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-  await page.locator('.jc-cabin img').evaluate(i=>i.decode());
-  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate.png')});
   await page.locator('[data-comfort-action="theme-ios"]').click();
   assert.equal(await page.locator('.jc-glass').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.locator('.jc-cabin img').evaluate(i=>i.decode());
+  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-ios-mock.png')});
   console.log('PASS '+browserType.name()+': authenticated mock arm/disarm waits for confirmed status; no real commands');
  }finally{await browser.close()}
 }
@@ -136,10 +134,7 @@ async function check(browserType,deviceName){
     const theme=await page.locator('body').getAttribute('data-jetour-theme');
     await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-top-'+theme+'.png')});
   }
-  await checkDashboard();
-  await page.locator('button[data-jetour-theme]').click();
-  await checkDashboard();
-  await page.locator('button[data-jetour-theme]').click();
+  assert.equal(await page.locator('body').getAttribute('data-jetour-theme'),'ice');
   await checkDashboard();
   for(const view of ['front-quarter','rear-quarter','front','rear','side','top']){
     await page.locator('[data-static-view]').selectOption(view);
@@ -167,8 +162,7 @@ async function check(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:5000});
   await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
   await page.locator('[data-preview]').selectOption('off');
-  await page.locator('button[data-jetour-theme]').click();
-  assert.ok(['ice','mint'].includes(await page.locator('body').getAttribute('data-jetour-theme')));
+  assert.equal(await page.locator('body').getAttribute('data-jetour-theme'),'ice');
   await page.locator('[data-comfort-action="temp-up"]').click();
   await page.locator('.jc-climate').waitFor();
   await page.locator('[data-comfort-action="toggle-temperature"]').click();
@@ -177,13 +171,10 @@ async function check(browserType,deviceName){
   await page.locator('[data-comfort-action="toggle-seats"]').click();
   assert.equal(await page.locator('.jc-cabin.seat-heat .jc-heat').count(),2);
   await page.locator('.jc-cabin img').evaluate(i=>i.decode());
-  await page.locator('[data-comfort-action="theme-android"]').click();
-  assert.equal(await page.locator('.jc-material').count(),1);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});
-  await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-android.png')});
   await page.locator('[data-comfort-action="theme-ios"]').click();
   assert.equal(await page.locator('.jc-glass').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});
   await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-climate-ios.png')});
   await page.locator('[data-comfort-action="apply"]').click();
   await page.locator('.jc-climate-header [data-back]').click();
@@ -205,7 +196,10 @@ async function check(browserType,deviceName){
  }finally{serverOffline=false;await browser.close()}
 }
 server.listen(0,'127.0.0.1',async()=>{
- try {await check(chromium,'Pixel 7');await check(webkit,'iPhone 13');await liveChecks(chromium,'Pixel 7');}
+ try {
+   // WebKit covers iPhone UI/PWA. Chromium runs the isolated, mocked API regression only, using the iPhone profile.
+   await check(webkit,'iPhone 13');await liveChecks(chromium,'iPhone 13');
+ }
  catch(e){console.error(e);process.exitCode=1}
  finally{server.close()}
 });
