@@ -107,3 +107,19 @@ body[data-jetour-theme="mint"]{--cockpit-accent:#8be4c3;--cockpit-panel:#16342f;
   body .bottom-nav button,body .bottom-nav button.active{color:var(--cockpit-ink)!important;box-shadow:none!important}
   body .bottom-nav button.active{background:var(--cockpit-panel)!important;border-color:var(--cockpit-line)!important}
 }
+
+/* Top view: four controls share the image area, leaving the center clear.
+   Wide side/front/rear artwork retains its own horizontal command row. */
+.lg-home .vehicle-visual{position:relative;min-width:0}
+.lg-home .jetour-drive-card[data-view="top"] .vehicle-visual .lg-actions{
+  position:absolute;inset:0;z-index:4;display:grid;
+  grid-template-columns:clamp(64px,23%,96px) clamp(64px,23%,96px);
+  grid-template-rows:repeat(2,minmax(0,1fr));
+  justify-content:space-between;align-items:center;
+  gap:0;padding:0;pointer-events:none;
+}
+.lg-home .jetour-drive-card[data-view="top"] .vehicle-visual .lg-action{
+  pointer-events:auto;width:100%;min-height:64px;
+  padding:6px 1px;align-content:center;
+}
+.lg-home .vehicle-visual + .vehicle-controls{margin-top:5px}
