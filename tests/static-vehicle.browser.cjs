@@ -62,6 +62,7 @@ async function check(browserType,deviceName){
   const origin='http://127.0.0.1:'+server.address().port;
   await context.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   const page=await context.newPage(),errors=[];
+  page.on('console',m=>{if(m.type()==='error')console.log('browser:',m.text().slice(0,200))});
   page.on('pageerror',e=>errors.push(String(e)));
   const url=origin+'/starline-jetour/?source=homescreen';
   await page.goto(url);await page.locator('.static-vehicle').waitFor();
@@ -88,9 +89,9 @@ async function check(browserType,deviceName){
   await page.locator('[data-static-view]').selectOption('auto');
   assert.equal(await attr('view'),'top');
   await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
-  assert.equal(await attr('armed'),'true');
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000});
   await page.locator('.jetour-drive-card [data-command="Снять"]').click();
-  assert.equal(await attr('armed'),'false');
+  await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:5000});
   await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
   await page.locator('[data-preview]').selectOption('off');
   await page.locator('[data-jetour-theme]').click();
