@@ -1790,15 +1790,18 @@
   rounded(car,1.38,.025,1.85,.06,dark,0,1.713,-.12);
   for(const x of [-.78,.78]){box(car,.045,.055,2.18,chrome,x,1.72,-.12);box(car,.045,.045,.28,chrome,x,1.69,1.0)}
   // Side window panels with dark pillars and chrome lower edge.
+  const mirrorPivots=[];
   for(const side of [-1,1]){
    box(car,.035,.61,1.08,glass,side*.954,1.25,.48,0,0,side*.02);
    box(car,.035,.61,1.05,glass,side*.954,1.25,-.73,0,0,-side*.02);
    box(car,.045,.68,.055,blackChrome,side*.975,1.23,-.12);
    box(car,.045,.035,2.12,chrome,side*.97,.83,-.12);
    box(car,.045,.045,1.96,blackChrome,side*1.04,.58,-.12);
-   // mirrors, handles, sculpted side skirts
-   const mirror=rounded(car,.31,.17,.32,.06,paint,side*1.17,1.13,.91);
-   box(car,.035,.045,.23,chrome,side*1.32,1.11,.91);
+   // Folding mirrors on individual pivots.
+   const mirrorPivot=new THREE.Group();mirrorPivot.position.set(side*1.02,1.12,.91);car.add(mirrorPivot);
+   rounded(mirrorPivot,.31,.17,.32,.06,paint,side*.15,.01,0);
+   box(mirrorPivot,.035,.045,.23,chrome,side*.29,-.01,0);
+   mirrorPivots.push({pivot:mirrorPivot,side});
    for(const z of [.5,-.72])box(car,.035,.045,.2,chrome,side*1.105,.86,z);
    box(car,.09,.14,2.7,dark,side*1.06,.31,-.12);
   }
@@ -1893,6 +1896,8 @@
    camera.position.lerp(targetCamera,.035);camera.lookAt(0,.82,0);
    car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
    doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
+   // Mirrors fold inward when armed and unfold on unlock / engine start.
+   mirrorPivots.forEach(m=>{const target=state.armed?m.side*-.72:0;m.pivot.rotation.y+=(target-m.pivot.rotation.y)*.075});
    if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
    haloMat.opacity+=((state.armed ? .68 : 0)-haloMat.opacity)*.08;
    if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
