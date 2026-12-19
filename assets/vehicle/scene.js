@@ -84,7 +84,7 @@
     selectedView='auto';render();
   }
   document.addEventListener('click',e=>{
-    const theme=e.target.closest?.('[data-jetour-theme]');
+    const theme=e.target.closest?.('button[data-jetour-theme]');
     if(theme){const next=document.body.dataset.jetourTheme==='mint'?'ice':'mint';document.body.dataset.jetourTheme=next;try{localStorage.setItem('jetour-theme',next)}catch{};return}
   });
   document.addEventListener('change',e=>{

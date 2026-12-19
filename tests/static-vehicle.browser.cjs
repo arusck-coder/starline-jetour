@@ -95,7 +95,7 @@ async function check(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:5000});
   await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
   await page.locator('[data-preview]').selectOption('off');
-  await page.locator('[data-jetour-theme]').click();
+  await page.locator('button[data-jetour-theme]').click();
   assert.ok(['ice','mint'].includes(await page.locator('body').getAttribute('data-jetour-theme')));
   await page.locator('[data-comfort-action="temp-up"]').click();
   assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
