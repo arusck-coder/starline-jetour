@@ -1805,7 +1805,15 @@
   // Wide signature grille: dark mesh panel, multiple bright horizontal bars, central badge.
   rounded(car,1.63,.66,.09,.17,dark,0,.63,2.29);
   for(let i=0;i<5;i++){const y=.39+i*.115;const bar=rounded(car,1.48-i*.045,.035,.035,.016,chrome,0,y,2.355);bar.rotation.z=(i-2)*-.008}
+  // Deep diamond grille texture, kept behind the horizontal chrome signature bars.
+  for(let row=0;row<5;row++)for(let col=-5;col<=5;col++){
+   const x=col*.125+(row%2)*.055,y=.405+row*.105;
+   const cell=box(car,.052,.052,.025,blackChrome,x,y,2.342,0,0,Math.PI/4);
+   cell.scale.x=1.15;cell.scale.y=.82;
+  }
   box(car,.28,.13,.04,blackChrome,0,.72,2.38);
+  // Raised JETOUR lettering line on the leading edge of the bonnet.
+  box(car,.68,.018,.025,chrome,0,1.015,2.12);
   // Headlamp housings and sharp LED signatures.
   for(const side of [-1,1]){
    const lamp=rounded(car,.59,.19,.075,.08,dark,side*.77,.91,2.22);lamp.rotation.z=side*-.12;
@@ -1840,7 +1848,16 @@
   }
   const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
   // Rear light bar and four exhaust tips, matching the owner's rear photo.
-  const rearBar=box(car,1.72,.075,.035,tail,0,.84,-2.315);
+  const rearBar=box(car,1.78,.075,.035,tail,0,.84,-2.315);
+  // Tailgate garnish, model badge and broad grey lower bumper like the reference photo.
+  box(car,1.52,.045,.045,blackChrome,0,.59,-2.305);
+  box(car,.42,.035,.025,chrome,0,.57,-2.335);
+  box(car,1.95,.19,.075,blackChrome,0,.31,-2.245);
+  box(car,1.72,.045,.055,chrome,0,.205,-2.29);
+  for(const side of [-1,1]){
+   box(car,.42,.045,.025,tail,side*.77,.34,-2.31);
+   box(car,.22,.07,.045,blackChrome,side*.99,.28,-2.28);
+  }
   const rearBadge=box(car,.34,.045,.025,chrome,0,.63,-2.31);
   const exhausts=[];
   for(const x of [-.82,-.56,.56,.82]){
@@ -1855,7 +1872,7 @@
   // Lightweight translucent exhaust particles, activated only while engine is confirmed running.
   const smokeMat=new THREE.MeshBasicMaterial({color:0xb8c8d8,transparent:true,opacity:.0,depthWrite:false});
   const smoke=[];
-  for(let i=0;i<22;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.055+(i%4)*.018,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/22,side:i%2?-.69:.69})}
+  for(let i=0;i<36;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%4)*.012,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/36,exhaust:[-.82,-.56,.56,.82][i%4]})}
   const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:1,mirror:0,armed:false,engine:false,view:'front'};let dragging=false,lx=0,ly=0;
   canvas.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
@@ -1880,7 +1897,7 @@
    haloMat.opacity+=((state.armed ? .68 : 0)-haloMat.opacity)*.08;
    if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
    halo.rotation.z=t*.035;
-   smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.side+Math.sin(t*2+i)*.055,.2+rise,-2.39-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
+   smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.exhaust+Math.sin(t*2+i)*.035,.2+rise,-2.39-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
    renderer.render(scene,camera)
   }frame();
  }catch(err){console.warn('3D Jetour scene unavailable',err);canvas.parentElement.classList.add('no-3d')}
