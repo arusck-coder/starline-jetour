@@ -1391,6 +1391,27 @@
  <path class="jc-zone-mark z5" d="M105 654Q210 683 315 654L327 697Q210 731 93 697Z"/>
 </g></svg>`;
   function greetingByTime(){const hour=new Date().getHours();if(hour>=6&&hour<10)return 'Доброе утро';if(hour>=10&&hour<20)return 'Добрый день';return 'Доброй ночи'}
+  // Only fresh, explicit status readings may identify an open zone.
+  // A single aggregate door reading cannot identify an individual door.
+  function readVehicleZones(vehicle,connected){
+    let zones=Array(6).fill(null),aggregate=null;
+    if(connected&&vehicle?.online===true){
+      const read=value=>typeof value==='boolean'?value:null;
+      const doors=vehicle.doors;
+      for(let i=0;i<4;i++)zones[i]=Array.isArray(doors)?read(doors[i]):null;
+      aggregate=Array.isArray(doors)
+        ?zones.slice(0,4).some(v=>v===true)?true:zones.slice(0,4).every(v=>v===false)?false:null
+        :read(doors);
+      if(aggregate===false)for(let i=0;i<4;i++)if(zones[i]===null)zones[i]=false;
+      zones[4]=read(vehicle.hood);zones[5]=read(vehicle.trunk);
+    }
+    const names=['Передняя левая дверь','Передняя правая дверь','Задняя левая дверь','Задняя правая дверь','Капот','Багажник'];
+    const open=names.filter((_,i)=>zones[i]===true);
+    if(aggregate===true&&!zones.slice(0,4).includes(true))open.unshift('дверь (какая — неизвестно)');
+    const complete=zones.every(v=>v!==null);
+    const known=zones.some(v=>v!==null)||aggregate!==null;
+    return {zones,aggregate,complete,known,open,bits:zones.map(v=>v===true?'1':'0').join('')};
+  }
   function securityZones(){
     const doors=liveVehicle?.doors,trunk=liveVehicle?.trunk,engine=liveVehicle?.engineRunning;
     const doorOpen=Array.isArray(doors)?doors.map((v,i)=>v===true?['Передняя левая дверь','Передняя правая дверь','Задняя левая дверь','Задняя правая дверь'][i]||'Дверь открыта':null).filter(Boolean):doors===true?['Дверь открыта']:[];
@@ -1413,6 +1434,7 @@
     const liters=fuelLiters!==null&&fuelLiters>=0?fuelLiters:fuelPercent!==null?57*fuelPercent/100:null;
     const rangeValue=numericReading(liveVehicle?.range??liveVehicle?.remainingRange??liveVehicle?.fuelRange);
     const engine=liveVehicle?.engineRunning===true,armed=liveVehicle?.armed===true;
+    const vehicleZones=readVehicleZones(liveVehicle,apiConnected);
     const metric=(icon,label,value)=>'<div class="lg-metric"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
     const action=(icon,label,command,active=false)=>'<button class="lg-action '+(active?'is-active':'')+'" type="button" data-command="'+command+'"><span>'+icon+'</span><b>'+label+'</b></button>';
     return `
@@ -1421,12 +1443,15 @@
           <div><div class="lg-brand">JETOUR <span>CONNECT</span></div><div class="lg-model">X70 PLUS · 2026</div></div>
           <div class="lg-status"><i class="${apiConnected?'online':''}"></i>${apiConnected?'На связи':'Демо · Войти'}</div>
         </header>
-        <div class="lg-car-stage ${armed?'armed':''} ${engine?'running':''}">
+        <div data-zone-bits="${vehicleZones.bits}" ${[...vehicleZones.bits].map((bit,i)=>`data-z${i}="${bit}"`).join(' ')} class="lg-car-stage ${armed?'armed':''} ${engine?'running':''}">
           <div class="lg-car-aura"></div>
           <div class="lg-car-status">${armed?'Под охраной':'Ожидание'} · ${engine?'Двигатель запущен':'Двигатель выключен'}</div>
           <div class="jetour3d-wrap"><canvas id="jetour-3d" aria-label="Интерактивная 3D-модель чёрного Jetour X70 Plus 2026"></canvas><div class="jetour-view-fallback">${car}</div><div class="jetour3d-caption"><b>JETOUR X70 PLUS</b><span>2026 · BLACK EDITION · 3D VIEW</span></div><div class="jetour3d-hint">Потяните, чтобы повернуть автомобиль</div></div>
           <button type="button" class="jetour-view-toggle" data-jetour-view aria-pressed="false">Вид сверху</button>
         </div>
+        <p class="jetour-zone-status ${vehicleZones.open.length?'has-open-zone':''}" role="status">${vehicleZones.open.length
+          ?'Открыто: '+vehicleZones.open.join(', ')
+          :vehicleZones.complete?'Все зоны закрыты':vehicleZones.known?'Все известные зоны закрыты · не все датчики доступны':'Зоны: нет данных StarLine'}</p>
         <div class="lg-actions">
           ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>','Открыть','Снять',!armed)}
           ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>◉</span><b>Датчики</b></button>'}
@@ -1890,13 +1915,56 @@ async function mountJetour(canvas){
    for(let k=0;k<10;k++){const a=k*Math.PI/5;const spoke=box(car,.035,.36,.035,chrome,x,.46+Math.sin(a)*.12,z+Math.cos(a)*.12);spoke.rotation.x=a}
    add(car,new THREE.CylinderGeometry(.09,.09,.25,20),dark,x,.46,z,0,0,Math.PI/2);
   }
-  // Door hinge groups for lock/unlock animation.
+  // Car coordinates: nose +Z, driver's left +X. The alert tints the shaped panel and its window.
+  const zoneLight=new THREE.MeshBasicMaterial({color:0xff344d,transparent:true,opacity:.76,depthWrite:false});
+  const doorRed=new THREE.Color(0xe82e47), doorGlow=new THREE.Color(0xff263c), darkGlow=new THREE.Color(0x000000);
+  const polygon=points=>{const shape=new THREE.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();return shape};
+  const frontDoor=polygon([[0,.01],[.14,.045],[1.065,.044],[1.11,-.04],[1.08,-.43],[.99,-.48],[.19,-.48],[.04,-.40]]);
+  const rearDoor=polygon([[0,.043],[1.07,.024],[1.12,-.06],[1.07,-.24],[.94,-.43],[.81,-.48],[.015,-.48]]);
+  const frontWindow=polygon([[.07,.075],[.35,.49],[.99,.53],[1.045,.455],[1.045,.085]]);
+  const rearWindow=polygon([[.07,.075],[.07,.49],[.77,.46],[1.015,.30],[1.035,.068]]);
   const doors=[];
-  for(const side of [-1,1])for(const z of [-.61,.64]){
-   const pivot=new THREE.Group();pivot.position.set(side*1.0,.72,z);car.add(pivot);
-   box(pivot,.055,.48,.91,paint,side*.035,0,.45);
-   box(pivot,.025,.045,.17,chrome,side*.07,.13,.45);
-   doors.push({pivot,side});
+  function doorPiece(parent,shape,material,side,offset,depth){
+    const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:false});
+    geometry.translate(0,0,-depth/2);geometry.rotateY(Math.PI/2);geometry.translate(side*offset,0,0);
+    const mesh=new THREE.Mesh(geometry,material);parent.add(mesh);return mesh;
+  }
+  function doorEdge(parent,shape,side,offset){
+    const geometry=new THREE.BufferGeometry().setFromPoints(shape.getPoints().map(p=>new THREE.Vector3(side*offset,p.y,-p.x)));
+    const material=new THREE.LineBasicMaterial({color:0xff677c,transparent:true,opacity:0,depthWrite:false});
+    const edge=new THREE.LineLoop(geometry,material);edge.visible=false;parent.add(edge);return edge;
+  }
+  for(const [index,name,side,front] of [[0,'front-left',1,true],[1,'front-right',-1,true],[2,'rear-left',1,false],[3,'rear-right',-1,false]]){
+    const panel=new THREE.Group();panel.name='door-'+name;panel.position.set(0,.96,front?1.13:-.025);car.add(panel);
+    const skin=paint.clone(), glazing=glass.clone();
+    const shape=front?frontDoor:rearDoor, window=front?frontWindow:rearWindow;
+    doorPiece(panel,shape,skin,side,1.106,.048);
+    doorPiece(panel,window,glazing,side,1.003,.033);
+    box(panel,.038,.033,.16,chrome,side*1.138,-.095,-.86);
+    const edges=[doorEdge(panel,shape,side,1.136),doorEdge(panel,window,side,1.025)];
+    doors.push({index,name,side,skin,glazing,edges,tint:0});
+  }
+
+  // The bonnet and liftgate follow the existing body curves, rather than floating over the model.
+  function zoneSurface(name,rows,point){
+    const material=new THREE.MeshBasicMaterial({color:0xff334d,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
+    const mesh=point?loft(rows,material,point):surface(rows,material);
+    mesh.name=name;mesh.visible=false;
+    const edgePoints=[...rows.map(r=>point?point(r,-1):arc(r,-1)),...rows.slice().reverse().map(r=>point?point(r,1):arc(r,1))];
+    const edgeMaterial=new THREE.LineBasicMaterial({color:0xff8595,transparent:true,opacity:0,depthWrite:false});
+    const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(edgePoints.map(p=>new THREE.Vector3(...p))),edgeMaterial);
+    edge.visible=false;car.add(edge);
+    return {mesh,material,edge,tint:0};
+  }
+  const hoodZone=zoneSurface('zone-hood',[[1.46,.86,1.129,.091],[1.68,.874,1.11,.082],[1.89,.865,1.085,.057],[2.25,.84,1.055,.052],[2.44,.78,1.02,.051],[2.51,.73,1.002,.042]]);
+  const hatchGlass=zoneSurface('zone-trunk-glass',[[-2.23,.77,1.144,.05],[-2.06,.762,1.274,.093],[-1.89,.756,1.435,.109],[-1.70,.763,1.606,.16],[-1.58,.765,1.685,.19]]);
+  const hatchFace=zoneSurface('zone-trunk-face',[[-2.616,.727,.764,.013],[-2.652,.825,.81,.024],[-2.666,.874,.87,.032],[-2.658,.827,.931,.035],[-2.55,.744,1.008,.034],[-2.31,.733,1.122,.027]],
+    ([z,w,y,drop],u)=>[w*u,y-drop*u*u,z+.026*u*u]);
+  function tintZone(zone,open,ease){
+    zone.tint+=((open?1:0)-zone.tint)*ease;
+    zone.mesh.visible=zone.edge.visible=zone.tint>.015;
+    zone.material.opacity=zone.tint*.58;
+    zone.edge.material.opacity=zone.tint*.91;
   }
   const headlamps=[];car.traverse(o=>{if(o.isMesh&&o.material===led)headlamps.push(o)});
   // Rear light bar and four exhaust tips, matching the owner's rear photo.
@@ -1926,7 +1994,7 @@ async function mountJetour(canvas){
   const smoke=[];
   for(let i=0;i<36;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+(i%4)*.012,8,8),smokeMat.clone());puff.visible=false;scene.add(puff);smoke.push({mesh:puff,phase:i/36,exhaust:[-.82,-.56,.56,.82][i%4]})}
   const state={targetY:.36,targetX:0,door:0,blinkUntil:0,lights:1,mirror:0,armed:false,engine:false,view:'front'};let dragging=false,lx=0,ly=0;
-  canvas.addEventListener('pointerdown',e=>{if(showTop)return;dragging=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointerdown',e=>{if(showTop)return;dragging=true;manualView=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!dragging)return;state.targetY+=(e.clientX-lx)*.009;state.targetX=Math.max(-.2,Math.min(.24,state.targetX+(e.clientY-ly)*.003));lx=e.clientX;ly=e.clientY});
   canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
   const sceneControl=window.jetourScene={
@@ -1940,7 +2008,9 @@ async function mountJetour(canvas){
    setArmed(armed){state.armed=!!armed;if(armed){state.engine=false;state.lights=0;state.view='front'}}
   };
   const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();const halfW=Math.max(1.6,3.35*w/h),halfH=halfW*h/w;topCamera.left=-halfW;topCamera.right=halfW;topCamera.top=halfH;topCamera.bottom=-halfH;topCamera.updateProjectionMatrix()};const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-  const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1);
+  const clock=new THREE.Clock();const cameraFront=new THREE.Vector3(6.6,4.15,8.1),cameraRear=new THREE.Vector3(6.6,4.15,-8.1),cameraZone=new THREE.Vector3();
+  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let lastZoneBits=null, manualView=false;
   function frame(){
    if(!canvas.isConnected){
     ro.disconnect();
@@ -1949,10 +2019,31 @@ async function mountJetour(canvas){
     if(window.jetourScene===sceneControl)delete window.jetourScene;
     return;
    }
-   requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();const targetCamera=state.view==='rear'?cameraRear:cameraFront;
-   camera.position.lerp(targetCamera,.035);camera.lookAt(0,.82,0);
-   car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
-   doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
+   requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,now=performance.now();
+   const zones=canvas.closest('.lg-car-stage')?.dataset.zoneBits||'000000';
+   if(zones!==lastZoneBits){lastZoneBits=zones;manualView=false;}
+   const focus=zones.indexOf('1');
+   let targetCamera=state.view==='rear'?cameraRear:cameraFront;
+   if(focus>=0&&!manualView){
+    const side=focus%2===0?1:-1,z=focus<2?3.5:-3.5;
+    const angle=car.rotation.y;
+    const x=focus<4?side*9.8:5.6,baseZ=focus<4?z:focus===4?8.3:-8.3;
+    targetCamera=cameraZone.set(x*Math.cos(angle)+baseZ*Math.sin(angle),focus<4?3.5:5.6,baseZ*Math.cos(angle)-x*Math.sin(angle));
+   }
+   camera.position.lerp(targetCamera,reduce.matches?1:.07);camera.lookAt(0,.82,0);
+   car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=reduce.matches?0:Math.sin(t*1.1)*.009;
+   const zoneEase=reduce.matches?1:1-Math.exp(-dt*12);
+   doors.forEach(d=>{
+    d.tint+=((zones[d.index]==='1'?1:0)-d.tint)*zoneEase;
+    d.skin.color.copy(paint.color).lerp(doorRed,d.tint*.88);
+    d.skin.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.skin.emissiveIntensity=d.tint*.50;
+    d.glazing.color.copy(glass.color).lerp(doorRed,d.tint*.48);
+    d.glazing.emissive.copy(darkGlow).lerp(doorGlow,d.tint);d.glazing.emissiveIntensity=d.tint*.29;
+    for(const edge of d.edges){edge.visible=d.tint>.015;edge.material.opacity=d.tint*.96;}
+   });
+   tintZone(hoodZone,zones[4]==='1',zoneEase);
+   tintZone(hatchGlass,zones[5]==='1',zoneEase);
+   tintZone(hatchFace,zones[5]==='1',zoneEase);
    // Mirrors fold inward when armed and unfold on unlock / engine start.
    mirrorPivots.forEach(m=>{const target=state.armed?m.side*-.72:0;m.pivot.rotation.y+=(target-m.pivot.rotation.y)*.075});
    if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
@@ -2047,7 +2138,18 @@ refreshJetour();
 .jetour-view-fallback{position:absolute;inset:8% 24% 10%;pointer-events:none}
 .jetour3d-wrap:not(.jetour-model-ready) #jetour-3d,.jetour3d-wrap:not(.jetour-model-ready) .jetour3d-hint{visibility:hidden}
 .jetour3d-wrap.jetour-model-ready .jetour-view-fallback{display:none}
-.jetour-view-fallback .jc-zone-mark{display:none}
+.jetour-view-fallback .jc-zone-mark{fill:#ff405e;stroke:#ff98a6;stroke-width:3;opacity:0;transition:opacity .22s}
+.lg-car-stage[data-model-top="true"]:not([data-zone-bits="000000"]) .jetour3d-wrap.jetour-model-ready .jetour-view-fallback{display:block}
+.lg-car-stage[data-model-top="true"]:not([data-zone-bits="000000"]) .jetour3d-wrap.jetour-model-ready #jetour-3d{visibility:hidden}
+.jetour-zone-status{margin:8px 0 0;padding:7px 10px;color:#a6bad3;font:600 12px/1.35 system-ui}
+.jetour-zone-status.has-open-zone{background:#ff4e6614;border:1px solid #ff4e6655;border-radius:10px;color:#ffb5c3}
+@media(prefers-reduced-motion:reduce){.jetour-view-fallback .jc-zone-mark{transition:none}}
+.lg-car-stage[data-z0="1"] .z0,
+.lg-car-stage[data-z1="1"] .z1,
+.lg-car-stage[data-z2="1"] .z2,
+.lg-car-stage[data-z3="1"] .z3,
+.lg-car-stage[data-z4="1"] .z4,
+.lg-car-stage[data-z5="1"] .z5{opacity:.82}
 .jetour-view-fallback .front-lamp,.jetour-view-fallback .rear-lamp{filter:none}
 .jetour-view-toggle{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:4;border:1px solid #879fbf6b;background:#141f32;color:#d9ecff;border-radius:20px;min-height:42px;padding:4px 13px;font:600 13px system-ui;cursor:pointer;white-space:nowrap}
 .lg-car-stage[data-model-top="true"] .jetour3d-hint{display:none}

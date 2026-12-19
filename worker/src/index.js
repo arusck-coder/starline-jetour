@@ -280,6 +280,10 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
         online:Number(device.status)===1?true:Number(device.status)===2?false:null,
         armed:boolValue(state.arm),
         alarm:boolValue(state.alarm),
+        // Forward only documented sensor values from the existing StarLine status response.
+        doors:boolValue(state.door),
+        hood:boolValue(state.hood),
+        trunk:boolValue(state.trunk),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
         remoteStart,
         controlCapabilities,
@@ -339,6 +343,10 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null) {
         online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,
         armed:boolValue(state.arm),
         alarm:boolValue(state.alarm),
+        // Forward only documented sensor values from the existing StarLine status response.
+        doors:boolValue(state.door),
+        hood:boolValue(state.hood),
+        trunk:boolValue(state.trunk),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
         remoteStart,
         controlCapabilities:await readControlCapabilities(deviceId,cookie),
