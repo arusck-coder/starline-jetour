@@ -1,10 +1,18 @@
-const CACHE = 'jetour-connect-shell-v38';
+const CACHE = 'jetour-connect-shell-v39-static';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/app-icon.png',
-  './assets/jetour-cover.png'
+  './assets/jetour-cover.png',
+  './assets/vehicle/scene.css',
+  './assets/vehicle/scene.js',
+  './assets/vehicle/front-quarter.png',
+  './assets/vehicle/rear-quarter.png',
+  './assets/vehicle/front.png',
+  './assets/vehicle/rear.png',
+  './assets/vehicle/side.png',
+  './assets/vehicle/top.png'
 ];
 
 self.addEventListener('install', event => {
@@ -26,8 +34,8 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).then(response => {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put('./index.html', copy));
+        if (response.ok) { const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put('./index.html', copy)); }
         return response;
       }).catch(() => caches.match('./index.html'))
     );
@@ -36,8 +44,8 @@ self.addEventListener('fetch', event => {
 
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE).then(cache => cache.put(request, copy));
+      if (response.ok) { const copy = response.clone();
+      caches.open(CACHE).then(cache => cache.put(request, copy)); }
       return response;
     }))
   );
