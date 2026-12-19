@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v43-climate';
+const CACHE = 'jetour-connect-shell-v44-dashboard';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
