@@ -1310,7 +1310,7 @@
         }
         if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'online'))throw new Error('Worker вернул неизвестный формат статуса');
         liveVehicle=data;
-        if(window.jetourScene){window.jetourScene.setEngineRunning(data.engineRunning===true);if(data.armed===true||data.security===true)window.jetourScene.setArmed(true);else if(data.armed===false||data.security===false)window.jetourScene.setArmed(false)}
+        if(window.jetourScene)window.jetourScene.setEngineRunning(data.engineRunning===true);
         saveBatteryReading(liveVehicle);
         await syncBatteryHistory();
         localStorage.setItem(liveStoreKey,JSON.stringify(liveVehicle));
@@ -1877,7 +1877,7 @@
    car.rotation.y+=(state.targetY-car.rotation.y)*.045;car.rotation.x+=(state.targetX-car.rotation.x)*.045;car.position.y=Math.sin(t*1.1)*.009;
    doors.forEach(d=>{const target=state.door?d.side*.55:0;d.pivot.rotation.y+=(target-d.pivot.rotation.y)*.09});
    if(now<state.blinkUntil){const on=Math.floor(now/190)%2===0;led.emissiveIntensity=on?3.5:.15;tail.emissiveIntensity=on?2.6:.12}else{led.emissiveIntensity=state.lights?3.2:.03;tail.emissiveIntensity=state.engine?2.8:(state.lights?1.35:.06)}
-   haloMat.opacity+=(state.armed?.68:0-haloMat.opacity)*.08;
+   haloMat.opacity+=((state.armed?.68:0)-haloMat.opacity)*.08;
    if(state.armed){haloMat.opacity=.55+Math.sin(t*2.4)*.12;haloGlow.intensity=3.5+Math.sin(t*2.4)*1.2}else haloGlow.intensity=0;
    halo.rotation.z=t*.035;
    smoke.forEach((p,i)=>{if(!state.engine){p.mesh.visible=false;return}p.mesh.visible=true;const phase=(t*.52+p.phase)%1;const rise=phase*1.45;p.mesh.position.set(p.side+Math.sin(t*2+i)*.055,.2+rise,-2.39-rise*.18);const scale=.65+phase*3.3;p.mesh.scale.setScalar(scale);p.mesh.material.opacity=(1-phase)*.22});
