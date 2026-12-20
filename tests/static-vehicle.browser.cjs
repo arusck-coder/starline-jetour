@@ -20,7 +20,7 @@ async function liveChecks(browserType,deviceName){
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
   const origin='http://127.0.0.1:'+server.address().port;
-  let armed=false, commandCount=0, failCommand=false, climateWrites=0;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
+  let armed=false, engineRunning=false, commandCount=0, failCommand=false, climateWrites=0;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
   await context.addInitScript(()=>localStorage.setItem('jetour-connect-api-key-v1','mock-test-only'));
   await context.route('**/*',async r=>{
     const url=new URL(r.request().url());
@@ -36,12 +36,14 @@ async function liveChecks(browserType,deviceName){
       if(r.request().method()==='POST'){climateWrites++;const changes=r.request().postDataJSON().changes;assert.equal(changes.filter(x=>x.id==='eng_seat_heater').length,1);options=options.map(o=>({...o,...(changes.find(x=>x.id===o.id)?{enabled:changes.find(x=>x.id===o.id).enabled}:{})}));}
       return r.fulfill({json:{options,confirmed:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
+    if(url.pathname==='/api/warmup/start'){engineRunning=true;return r.fulfill({json:{accepted:true,session:{status:'requested',plannedMinutes:15}},headers:{'Access-Control-Allow-Origin':origin}})}
+    if(url.pathname==='/api/warmups'){return r.fulfill({json:{sessions:engineRunning?[{status:'running',startedAt:new Date().toISOString(),plannedMinutes:15}]:[]},headers:{'Access-Control-Allow-Origin':origin}})}
     if(url.pathname==='/api/command'){
       const data=r.request().postDataJSON();assert.equal(data.action,armed?'disarm':'arm');commandCount++;
       if(failCommand)return r.fulfill({status:502,json:{error:'StarLine command failed',stage:'command_send',providerCode:504},headers:{'Access-Control-Allow-Origin':origin}});
       return r.fulfill({json:{accepted:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
-    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning:false,alarm:false,doors:[false,false,false,false],hood:false,trunk:false},headers:{'Access-Control-Allow-Origin':origin}});
+    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning,alarm:false,doors:[false,false,false,false],hood:false,trunk:false,mileage:43210,obdTimestamp:Math.floor(Date.now()/1000)},headers:{'Access-Control-Allow-Origin':origin}});
     return r.fulfill({json:{events:[],readings:[],sessions:[]},headers:{'Access-Control-Allow-Origin':origin}});
   });
   const page=await context.newPage();page.on('dialog',d=>d.accept());
@@ -76,6 +78,16 @@ async function liveChecks(browserType,deviceName){
   armed=true;
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:20000});
   assert.equal(commandCount,3,'no resend after ambiguous command failure');
+  failCommand=false;
+  await page.locator('.jetour-drive-card [data-command="Запуск"]').click();
+  await page.locator('.engine-timer-card').waitFor({timeout:20000});
+  await page.waitForFunction(()=>/^14:5[0-9]$/.test(document.querySelector('#engine-countdown')?.textContent||''),{},{timeout:20000});
+  assert.equal(await page.locator('.engine-timer-card').evaluate(e=>{const r=e.getBoundingClientRect(),stats=document.querySelector('.lg-stats').getBoundingClientRect();return r.top<stats.top}),true);
+  await page.locator('.lg-action[data-open="Телеметрия"]').click();
+  await page.locator('.state-mileage').waitFor();
+  assert.ok((await page.locator('.state-mileage').innerText()).includes('43 210 км'));
+  assert.equal(await page.locator('.state-weather').count(),0);
+  await page.locator('#mobile-nav [data-page="Обзор"]').click();
   await page.locator('.jetour-comfort-link').click();
   await page.waitForFunction(()=>document.querySelector('[data-comfort-action="toggle-seats"]')?.disabled===false);
   assert.equal(await page.locator('[data-comfort-action="toggle-glass"]').isDisabled(),true);
@@ -223,7 +235,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v47-header');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v48-engine-timer');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
