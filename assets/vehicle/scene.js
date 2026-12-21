@@ -13,12 +13,13 @@
     side:{front:[[[48,254],[112,246],[100,260],[48,264]],[[70,290],[75,288],[75,341],[70,342]]],rear:[[[685,213],[739,210],[741,218],[721,227],[715,234],[708,230],[719,218],[684,218]]]},
     top:{front:[[[300,415],[306,433],[324,450],[312,442]],[[468,415],[460,435],[443,450],[456,441]]],rear:[[[309,57],[342,44],[382,40],[382,43],[342,47]],[[385,40],[426,44],[456,57],[426,47],[385,43]]]}
   };
-  const exhausts={'rear-quarter':[[423,379],[454,379],[687,368],[710,366]],rear:[[180,383],[218,383],[539,383],[576,383]],side:[[741,334]]};
+  const exhausts={'front-quarter':[[704,337],[710,340]],'rear-quarter':[[423,379],[454,379],[687,368],[710,366]],rear:[[180,383],[218,383],[539,383],[576,383]],side:[[741,334]]};
   const zoneBoxes=[[448,251,24,72],[296,251,24,72],[448,174,24,72],[296,174,24,72],[314,358,140,75],[315,48,138,52]];
   let selectedView='auto',preview='off',lastFrame=null,lastView=null,lastBits=null;
   function setShape(node,points){
     node.style.setProperty('--shape','polygon('+points.map(([x,y])=>`${x/768*100}% ${y/512*100}%`).join(',')+')');
   }
+  let priorEngine=null,priorDemo=null;
   function render(){
     const stage=document.querySelector('.static-vehicle');if(!stage)return;
     const demo=stage.dataset.demo==='true';
@@ -27,7 +28,7 @@
     const alarm=demo?(preview==='weak'||preview==='strong'?preview:'none'):(stage.dataset.liveAlarm==='true'?'strong':'none');
     const bits=demo&&preview==='zones'?'100011':stage.dataset.zoneBits||'000000';
     // Auto is a discrete image selection, never a camera or rotation.
-    const view=selectedView==='auto'?(bits.includes('1')&&!demo||alarm!=='none'?'top':engine?'rear-quarter':'top'):selectedView;
+    const view=selectedView==='auto'?(bits.includes('1')&&!demo||alarm!=='none'?'top':demo&&armed?'top':'front-quarter'):selectedView;
     stage.dataset.view=view;
     stage.dataset.engine=String(engine);stage.dataset.armed=String(armed);stage.dataset.alarm=alarm;
     const status=stage.querySelector('.lg-car-status');
@@ -63,6 +64,25 @@
       }
       lastFrame=frame;lastView=view;
     }
+    const fresh=demo||stage.dataset.fresh==='true';
+    if(panel&&demo)panel.querySelector('.drive-readout small').textContent=labels[preview];
+    if(frame.querySelectorAll && (!engine||alarm!=='none'||changed)){
+      frame.querySelectorAll('.sweep').forEach(el=>el.remove());
+      frame.querySelectorAll('.vehicle-lamp').forEach(el=>el.getAnimations().filter(a=>a.id==='ignition').forEach(a=>a.cancel()));
+    }
+    if(fresh&&engine&&priorEngine===false&&priorDemo===demo&&alarm==='none'&&frame.querySelectorAll&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const lamps=[...frame.querySelectorAll('.vehicle-lamp')];
+      lamps.forEach((lamp,i)=>{
+        lamp.animate([{opacity:0},{opacity:0,offset:.66},{opacity:.94}],{duration:1650,id:'ignition'});
+        if(i>1)return;
+        const line=lamp.cloneNode(false);
+        line.className='sweep';
+        lamp.parentNode.append(line);
+        const edge=i===0?'inset(0 0 0 100%)':'inset(0 100% 0 0)';
+        line.animate([{clipPath:edge,opacity:1},{clipPath:'inset(0 0 0 0)',opacity:1,offset:.68},{clipPath:'inset(0 0 0 0)',opacity:0}],{duration:540,iterations:2}).onfinish=()=>line.remove();
+      });
+    }
+    if(fresh){priorEngine=engine;priorDemo=demo}
     const visibleBits=view==='top'?bits:'000000';
     if(!changed&&visibleBits===lastBits)return;
     lastBits=visibleBits;

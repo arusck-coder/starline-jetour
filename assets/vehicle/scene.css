@@ -180,3 +180,46 @@ body .events-screen{--event-surface:color-mix(in srgb,var(--cockpit-panel) 65%,v
 .home-weather-value span{font-size:9px;white-space:nowrap}
 .home-weather-source{font-size:8px;opacity:.78;text-decoration:underline!important}
 @media(max-width:650px){.top.home-live-header{height:68px!important;min-height:68px!important;margin:0 -12px 10px!important;padding:8px 14px!important}}
+
+.sweep{position:absolute;inset:0;filter:drop-shadow(0 0 5px #ff8a00);pointer-events:none}
+.sweep:before{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#ffad23}
+@keyframes vapour{0%{opacity:.5;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(95%,-155%) scale(2.4)}}
+@media(prefers-reduced-motion:no-preference){[data-view="front-quarter"] .vehicle-puff{animation-name:vapour}}
+body[data-jetour-theme],body .main,body .top.home-live-header{background:#121315!important;color:#f5f5f6!important}
+body .main{background:radial-gradient(ellipse at 50% 26%,#393a3c,#161719 34%,#101113 70%)!important}
+body .lg-home{--cockpit-ink:#f7f7f7;--cockpit-panel:#252628;--cockpit-line:#ffffff24;--cockpit-accent:#fff;--dash-surface:#ffffff0b;padding:0;display:flex;flex-direction:column}
+body .top.home-live-header :is(.home-event:not(.alarm,.warning,.critical),.home-weather){background:none;border:none;color:white}
+.home-weather-value{display:flex;flex-direction:row-reverse;align-items:center;gap:6px}
+.home-weather-value span,.home-event-description{font-size:13px}
+.wordmark{text-align:center;font:600 23px/1 system-ui;letter-spacing:.3em;color:#dbdcdf;transform:scaleX(1.22);width:80%;margin:7px auto 0}
+.wordmark small{display:block;font:500 11px system-ui;letter-spacing:.42em;margin-top:6px}
+body .lg-home .jetour-drive-card{border:0;background:none;padding:0}
+body .lg-home .jetour-drive-card:not([data-view="top"]),body .lg-home .jetour-drive-card:not([data-view="top"]) .static-vehicle{display:contents}
+.lg-home .vehicle-controls,.lg-home .vehicle-demo-caption{order:10}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .vehicle-render{background:radial-gradient(ellipse at 50% 79%,#000b,transparent 55%);margin:-3% auto}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-car-status{order:9}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:0 0 10px}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-action{min-height:70px;border-radius:14px;background:linear-gradient(140deg,#ffffff10,#ffffff07);border:1px solid #ffffff20}
+body .lg-home .lg-action b{font:400 13px system-ui!important}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-action:nth-child(3){grid-area:1/3;background:none;border:0}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-action:nth-child(3) span{border:1px solid;border-radius:50%;width:40px;height:40px;color:#a8efbf;background:#94ffac20}
+body .lg-home .jetour-drive-card:not([data-view="top"]) .lg-action[data-command="Заглушить"] span{color:#ff8984;background:#fa686830}
+.lg-home .drive-readout{grid-area:1/1/2/3;display:grid;align-content:center;justify-items:start;padding:0 0 0 12%;margin:6px 0;background:none;border:0;border-right:1px solid #ffffff26;border-radius:0;box-shadow:none}
+.drive-readout strong{font:200 46px/1.05 system-ui;font-variant-numeric:tabular-nums}
+.drive-readout b{font:400 24px system-ui}
+.drive-readout small{font-size:12px;color:#ddd}
+.drive-readout small:first-child:before{content:"●";color:#bbb;margin-right:6px}
+[data-fresh=true][data-engine=true] .drive-readout small:first-child:before{color:#9df4ac}
+[data-view=top] .drive-readout{display:none}
+body .lg-home :is(.lg-stats,.lg-comfort-card){border-radius:16px!important;background:linear-gradient(145deg,#ffffff12,#ffffff08)!important;border:1px solid #ffffff22!important;margin:4px 0 10px!important;box-shadow:none!important}
+body .lg-home .lg-metric{background:none!important;border:0!important}
+body .lg-home .lg-metric b{font:400 16px system-ui}
+body .lg-home .lg-metric small{color:#bbb}
+.lg-home .jetour-zone-status:not(.has-open-zone){order:7}
+.lg-home .lg-shortcuts,.lg-home .lg-foot-actions,.lg-home .lg-last-update,.lg-home .jetour-notification-toggle{order:8}
+@media(max-width:650px){
+body #mobile-nav{grid-template-columns:repeat(5,minmax(0,1fr))!important;background:#242527f5!important;border:1px solid #ffffff20!important;border-radius:26px!important;padding:5px!important}
+body #mobile-nav button{min-width:0;padding:4px 0!important;color:#eee!important}
+body #mobile-nav button b{font:400 clamp(9px,2.7vw,12px) system-ui!important}
+body #mobile-nav button.active{background:#ffffff21!important;border-radius:20px!important}
+}

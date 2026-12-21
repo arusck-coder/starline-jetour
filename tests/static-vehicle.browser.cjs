@@ -199,19 +199,19 @@ async function check(browserType,deviceName){
     assert.equal(await img.evaluate(i=>i.naturalWidth),768);
     if(view!=='top'){
       const boxes=await page.locator('.lg-action').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().top));
-      assert.ok(boxes.every(y=>Math.abs(y-boxes[0])<1),'non-top views keep horizontal command row');
+      assert.ok(boxes[2]<boxes[0]&&[0,1,3].every(i=>Math.abs(boxes[i]-boxes[0])<1),'power above quick actions');
     }
   }
   await page.locator('[data-static-view]').selectOption('auto');
   await page.locator('[data-preview]').selectOption('running');
-  assert.equal(await attr('engine'),'true');assert.ok((await img.getAttribute('src')).endsWith('rear-quarter.png'));
+  assert.equal(await attr('engine'),'true');assert.ok((await img.getAttribute('src')).endsWith('front-quarter.png'));
   assert.ok(await page.locator('.vehicle-puff').count()>0);await page.locator('.vehicle-smoke').waitFor({state:'visible'});
-  await page.waitForTimeout(700);assert.ok(Number(await page.locator('.vehicle-lamp').first().evaluate(e=>getComputedStyle(e).opacity))>.5);
+  assert.equal(await page.locator('.sweep').count(),2);await page.waitForTimeout(1900);assert.equal(await page.locator('.sweep').count(),0);assert.ok(Number(await page.locator('.vehicle-lamp').first().evaluate(e=>getComputedStyle(e).opacity))>.5);
   for(const [mode,key,val] of [['armed','armed','true'],['weak','alarm','weak'],['strong','alarm','strong'],['off','engine','false']]){
     await page.locator('[data-preview]').selectOption(mode);assert.equal(await attr(key),val);
   }
   await page.locator('[data-static-view]').selectOption('auto');
-  assert.equal(await attr('view'),'top');
+  assert.equal(await attr('view'),'front-quarter');
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
   try{await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000})}catch(e){console.log('demo diagnostics',await page.evaluate(()=>({stage:{...document.querySelector('.static-vehicle').dataset},buttons:[...document.querySelectorAll('.jetour-drive-card button')].map(b=>({label:b.innerText,command:b.dataset.command,onclick:!!b.onclick})),width:innerWidth,viewport:document.documentElement.scrollWidth})),errors);fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','demo-error.png')});throw e}
@@ -240,7 +240,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v49-commands');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v50-graphite');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
