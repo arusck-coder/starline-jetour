@@ -1,8 +1,9 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v50-graphite';
+const CACHE = 'jetour-connect-shell-v51-studio';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
+  './assets/studio.webp',
   './index.html',
   './manifest.webmanifest',
   './assets/app-icon.png',

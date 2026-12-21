@@ -223,3 +223,83 @@ body #mobile-nav button{min-width:0;padding:4px 0!important;color:#eee!important
 body #mobile-nav button b{font:400 clamp(9px,2.7vw,12px) system-ui!important}
 body #mobile-nav button.active{background:#ffffff21!important;border-radius:20px!important}
 }
+/* Studio artwork: only the 852 × 630 hero region is visible. */
+body .lg-home .lg-header{display:none!important}
+.lg-home:has(.static-vehicle[data-view="front-quarter"]) .wordmark{display:none}
+body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{
+ aspect-ratio:852/630;width:calc(100% + 24px);max-width:none;margin:0 -12px;
+ background:url(../studio.webp) center 15.625% / 100% auto no-repeat!important;
+ mask-image:linear-gradient(transparent,#000 6%,#000 92%,transparent);
+ -webkit-mask-image:linear-gradient(transparent,#000 6%,#000 92%,transparent)}
+.static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important}
+.static-vehicle[data-armed=true][data-alarm=none] .vehicle-render img{filter:drop-shadow(0 10px 12px #000b)}
+.static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#d4edff}
+.static-vehicle[data-view="front-quarter"] .vehicle-effects:before{content:"";position:absolute;inset:0;background:#101419bf;clip-path:polygon(8% 49%,14% 50%,15% 54%,8% 54%,8% 49%,39% 51%,55% 48%,53% 54%,42% 55%,39% 51%);filter:blur(1px)}
+body .top.home-live-header{border:0!important;box-shadow:none!important;background:#121315!important;filter:none!important}
+body .top.home-live-header .top-live{grid-template-columns:minmax(0,1fr) max-content;gap:8px;max-width:100%}
+body .home-weather-value{display:flex;flex-direction:row-reverse;gap:5px}
+body .home-weather-value span,body .home-weather-value strong{font:400 clamp(12px,3.55vw,16px) system-ui}
+body .home-event-text{display:flex;flex-direction:column-reverse}
+body .home-event-meta b{display:none}
+body .home-event-description{font:400 14px system-ui}
+body .home-event.security .home-event-icon{color:#acf2b2}
+body .lg-home .lg-comfort-card :is(.jetour-temp-step,.lg-comfort-symbol,.jetour-comfort-link){background:transparent!important;box-shadow:none!important;border:0!important;color:#eee!important}
+body .lg-home .lg-comfort-copy small{display:none}
+body .lg-home .lg-comfort-copy b{font:400 clamp(12px,3.6vw,16px) system-ui}
+body .lg-home .lg-temp-mini b{font:300 23px system-ui}
+body .lg-home .lg-comfort-card{min-height:54px;padding:2px 6px!important;gap:0!important}
+body .lg-home .lg-action span svg{width:26px;height:26px;stroke-width:1.55}
+body .lg-home .drive-readout strong{font:200 clamp(42px,12vw,56px)/1 system-ui;font-variant-numeric:tabular-nums}
+body .lg-home .drive-readout small:last-child{font-size:10px}
+body .lg-home .lg-action:not([data-command="Заглушить"]){box-shadow:none!important}
+@media(max-width:650px){
+ body .main{padding:env(safe-area-inset-top,0px) 12px calc(105px + env(safe-area-inset-bottom,0px))!important}
+ body .top.home-live-header{position:relative!important;top:auto!important;width:calc(100% + 24px)!important;margin:0 -12px!important;padding:4px 14px!important}
+ body #mobile-nav.bottom-nav{left:8px!important;right:8px!important;width:auto!important;bottom:max(12px,env(safe-area-inset-bottom,0px))!important;height:66px!important;transform:none!important;box-shadow:0 6px 24px #0006!important}
+ body #mobile-nav.bottom-nav button{height:54px!important;min-height:0!important}
+ body #mobile-nav.bottom-nav button span svg{width:23px!important;height:23px!important}
+ body .lg-home .lg-stats{margin:1px 0 10px!important}
+ body .lg-home .lg-metric{padding:6px 1px!important}
+ body .lg-home .lg-shortcuts{margin-top:76px}
+}
+
+body .lg-home :is(.vehicle-controls,.vehicle-demo-caption,.lg-shortcuts,.lg-foot-actions,.lg-last-update,.jetour-notification-toggle,.lg-car-status,.jetour-zone-status:not(.has-open-zone)){display:none!important}
+.lg-home .vehicle-command-status,.lg-home .jetour-zone-status.has-open-zone{position:absolute!important;z-index:10;top:3px;left:4px;right:4px;background:#19191ef5;border-radius:12px;padding:7px;pointer-events:none}
+@media(max-width:650px) and (orientation:portrait){
+html.dashboard-open,html.dashboard-open body{overflow:hidden!important;overscroll-behavior:none;height:100dvh}
+.dashboard-open .main{height:100dvh!important;overflow:hidden;padding-bottom:0!important}
+.dashboard-open .footer{display:none!important}
+.dashboard-open body .lg-home{position:fixed;inset:calc(68px + env(safe-area-inset-top)) 12px calc(80px + max(12px,env(safe-area-inset-bottom)));display:grid!important;grid-template-rows:minmax(0,1fr) 13% 10%;grid-template-columns:100%;gap:clamp(6px,1.4dvh,14px);margin:auto;padding:0!important;width:auto!important;container-type:size}
+.dashboard-open .lg-home .vehicle-visual{display:grid;grid-template-rows:minmax(0,1fr) 45cqh;align-items:center;justify-items:center;min-height:0}
+.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .vehicle-visual{grid-template-rows:minmax(0,1fr) 29cqh;grid-template-columns:100%}
+.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .vehicle-render{width:min(calc(100cqw + 22px),59cqh)!important;margin:0!important;max-width:none;justify-self:center}
+.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .lg-actions{width:100%;height:100%;padding:0;grid-template-rows:1.15fr 1fr;gap:5px}
+.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .lg-action{min-height:0;padding:0;gap:1px}
+.dashboard-open body .lg-home .drive-readout{margin:0;min-height:0}
+.dashboard-open body .lg-home .drive-readout strong{font-size:min(8cqh,13vw)}
+.dashboard-open body .lg-home .lg-stats,.dashboard-open body .lg-home .lg-comfort-card{margin:0!important;padding:0 6px!important;min-height:0;align-items:center}
+.dashboard-open body .lg-home .lg-metric{gap:0!important;padding:0!important}
+.dashboard-open .lg-home .wordmark{display:none}
+.dashboard-open .lg-home .jetour-drive-card[data-view=top]{display:grid;align-content:center}
+.dashboard-open .lg-home .jetour-drive-card[data-view=top] .vehicle-visual{display:block}
+.dashboard-open .lg-home .jetour-drive-card[data-view=top] .vehicle-render{width:min(125cqw,100cqh)}
+@media(max-height:740px){
+.dashboard-open body .lg-home .lg-action span,.dashboard-open body .lg-home .lg-action:nth-child(3) span{height:26px!important;width:26px!important}
+.dashboard-open body .lg-home .lg-action span svg{width:19px;height:19px}
+.dashboard-open body .lg-home .lg-action b,.dashboard-open body .lg-home .drive-readout small{font-size:10px!important}
+.dashboard-open body .lg-home .drive-readout b{font-size:18px}
+.dashboard-open body .lg-home .lg-metric span,.dashboard-open body .lg-home .lg-metric span svg{height:14px!important}
+.dashboard-open body .lg-home .lg-metric b{font-size:13px}
+.dashboard-open body .lg-home .drive-readout small:last-child{display:none}
+}
+}
+body .lg-home .jetour-drive-card[data-view="front-quarter"],body .lg-home .jetour-drive-card[data-view="front-quarter"] .static-vehicle{display:block!important;overflow:visible!important;min-height:0;padding:0!important;margin:0!important}
+.dashboard-open .lg-home .vehicle-visual,.dashboard-open .lg-home .static-vehicle{height:100%!important}
+.static-vehicle[data-alarm="strong"] .vehicle-render,.static-vehicle[data-alarm="weak"] .vehicle-render{box-shadow:inset 0 0 28px var(--perimeter-color)}
+.static-vehicle[data-view="front-quarter"] .vehicle-zone{transform:none}
+
+body .lg-home,.top.home-live-header,body #mobile-nav{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body .lg-home .drive-readout small:first-child{font-size:clamp(12px,3.55vw,16px);font-weight:400}
+body .lg-home .drive-readout #engine-countdown-label:not(:first-child){font-size:10px}
+body .lg-home .lg-action svg{stroke-linecap:round;stroke-linejoin:round}
+body .lg-home .lg-action[data-command="Заглушить"] span{color:#ff8984!important;background:#fa686830!important}
