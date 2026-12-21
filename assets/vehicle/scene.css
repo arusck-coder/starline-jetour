@@ -293,3 +293,7 @@ html.dashboard-open,html.dashboard-open body{overflow:hidden!important;overscrol
 .dashboard-open body .lg-home .drive-readout small:last-child{display:none}
 }
 }
+body .lg-home .jetour-drive-card[data-view="front-quarter"],body .lg-home .jetour-drive-card[data-view="front-quarter"] .static-vehicle{display:block!important;overflow:visible!important;min-height:0;padding:0!important;margin:0!important}
+.dashboard-open .lg-home .vehicle-visual,.dashboard-open .lg-home .static-vehicle{height:100%!important}
+.static-vehicle[data-alarm="strong"] .vehicle-render,.static-vehicle[data-alarm="weak"] .vehicle-render{box-shadow:inset 0 0 28px var(--perimeter-color)}
+.static-vehicle[data-view="front-quarter"] .vehicle-zone{transform:none}

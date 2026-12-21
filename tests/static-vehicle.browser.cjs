@@ -174,7 +174,7 @@ async function check(browserType,deviceName){
   assert.equal(await page.locator('.top').evaluate(e=>Math.round(e.getBoundingClientRect().height)),68);
   assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
   async function checkDashboard(){
-    await page.locator('[data-static-view]').selectOption('top',{force:true});
+    
     const result=await page.evaluate(()=>{
       const rect=e=>e.getBoundingClientRect();
       const row=s=>[...document.querySelectorAll(s)].map(rect);
@@ -191,10 +191,8 @@ async function check(browserType,deviceName){
     });
     assert.equal(result.commands.length,4);
     const [lock,sensors,start,signal]=result.commands;
-    assert.ok(Math.abs(lock.top-sensors.top)<1 && Math.abs(start.top-signal.top)<1,'paired horizontal rows');
-    assert.ok(Math.abs(lock.left-start.left)<1 && Math.abs(sensors.left-signal.left)<1,'paired vertical columns');
-    assert.ok(lock.bottom<start.top && sensors.bottom<signal.top,'buttons do not overlap');
-    assert.ok(lock.right<result.perimeter.left && start.right<result.perimeter.left && sensors.left>result.perimeter.right && signal.left>result.perimeter.right,'commands clear the car perimeter');
+    assert.ok(start.bottom<=lock.top&&Math.abs(lock.top-sensors.top)<1&&Math.abs(signal.top-lock.top)<1);
+    assert.ok(lock.right<=sensors.left&&sensors.right<=signal.left);
     assert.ok(result.commands.every(r=>r.top>=result.visual.top && r.bottom<=result.visual.bottom && r.width>=44 && r.height>=44),'commands inside vehicle area with usable touch targets');
     assert.ok(result.hittable,'all four command buttons receive pointer input');
     assert.equal(result.metrics.length,4);assert.ok(result.metrics.every(y=>Math.abs(y-result.metrics[0])<1));
@@ -208,24 +206,15 @@ async function check(browserType,deviceName){
   }
   assert.equal(await page.locator('body').getAttribute('data-jetour-theme'),'ice');
   await checkDashboard();
-  for(const view of ['front-quarter','rear-quarter','front','rear','side','top']){
-    await page.locator('[data-static-view]').selectOption(view,{force:true});
-    assert.ok((await img.getAttribute('src')).endsWith(view+'.png'));await img.evaluate(i=>i.decode());
-    assert.equal(await img.evaluate(i=>i.naturalWidth),768);
-    if(view!=='top'){
-      const boxes=await page.locator('.lg-action').evaluateAll(nodes=>nodes.map(e=>e.getBoundingClientRect().top));
-      assert.ok(boxes[2]<boxes[0]&&[0,1,3].every(i=>Math.abs(boxes[i]-boxes[0])<1),'power above quick actions');
-    }
-  }
-  await page.locator('[data-static-view]').selectOption('auto',{force:true});
+  assert.equal(await page.locator('[data-static-view]').count(),0);
   await page.locator('[data-preview]').selectOption('running',{force:true});
   assert.equal(await attr('engine'),'true');assert.ok((await img.getAttribute('src')).endsWith('front-quarter.png'));
   assert.ok(await page.locator('.vehicle-puff').count()>0);await page.locator('.vehicle-smoke').waitFor({state:'visible'});
   assert.equal(await page.locator('.sweep').count(),2);await page.waitForTimeout(1900);assert.equal(await page.locator('.sweep').count(),0);assert.ok(Number(await page.locator('.vehicle-lamp').first().evaluate(e=>getComputedStyle(e).opacity))>.5);
   for(const [mode,key,val] of [['armed','armed','true'],['weak','alarm','weak'],['strong','alarm','strong'],['off','engine','false']]){
-    await page.locator('[data-preview]').selectOption(mode,{force:true});assert.equal(await attr(key),val);
+    await page.locator('[data-preview]').selectOption(mode,{force:true});assert.equal(await attr(key),val);assert.equal(await attr('view'),'front-quarter');
   }
-  await page.locator('[data-static-view]').selectOption('auto',{force:true});
+  
   assert.equal(await attr('view'),'front-quarter');
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
@@ -251,7 +240,7 @@ async function check(browserType,deviceName){
   await page.locator('[data-comfort-action="apply"]').click();
   await page.locator('.jc-climate-header [data-back]').click();
   assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
-  await page.locator('[data-static-view]').selectOption('front-quarter',{force:true});
+  
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
@@ -262,11 +251,11 @@ async function check(browserType,deviceName){
   // Disconnect the local origin instead, so the SW must handle a real failed fetch.
   await page.evaluate(()=>sessionStorage.setItem('mock-weather-unavailable','1'));
   if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
-  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear',{force:true});
+  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();
   await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
   assert.equal(await page.locator('.home-weather-value strong').innerText(),'—°');
   assert.deepEqual(errors,[]);
-  console.log('PASS '+browserType.name()+': mobile layout, six PNGs, five states, animation, offline PWA');
+  console.log('PASS '+browserType.name()+': mobile layout, fixed studio view, five states, animation, offline PWA');
  }finally{serverOffline=false;await browser.close()}
 }
 server.listen(0,'127.0.0.1',async()=>{
