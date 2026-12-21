@@ -53,12 +53,27 @@ async function liveChecks(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.demo==='false');
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.fresh==='true');
   await page.locator('.home-event.critical').waitFor();
+  for(const [width,height] of [[320,568],[375,667],[390,844],[430,932]]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(100);
+    assert.ok(await page.evaluate(()=>{
+      const rect=s=>document.querySelector(s).getBoundingClientRect();
+      scrollTo(0,100);
+      return scrollY===0&&rect('.lg-comfort-card').bottom<=rect('#mobile-nav').top&&rect('.lg-actions').bottom<=rect('.lg-stats').top+1&&rect('.lg-stats').bottom<=rect('.lg-comfort-card').top+1&&rect('.vehicle-render').height>100;
+    }), 'fixed dashboard '+width);
+  }
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.locator('.lg-header').isVisible(),false);
+  assert.ok(await page.locator('.vehicle-render').evaluate(el=>getComputedStyle(el).backgroundImage.includes('studio.webp')));
+  await page.evaluate(async()=>{const img=new Image();img.src='./assets/studio.webp';await img.decode()});
+  assert.ok(await page.locator('.home-weather-value').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  assert.ok(await page.locator('#mobile-nav').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight-10));
   assert.ok((await page.locator('.home-event-description').innerText()).includes('Не удалось поставить на охрану'));
   await page.waitForFunction(()=>document.querySelector('.home-weather-value strong')?.textContent==='-16.5°');
   assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
   assert.equal(await page.locator('.home-weather-source').innerText(),'Open-Meteo');
   assert.equal(await page.locator('#title').isVisible(),false);
-  await page.locator('[data-open="Команды"]').click();
+  await page.locator('#mobile-nav [data-page="Команды"]').click();
   await page.locator('.cm-row[data-command="Запуск"]').waitFor();
   assert.equal(await page.locator('.cm-row[data-command]').count(),3);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
@@ -159,7 +174,7 @@ async function check(browserType,deviceName){
   assert.equal(await page.locator('.top').evaluate(e=>Math.round(e.getBoundingClientRect().height)),68);
   assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
   async function checkDashboard(){
-    await page.locator('[data-static-view]').selectOption('top');
+    await page.locator('[data-static-view]').selectOption('top',{force:true});
     const result=await page.evaluate(()=>{
       const rect=e=>e.getBoundingClientRect();
       const row=s=>[...document.querySelectorAll(s)].map(rect);
@@ -194,7 +209,7 @@ async function check(browserType,deviceName){
   assert.equal(await page.locator('body').getAttribute('data-jetour-theme'),'ice');
   await checkDashboard();
   for(const view of ['front-quarter','rear-quarter','front','rear','side','top']){
-    await page.locator('[data-static-view]').selectOption(view);
+    await page.locator('[data-static-view]').selectOption(view,{force:true});
     assert.ok((await img.getAttribute('src')).endsWith(view+'.png'));await img.evaluate(i=>i.decode());
     assert.equal(await img.evaluate(i=>i.naturalWidth),768);
     if(view!=='top'){
@@ -202,23 +217,23 @@ async function check(browserType,deviceName){
       assert.ok(boxes[2]<boxes[0]&&[0,1,3].every(i=>Math.abs(boxes[i]-boxes[0])<1),'power above quick actions');
     }
   }
-  await page.locator('[data-static-view]').selectOption('auto');
-  await page.locator('[data-preview]').selectOption('running');
+  await page.locator('[data-static-view]').selectOption('auto',{force:true});
+  await page.locator('[data-preview]').selectOption('running',{force:true});
   assert.equal(await attr('engine'),'true');assert.ok((await img.getAttribute('src')).endsWith('front-quarter.png'));
   assert.ok(await page.locator('.vehicle-puff').count()>0);await page.locator('.vehicle-smoke').waitFor({state:'visible'});
   assert.equal(await page.locator('.sweep').count(),2);await page.waitForTimeout(1900);assert.equal(await page.locator('.sweep').count(),0);assert.ok(Number(await page.locator('.vehicle-lamp').first().evaluate(e=>getComputedStyle(e).opacity))>.5);
   for(const [mode,key,val] of [['armed','armed','true'],['weak','alarm','weak'],['strong','alarm','strong'],['off','engine','false']]){
-    await page.locator('[data-preview]').selectOption(mode);assert.equal(await attr(key),val);
+    await page.locator('[data-preview]').selectOption(mode,{force:true});assert.equal(await attr(key),val);
   }
-  await page.locator('[data-static-view]').selectOption('auto');
+  await page.locator('[data-static-view]').selectOption('auto',{force:true});
   assert.equal(await attr('view'),'front-quarter');
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
   try{await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000})}catch(e){console.log('demo diagnostics',await page.evaluate(()=>({stage:{...document.querySelector('.static-vehicle').dataset},buttons:[...document.querySelectorAll('.jetour-drive-card button')].map(b=>({label:b.innerText,command:b.dataset.command,onclick:!!b.onclick})),width:innerWidth,viewport:document.documentElement.scrollWidth})),errors);fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','demo-error.png')});throw e}
   await page.locator('.jetour-drive-card [data-command="Снять"]').click();
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='false',{},{timeout:5000});
-  await page.locator('[data-preview]').selectOption('zones');assert.equal(await page.locator('.vehicle-zone').count(),3);
-  await page.locator('[data-preview]').selectOption('off');
+  await page.locator('[data-preview]').selectOption('zones',{force:true});assert.equal(await page.locator('.vehicle-zone').count(),3);
+  await page.locator('[data-preview]').selectOption('off',{force:true});
   assert.equal(await page.locator('body').getAttribute('data-jetour-theme'),'ice');
   await page.locator('[data-comfort-action="temp-up"]').click();
   await page.locator('.jc-climate').waitFor();
@@ -236,18 +251,18 @@ async function check(browserType,deviceName){
   await page.locator('[data-comfort-action="apply"]').click();
   await page.locator('.jc-climate-header [data-back]').click();
   assert.ok((await page.locator('.lg-temp-mini').innerText()).includes('23'));
-  await page.locator('[data-static-view]').selectOption('front-quarter');
+  await page.locator('[data-static-view]').selectOption('front-quarter',{force:true});
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v50-graphite');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v51-studio');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
   // Disconnect the local origin instead, so the SW must handle a real failed fetch.
   await page.evaluate(()=>sessionStorage.setItem('mock-weather-unavailable','1'));
   if(browserType.name()==='webkit')serverOffline=true;else await context.setOffline(true);
-  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear');
+  await page.reload({waitUntil:'domcontentloaded'});await stage.waitFor();await page.locator('[data-static-view]').selectOption('rear',{force:true});
   await img.evaluate(i=>i.decode());assert.equal(await img.evaluate(i=>i.naturalWidth),768);
   assert.equal(await page.locator('.home-weather-value strong').innerText(),'—°');
   assert.deepEqual(errors,[]);
