@@ -229,8 +229,13 @@ body .lg-home .lg-header{display:none!important}
 body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{
  aspect-ratio:852/630;width:calc(100% + 24px);max-width:none;margin:0 -12px;
  background:url(../studio.webp) center 15.625% / 100% auto no-repeat!important;
- mask-image:linear-gradient(transparent,#000 6%,#000 92%,transparent);
- -webkit-mask-image:linear-gradient(transparent,#000 6%,#000 92%,transparent)}
+ border-radius:0;
+ --studio-y:linear-gradient(transparent,#000 6%,#000 92%,transparent);
+ --studio-x:linear-gradient(90deg,transparent,#0002 1.5%,#000d 5%,#000 6.5%,#000 93%,#000d 95%,#0002 98.5%,transparent);
+ -webkit-mask-image:var(--studio-y),var(--studio-x);
+ -webkit-mask-composite:source-in;
+ mask-image:var(--studio-y),var(--studio-x);
+ mask-composite:intersect}
 .static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important}
 .static-vehicle[data-armed=true][data-alarm=none] .vehicle-render img{filter:drop-shadow(0 10px 12px #000b)}
 .static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#d4edff}
