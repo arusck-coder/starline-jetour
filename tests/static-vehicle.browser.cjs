@@ -58,6 +58,11 @@ async function liveChecks(browserType,deviceName){
   assert.equal(await page.locator('.home-weather-value').getAttribute('href'),'https://www.gismeteo.ru/weather-barnaul-4720/now/');
   assert.equal(await page.locator('.home-weather-source').innerText(),'Open-Meteo');
   assert.equal(await page.locator('#title').isVisible(),false);
+  await page.locator('[data-open="Команды"]').click();
+  await page.locator('.cm-row[data-command="Запуск"]').waitFor();
+  assert.equal(await page.locator('.cm-row[data-command]').count(),3);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.locator('#mobile-nav [data-page="Обзор"]').click();
   await page.locator('.jetour-drive-card [data-command="Охрана"]').click();
   await page.waitForFunction(()=>document.querySelector('.vehicle-command-status')?.textContent.includes('Команда принята'));
   assert.equal(await stage.getAttribute('data-armed'),'false');
@@ -235,7 +240,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v48-engine-timer');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v49-commands');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
