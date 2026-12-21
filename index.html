@@ -1467,7 +1467,12 @@
     })();
     return statusRequest
   }
+  function refreshRunning(){
+    if(apiKey&&current==='Обзор'&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest)void checkApi(true,true);
+  }
+  setInterval(refreshRunning,30000);
   function refreshStatusIfNeeded(){
+    if(liveVehicle?.engineRunning===true&&current==='Обзор'){refreshRunning();return}
     if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=5*60*1000)checkApi(true)
   }
   document.addEventListener('visibilitychange',refreshStatusIfNeeded);
@@ -1748,24 +1753,26 @@
     const control=(key,label,icon,position)=>`<button class="jc-climate-control ${position} ${on(key)?'chosen':''}" data-comfort-action="toggle-${key}" aria-label="${label}" aria-pressed="${on(key)}" ${disabled(key)}><span class="jc-climate-symbol">${icon}</span><b>${label}</b><small>${!option(key)?'Недоступно':on(key)?'Выбрано':'Выкл.'}</small></button>`;
     return `<section class="jc-climate ${climateTheme==='android'?'jc-material':'jc-glass'}">
       <header class="jc-climate-header"><button data-back aria-label="Назад">‹</button><div><h2>Умный комфорт</h2><small>Jetour X70 Plus</small></div><button data-comfort-action="refresh" aria-label="Обновить настройки" ${climateBusy?'disabled':''}>↻</button></header>
-      <div class="jc-climate-theme" role="group" aria-label="Оформление"><button data-comfort-action="theme-ios" aria-pressed="${climateTheme==='ios'}">iOS · Glass</button><button data-comfort-action="theme-android" aria-pressed="${climateTheme==='android'}">Android</button></div>
       <div class="jc-climate-readings"><span>Салон <strong>${measure(liveVehicle?.cabinTemperature)}</strong></span><span>Двигатель <strong>${measure(liveVehicle?.engineTemperature)}</strong></span></div>
       <div class="jc-cabin ${on('seats')?'seat-heat':''} ${on('steering')?'steering-heat':''} ${on('glass')?'glass-heat':''}">
         <img src="./assets/vehicle/cabin.webp" alt="Визуализация чёрного салона Jetour X70 Plus">
         <i class="jc-heat left"></i><i class="jc-heat right"></i><i class="jc-wheel-glow"></i><i class="jc-glass-glow"></i>
+      </div>
+      <section class="jc-temp">
+        <div class="jc-temp-head"><b>Температура салона</b><button class="jc-switch" data-comfort-action="toggle-temperature" role="switch" aria-label="Регулировка температуры" aria-checked="${on('temperature')}" ${disabled('temperature')}><i></i></button></div>
+        <div class="jc-temp-adjust"><button data-comfort-action="temp-down" aria-label="Уменьшить температуру" ${!available('temperature')||!on('temperature')||val<=temp.min?'disabled':''}>−</button><strong>${Number.isInteger(val)?val+'°':'—'}</strong><button data-comfort-action="temp-up" aria-label="Увеличить температуру" ${!available('temperature')||!on('temperature')||val>=temp.max?'disabled':''}>+</button></div>
+      </section>
+      <div class="jc-controls">
         ${control('steering','Руль',comfortIcon('steering'),'jc-steering')}
         ${control('glass','Стекло / зеркала',comfortIcon('windshield'),'jc-window')}
         ${control('seats','Оба сиденья',comfortIcon('seat'),'jc-seats')}
         ${control('auto','AUTO','A','jc-auto')}
         ${option('cooler')?control('cooler','Вентиляция','❄','jc-cooler'):''}
       </div>
-      <section class="jc-temp">
-        <div class="jc-temp-head"><b>Температура салона</b><button class="jc-switch" data-comfort-action="toggle-temperature" role="switch" aria-label="Регулировка температуры" aria-checked="${on('temperature')}" ${disabled('temperature')}><i></i></button></div>
-        <div class="jc-temp-adjust"><button data-comfort-action="temp-down" aria-label="Уменьшить температуру" ${!available('temperature')||!on('temperature')||val<=temp.min?'disabled':''}>−</button><strong>${Number.isInteger(val)?val+'°':'—'}</strong><button data-comfort-action="temp-up" aria-label="Увеличить температуру" ${!available('temperature')||!on('temperature')||val>=temp.max?'disabled':''}>+</button></div>
-      </section>
       <div class="jc-climate-status" role="status">${escapeHtml(climateBusy?climateMessage:changed?'Есть несохранённые изменения':climateMessage||'Получаем настройки…')}</div>
       <button class="jc-apply" data-comfort-action="apply" ${!ready||!changed?'disabled':''}>Применить изменения</button>
       <p class="jc-climate-note">${climateDemo()?'Демонстрация без управления автомобилем.':'Подсветка показывает выбранные настройки, не фактическую работу подогревов. StarLine применяет их в соответствии с настройками автозапуска.'}</p>
+      <div class="jc-climate-theme" role="group" aria-label="Оформление"><button data-comfort-action="theme-ios" aria-pressed="${climateTheme==='ios'}">Графит</button><button data-comfort-action="theme-android" aria-pressed="${climateTheme==='android'}">Контраст</button></div>
     </section>`;
   }
   function dashboardEvents(){
