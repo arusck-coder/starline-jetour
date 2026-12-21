@@ -77,7 +77,8 @@
     if(fresh&&engine&&priorEngine===false&&priorDemo===demo&&alarm==='none'&&frame.querySelectorAll&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const lamps=[...frame.querySelectorAll('.vehicle-lamp')];
       lamps.forEach((lamp,i)=>{
-        lamp.animate([{opacity:0},{opacity:0,offset:.66},{opacity:.94}],{duration:1650,id:'ignition'});
+        const ignition=lamp.animate([{opacity:0},{opacity:0,offset:.66},{opacity:.94}],{duration:1650,id:'ignition'});
+        setTimeout(()=>ignition.cancel(),1680);
         if(i>1)return;
         const line=lamp.cloneNode(false);
         line.className='sweep';
