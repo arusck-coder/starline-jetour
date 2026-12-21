@@ -29,8 +29,8 @@ for(const v of ['front-quarter','rear-quarter','front','rear','side','top']){
  assert.equal(data.readUInt32BE(16),768);assert.equal(data.readUInt32BE(20),512);assert.equal(data[25],6,'PNG has RGBA');
 }
 view('auto');preview('running');
-assert.equal(stage.dataset.engine,'true');assert.equal(img.src,'./assets/vehicle/rear-quarter.png');
-assert.equal(nodes['.vehicle-smoke'].children.length,16);
+assert.equal(stage.dataset.engine,'true');assert.equal(img.src,'./assets/vehicle/front-quarter.png');
+assert.equal(nodes['.vehicle-smoke'].children.length,8);
 preview('armed');assert.equal(img.src,'./assets/vehicle/top.png');assert.equal(stage.dataset.armed,'true');assert.equal(stage.dataset.engine,'false');
 preview('weak');assert.equal(stage.dataset.alarm,'weak');
 preview('strong');assert.equal(stage.dataset.alarm,'strong');

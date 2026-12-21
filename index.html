@@ -1249,7 +1249,7 @@
   }
   let starlineEvents=[],eventsLoaded=false,eventsLoading=false,eventsError='';
   const pageStack=[];
-  const tabPages=['Обзор','Комфорт','Телеметрия','События','Ещё','Настройки'];
+  const tabPages=['Обзор','Комфорт','Телеметрия','Команды','Карта','События','Ещё','Настройки'];
   const logs=[
     {date:'Сегодня',start:'06:30',stop:'06:45',cabinStart:-12,cabinStop:5,engineStart:-18,engineStop:42,duration:15},
     {date:'Вчера',start:'05:50',stop:'06:05',cabinStart:-10,cabinStop:7,engineStart:-19,engineStop:44,duration:15},
@@ -1475,13 +1475,13 @@
   setInterval(refreshHomeData,60*1000);
   setInterval(()=>{if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=STATUS_REFRESH_MS)checkApi(true)},STATUS_REFRESH_MS);
 
-  const mobilePages=[['Обзор','🚘','Авто'],['Телеметрия','⌁','Состояние'],['События','◷','События'],['Настройки','⚙','Настройки']];
+  const mobilePages=['Обзор','Команды','Карта','События','Настройки'].map(n=>[n,'',n==='Обзор'?'Авто':n]);
   function buttons(){
     const desktop=document.getElementById('nav');
     desktop.innerHTML=pages.map(([name,icon])=>`<button data-page="${name}" class="${name===current?'active':''}">${icon} &nbsp; ${name}</button>`).join('');
     const mobile=document.getElementById('mobile-nav');
-    const activeMobilePage=current.startsWith('График:')||current==='Статистика'?'Телеметрия':current==='События'?'События':current==='Обзор'?'Обзор':'Настройки';
-    const navIcons={Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/><circle cx="16" cy="16" r="11"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Обзор:'<svg viewBox="0 0 32 32"><path d="M3 20l2-7 5-5h12l5 5 2 7v4h-3a4 4 0 0 1-8 0h-4a4 4 0 0 1-8 0H3z"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="24" r="3"/></svg>',Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Телеметрия:'<svg viewBox="0 0 32 32"><path d="M2 17h6l4-11 7 22 5-14 3 3h3"/></svg>',События:'<svg viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 1-10 5"/><path d="M5 4v7h7M16 9v8l5 3"/></svg>',Гараж:'<svg viewBox="0 0 32 32"><path d="M4 13h24v15H4zM2 13l14-9 14 9M12 28v-9h8v9"/></svg>',Прогревы:'<svg viewBox="0 0 32 32"><path d="M9 27c-4-5 4-7 0-12M16 27c-4-5 4-7 0-12M23 27c-4-5 4-7 0-12"/></svg>',Статистика:'<svg viewBox="0 0 32 32"><path d="M5 27V17M12 27V11M19 27V5M26 27V2"/></svg>',Настройки:'<svg viewBox="0 0 32 32"><path d="M13 3h6l1 4 3 2 4-1 3 5-3 3v4l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-4l-3-3 3-5 4 1 3-2z"/><circle cx="16" cy="17" r="5"/></svg>'};
+    const activeMobilePage=['Команды','Карта'].includes(current)?current:current.startsWith('График:')||current==='Статистика'?'Телеметрия':current==='События'?'События':current==='Обзор'?'Обзор':'Настройки';
+    const navIcons={Команды:'<svg viewBox="0 0 32 32"><path d="M4 4h9v9H4zM19 4h9v9h-9zM4 19h9v9H4zM19 19h9v9h-9z"/></svg>',Карта:'<svg viewBox="0 0 32 32"><path d="M27 13q0 7-11 17Q5 20 5 13a11 11 0 1 1 22 0Z"/><circle cx="16" cy="13" r="4"/></svg>',Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/><circle cx="16" cy="16" r="11"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Обзор:'<svg viewBox="0 0 32 32"><path d="M3 20l2-7 5-5h12l5 5 2 7v4h-3a4 4 0 0 1-8 0h-4a4 4 0 0 1-8 0H3z"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="24" r="3"/></svg>',Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Телеметрия:'<svg viewBox="0 0 32 32"><path d="M2 17h6l4-11 7 22 5-14 3 3h3"/></svg>',События:'<svg viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 1-10 5"/><path d="M5 4v7h7M16 9v8l5 3"/></svg>',Гараж:'<svg viewBox="0 0 32 32"><path d="M4 13h24v15H4zM2 13l14-9 14 9M12 28v-9h8v9"/></svg>',Прогревы:'<svg viewBox="0 0 32 32"><path d="M9 27c-4-5 4-7 0-12M16 27c-4-5 4-7 0-12M23 27c-4-5 4-7 0-12"/></svg>',Статистика:'<svg viewBox="0 0 32 32"><path d="M5 27V17M12 27V11M19 27V5M26 27V2"/></svg>',Настройки:'<svg viewBox="0 0 32 32"><path d="M13 3h6l1 4 3 2 4-1 3 5-3 3v4l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-4l-3-3 3-5 4 1 3-2z"/><circle cx="16" cy="17" r="5"/></svg>'};
     mobile.innerHTML=mobilePages.map(([name,icon,label])=>`<button type="button" data-page="${name}" class="${name===activeMobilePage?'active':''}" aria-current="${name===activeMobilePage?'page':'false'}"><span>${navIcons[name]}</span><b>${label}</b></button>`).join('');
   }
   function titleFor(name){return name==='Комфорт'?'Блок комфорта':name==='Обзор'?'Мой автомобиль':name==='Телеметрия'?'Состояние':name==='Статистика'?'Статистика':name.startsWith('График:')?hourly[name.slice(7)].title:name}
@@ -1592,7 +1592,7 @@
           <div><h2 class="lg-brand">Jetour <span>X70 Plus</span></h2><div class="lg-model">STARLINE S96 V2</div></div>
           <div class="jetour-head-tools"><button type="button" class="lg-status" data-open="Подключение"><i class="${apiConnected?'online':''}"></i>${apiConnected&&liveVehicle?.online===true?'На связи':liveVehicle?'Нет связи':'Демо · Войти'}</button><button type="button" data-jetour-theme class="jetour-theme" aria-label="Сменить цветовую тему">◐</button></div>
         </header>
-        <div class="jetour-drive-card"><div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected&&liveVehicle?.online===true}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
+        <div class="wordmark">JETOUR<small>X70 PLUS</small></div><div class="jetour-drive-card"><div data-zone-bits="${vehicleZones.bits}" data-live-engine="${engine}" data-live-armed="${armed}" data-live-alarm="${liveVehicle?.alarm===true}" data-fresh="${apiConnected&&liveVehicle?.online===true}" data-demo="${!liveVehicle&&!apiConnected}" class="lg-car-stage static-vehicle">
           <div class="lg-car-status" role="status">${liveVehicle&&(!apiConnected||liveVehicle.online!==true)?'Последние данные · ':''}${liveVehicle?.armed===true?'Под охраной':liveVehicle?.armed===false?'Без охраны':'Охрана: нет данных'} · ${liveVehicle?.engineRunning===true?'Двигатель работает':liveVehicle?.engineRunning===false?'Двигатель выключен':'Двигатель: нет данных'}</div>
           <div class="vehicle-visual">
           <div class="vehicle-render">
@@ -1604,6 +1604,9 @@
           ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>'+dashIcons.thermometer+'</span><b>Датчики</b></button>'}
           ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engineCommandState==='checking'?'Ожидание':engine?'Заглушить':'Запуск',engine?'Заглушить':'Запуск',engine)}
           ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
+          <div class="drive-readout ${engine?'engine-timer-card':''}"><small>${!apiConnected||liveVehicle?.online!==true?'Последние данные':engine?'Двигатель работает':liveVehicle.engineRunning===false?'Двигатель выключен':'Нет данных'}</small>
+          ${engine?'<strong id="engine-countdown">—:—</strong><small id="engine-countdown-label"></small>':'<b>Автозапуск</b>'}</div>
+
         </div>
           </div>
           <div class="vehicle-controls">
@@ -1616,7 +1619,7 @@
           :vehicleZones.complete?'Все зоны закрыты':vehicleZones.known?'Все известные зоны закрыты · не все датчики доступны':'Зоны: нет данных StarLine'}</p>
         ${armCommandMessage?'<p class="vehicle-command-status" role="status">'+escapeHtml(armCommandMessage)+'</p>':''}
         ${engineCommandMessage?'<p class="vehicle-command-status" role="status">'+escapeHtml(engineCommandMessage)+'</p>':''}
-        ${engine?'<section class="engine-timer-card" role="status"><div class="engine-timer-state"><span class="engine-pulse"></span><div><b>Двигатель запущен</b><small>'+(apiConnected?'Подтверждено StarLine':'По последним данным StarLine')+'</small></div></div><div class="engine-timer-count"><strong id="engine-countdown">—:—</strong><small id="engine-countdown-label">15 минут прогрева</small></div></section>':''}
+
         <div class="lg-stats">
           ${metric(dashIcons.fuel,'Топливо',liters!==null?liters.toFixed(0)+' л':'— л')}
           ${metric(dashIcons.cabin,'Салон',cabinTemp!==null?cabinTemp.toFixed(0)+' °C':'— °C')}
@@ -1928,7 +1931,7 @@
     const elapsed=Math.max(0,Math.floor((Date.now()-parsed)/1000));
     const remaining=Math.max(0,total-elapsed);
     node.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
-    if(label)label.textContent=remaining>0?'До конца 15 минут':'15 минут истекли';
+    if(label)label.textContent=remaining>0?'Прогрев · '+total/60+' мин':'Время прогрева истекло';
   }
   setInterval(updateEngineCountdown,1000);
   async function monitorEngineStart(token){
