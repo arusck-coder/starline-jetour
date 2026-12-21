@@ -83,6 +83,7 @@
         line.className='sweep';
         lamp.parentNode.append(line);
         const edge=i===0?'inset(0 0 0 100%)':'inset(0 100% 0 0)';
+        setTimeout(()=>line.remove(),1120);
         line.animate([{clipPath:edge,opacity:1},{clipPath:'inset(0 0 0 0)',opacity:1,offset:.68},{clipPath:'inset(0 0 0 0)',opacity:0}],{duration:540,iterations:2}).onfinish=()=>line.remove();
       });
     }
