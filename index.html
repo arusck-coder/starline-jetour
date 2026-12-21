@@ -1600,10 +1600,10 @@
             <div class="vehicle-perimeter" aria-hidden="true"></div><div class="vehicle-effects" aria-hidden="true"></div><div class="vehicle-smoke" aria-hidden="true"></div><div class="vehicle-zones" aria-hidden="true"></div>
           </div>
         <div class="lg-actions">
-          ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>',armCommandState==='checking'?'Проверка…':armed?'Открыть':'Закрыть',armed?'Снять':'Охрана',armed)}
-          ${'<button class="lg-action" type="button" data-open="Телеметрия"><span>'+dashIcons.thermometer+'</span><b>Датчики</b></button>'}
+          ${action('<svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0'+(armed?'':'v3')+'"/></svg>',armCommandState==='checking'?'Проверка…':armed?'Открыть':'Закрыть',armed?'Снять':'Охрана',armed)}
+          ${'<button class="lg-action" type="button" data-open="Телеметрия"><span><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M7 11q5-5 10 0M9 13q3-3 6 0M12 16h.1"/></svg></span><b>Датчики</b></button>'}
           ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engineCommandState==='checking'?'Ожидание':engine?'Заглушить':'Запуск',engine?'Заглушить':'Запуск',engine)}
-          ${action('<svg viewBox="0 0 24 24"><path d="M4 10v4l12 5V5zM16 9h3l2-3M16 15h3l2 3"/></svg>','Сигнал','Сигнал')}
+          ${action('<svg viewBox="0 0 24 24"><path d="M2 9v6h4l6 5V4L6 9zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>','Сигнал','Сигнал')}
           <div class="drive-readout ${engine?'engine-timer-card':''}"><small>${!apiConnected||liveVehicle?.online!==true?'Последние данные':engine?'Автозапуск':liveVehicle.engineRunning===false?'Двигатель выключен':'Нет данных'}</small>
           ${engine?'<strong id="engine-countdown">—:—</strong><small id="engine-countdown-label"></small>':'<b>Автозапуск</b>'}</div>
 
