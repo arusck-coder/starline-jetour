@@ -312,7 +312,7 @@ html:not(.dashboard-open) body{
 }
 html:not(.dashboard-open) body .main{background:radial-gradient(ellipse at 30% 0,#292a2d,transparent 520px),#111214!important;min-height:100dvh}
 html:not(.dashboard-open) body .top{background:#151618f5!important;border-color:var(--line)!important}
-body #content :is(button,input,select),body #title{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+html:not(.dashboard-open) body #content :is(button,input,select),html:not(.dashboard-open) body #title{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 body #content :is(.screen-grid,.cm,.events-screen,.state-page,.more-menu,.jc-climate){max-width:540px;margin-inline:auto;min-width:0;width:100%}
 body #content :is(.cm section,.screen-card,.state-section,.events-hero,.events-log,.more-card){
  background:linear-gradient(145deg,#27282b,#191a1c)!important;border:1px solid #ffffff20!important;border-radius:22px!important;box-shadow:inset 0 1px #ffffff08!important;color:#f5f5f6
