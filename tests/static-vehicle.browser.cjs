@@ -65,6 +65,10 @@ async function liveChecks(browserType,deviceName){
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('.lg-header').isVisible(),false);
   assert.ok(await page.locator('.vehicle-render').evaluate(el=>getComputedStyle(el).backgroundImage.includes('studio.webp')));
+  assert.ok(await page.locator('.vehicle-render').evaluate(el=>{
+    const css=getComputedStyle(el);
+    return (css.maskImage||css.webkitMaskImage).split('linear-gradient').length===3 && css.borderRadius==='0px';
+  }),'studio fades along both axes');
   await page.evaluate(async()=>{const img=new Image();img.src='./assets/studio.webp';await img.decode()});
   assert.ok(await page.locator('.home-weather-value').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
   assert.ok(await page.locator('#mobile-nav').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight-10));
@@ -252,7 +256,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v52-cabin');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v53-studio-edge');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
