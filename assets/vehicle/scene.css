@@ -234,7 +234,7 @@ body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{
 .static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important}
 .static-vehicle[data-armed=true][data-alarm=none] .vehicle-render img{filter:drop-shadow(0 10px 12px #000b)}
 .static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#d4edff}
-.static-vehicle[data-view="front-quarter"] .vehicle-effects:before{content:"";position:absolute;inset:0;background:#101419bf;clip-path:polygon(8% 49%,14% 50%,15% 54%,8% 54%,8% 49%,39% 51%,55% 48%,53% 54%,42% 55%,39% 51%);filter:blur(1px)}
+
 body .top.home-live-header{border:0!important;box-shadow:none!important;background:#121315!important;filter:none!important}
 body .top.home-live-header .top-live{grid-template-columns:minmax(0,1fr) max-content;gap:8px;max-width:100%}
 body .home-weather-value{display:flex;flex-direction:row-reverse;gap:5px}
@@ -303,3 +303,55 @@ body .lg-home .drive-readout small:first-child{font-size:clamp(12px,3.55vw,16px)
 body .lg-home .drive-readout #engine-countdown-label:not(:first-child){font-size:10px}
 body .lg-home .lg-action svg{stroke-linecap:round;stroke-linejoin:round}
 body .lg-home .lg-action[data-command="Заглушить"] span{color:#ff8984!important;background:#fa686830!important}
+
+/* Shared graphite surfaces outside the fixed dashboard */
+html:not(.dashboard-open) body{
+ --line:#ffffff20;--text:#f4f4f5;--muted:#b6b6bc;--accent:#eee;
+ --cockpit-ink:#f4f4f5;--cockpit-line:#ffffff20;--cockpit-panel:#252628;--cockpit-shadow:#131416;--cockpit-accent:#eee;
+ font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color-scheme:dark
+}
+html:not(.dashboard-open) body .main{background:radial-gradient(ellipse at 30% 0,#292a2d,transparent 520px),#111214!important;min-height:100dvh}
+html:not(.dashboard-open) body .top{background:#151618f5!important;border-color:var(--line)!important}
+html:not(.dashboard-open) body #content :is(button,input,select),html:not(.dashboard-open) body #title{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+body #content :is(.screen-grid,.cm,.events-screen,.state-page,.more-menu,.jc-climate){max-width:540px;margin-inline:auto;min-width:0;width:100%}
+body #content :is(.cm section,.screen-card,.state-section,.events-hero,.events-log,.more-card){
+ background:linear-gradient(145deg,#27282b,#191a1c)!important;border:1px solid #ffffff20!important;border-radius:22px!important;box-shadow:inset 0 1px #ffffff08!important;color:#f5f5f6
+}
+body #content :is(.cm-row,.more-row,.state-row,.item){background:none!important;color:#eee!important;border-color:#ffffff16!important;box-shadow:none!important}
+body #content :is(.cm-row>span,.more-icon,.metric-icon,.state-icon){color:#eee;background:#ffffff0b;filter:grayscale(1);border-radius:12px}
+body #content :is(.cm-row,.more-copy b,.state-row strong,.jc-temp-head b){font-size:15px;font-weight:500;letter-spacing:-.25px}
+body #content :is(.more-copy small,.cm p,.cm small,.state-updated,.state-metric small,.screen-card p,.events-footnote){color:#b4b5ba;line-height:1.45}
+body #content :is(.screen-card h2,.state-section h3,.events-hero h2,.jc-climate-header h2),body #title{color:#fafafa;font-weight:550;letter-spacing:-.55px}
+body #content :is(.state-metric,.events-summary>div,.action-btn,.secondary,.field,#track-date,#api-key,.events-refresh,.state-chart-link){background:#ffffff09!important;border-color:#ffffff20!important;color:#ededee!important;box-shadow:none!important}
+body #content :is(.state-metric strong,.events-summary strong){font-weight:350;font-variant-numeric:tabular-nums}
+body #content :is(.primary,.jc-apply){background:#eee!important;color:#18191b!important;border:0!important;border-radius:16px;font-weight:550!important;box-shadow:none!important}
+body #content :is(.primary,.jc-apply):disabled{background:#ffffff12!important;color:#bbb!important}
+body #content .cm-row:active:enabled,body #content .more-row:active{background:#ffffff12!important}
+body #content .jc-climate{--cl-bg:#141517;--cl-panel:#242528;--cl-text:#fafafa;--cl-muted:#b9b9be;--cl-accent:#eee;--cl-line:#ffffff20;background:none!important;box-shadow:none;border:0;padding:0 2px 20px;color:var(--cl-text)}
+body #content .jc-climate-header button,body #content .jc-temp-adjust button{background:#ffffff0d!important;border:1px solid #ffffff21!important;border-radius:50%;width:44px;height:44px;color:#fff!important}
+body #content .jc-climate-readings{display:flex;justify-content:space-around;gap:8px;margin:12px 0;color:#bbb;font-size:13px}
+body #content .jc-climate-readings strong{font-weight:450;color:#fff;margin-left:5px;font-size:18px}
+body #content .jc-cabin{width:min(100%,36dvh);margin:auto;border-radius:24px;box-shadow:0 12px 28px #0005}
+body #content .jc-temp{background:linear-gradient(130deg,#303134,#1e1f21);border-radius:22px;margin:12px 0;padding:13px 18px}
+body #content .jc-temp-adjust{margin:6px 0 0;display:flex;align-items:center;justify-content:space-between}
+body #content .jc-temp-adjust strong{font:300 46px/1.1 system-ui;letter-spacing:-2px;color:#fff}
+body #content .jc-switch[aria-checked=true]{background:#529a71!important}
+body #content .jc-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+body #content .jc-controls .jc-climate-control{position:static;transform:none;width:100%;margin:0;display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;gap:2px 7px;text-align:left;justify-items:start;padding:10px;background:#ffffff0a;border:1px solid #ffffff20;box-shadow:none;color:#eee!important;min-height:66px}
+body #content .jc-controls .jc-climate-symbol{grid-row:1/3;color:inherit}
+body #content .jc-controls b{font:500 13px system-ui;white-space:normal}
+body #content .jc-controls small{font-size:11px;opacity:.8}
+body #content .jc-controls .chosen{color:#ffc49c!important;border-color:#ffb48877;background:#ffb48815}
+body #content .jc-material .jc-controls .jc-climate-control:enabled{background:#e8e8e9;color:#202124!important}
+body #content .jc-material .jc-controls .chosen:enabled{background:#ffe0bf;border-color:#ffac6a}
+body #content .jc-controls .jc-climate-control:disabled{opacity:.5}
+body #content .jc-climate-note,body #content .jc-climate-status{font-size:12px;line-height:1.45}
+body #content .jc-climate-theme{margin:18px auto;background:#ffffff09}
+body #content .jc-climate-theme button{color:#ddd!important;background:transparent}
+body #content .jc-climate-theme button[aria-pressed=true]{background:#ffffff1a!important}
+
+/* Mask the lights and exhaust printed in the studio photograph below live layers. */
+.lens-shade{position:absolute;inset:0;clip-path:var(--shape);background:linear-gradient(170deg,#20252b 43%,#0b0e12 50%,#343941 53%,#121518 57%);opacity:.96}
+.vehicle-render .vehicle-effects:before{content:"";position:absolute;right:0;top:51%;height:26%;width:10%;background:linear-gradient(#1b1c20,#202125 77%,#333438);clip-path:polygon(25% 0,100% 0,100% 100%,0 100%,18% 72%,22% 43%);mask-image:linear-gradient(transparent,#000 20%,#000 85%,transparent)}
+.static-vehicle[data-engine=false][data-alarm=none] .vehicle-lamp{opacity:0!important;transition:none}
+.static-vehicle[data-engine=false] .vehicle-smoke{display:none!important}

@@ -6,7 +6,7 @@
   const labels = {off:'Охрана снята · двигатель выключен',running:'Двигатель работает',armed:'Под охраной · двигатель выключен',weak:'Предупреждение · слабый удар',strong:'Тревога · сильный удар',zones:'Открыты двери, капот и багажник'};
   // All PNGs use the same 768 × 512 coordinate system.
   const shapes = {
-    'front-quarter': {front:[[[65,252],[99,259],[89,264],[63,260]],[[308,266],[417,250],[406,263],[328,272]],[[60,288],[65,288],[65,339],[60,339]],[[372,305],[379,305],[379,352],[372,352]]]},
+    'front-quarter': {front:[[[59,249],[101,256],[91,267],[59,263]],[[303,263],[423,246],[411,265],[326,276]],[[59,288],[66,288],[66,342],[59,342]],[[368,303],[383,302],[382,355],[368,355]]]},
     'rear-quarter': {rear:[[[349,183],[403,181],[506,184],[490,205],[391,210],[378,215]],[[400,181],[716,176],[721,184],[404,189]],[[653,185],[716,183],[719,203],[670,204]]]},
     front: {front:[[[148,201],[252,229],[222,248],[154,242]],[[534,231],[639,202],[644,242],[571,250]],[[143,286],[149,286],[149,378],[144,380]],[[639,287],[645,287],[645,379],[639,378]]]},
     rear: {rear:[[[146,157],[613,157],[614,166],[145,167]],[[148,166],[273,166],[255,186],[147,188]],[[482,166],[611,166],[612,188],[503,186]]]},
@@ -27,7 +27,7 @@
       return;
     }
     const demo=stage.dataset.demo==='true';
-    const engine=demo?preview==='running':stage.dataset.liveEngine==='true';
+    const engine=demo?preview==='running':stage.dataset.fresh==='true'&&stage.dataset.liveEngine==='true';
     const armed=demo?['armed','weak','strong'].includes(preview):stage.dataset.liveArmed==='true';
     const alarm=demo?(preview==='weak'||preview==='strong'?preview:'none'):(stage.dataset.liveAlarm==='true'?'strong':'none');
     const bits=demo&&preview==='zones'?'100011':stage.dataset.zoneBits||'000000';
@@ -57,6 +57,7 @@
       img.src='./assets/vehicle/'+view+'.png';img.alt='Чёрный Jetour X70 Plus · '+options[view];
       const effects=stage.querySelector('.vehicle-effects');effects.replaceChildren();
       for(const [kind,polygons] of Object.entries(shapes[view]||{}))for(const points of polygons){
+        const shade=document.createElement('span');shade.className='lens-shade';setShape(shade,points);effects.append(shade);
         const lamp=document.createElement('span');lamp.className='vehicle-lamp';lamp.dataset.kind=kind;setShape(lamp,points);effects.append(lamp);
       }
       const smoke=stage.querySelector('.vehicle-smoke');smoke.replaceChildren();
@@ -76,12 +77,14 @@
     if(fresh&&engine&&priorEngine===false&&priorDemo===demo&&alarm==='none'&&frame.querySelectorAll&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const lamps=[...frame.querySelectorAll('.vehicle-lamp')];
       lamps.forEach((lamp,i)=>{
-        lamp.animate([{opacity:0},{opacity:0,offset:.66},{opacity:.94}],{duration:1650,id:'ignition'});
+        const ignition=lamp.animate([{opacity:0},{opacity:0,offset:.66},{opacity:.94}],{duration:1650,id:'ignition'});
+        setTimeout(()=>ignition.cancel(),1680);
         if(i>1)return;
         const line=lamp.cloneNode(false);
         line.className='sweep';
         lamp.parentNode.append(line);
         const edge=i===0?'inset(0 0 0 100%)':'inset(0 100% 0 0)';
+        setTimeout(()=>line.remove(),1120);
         line.animate([{clipPath:edge,opacity:1},{clipPath:'inset(0 0 0 0)',opacity:1,offset:.68},{clipPath:'inset(0 0 0 0)',opacity:0}],{duration:540,iterations:2}).onfinish=()=>line.remove();
       });
     }

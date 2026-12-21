@@ -115,6 +115,8 @@ async function liveChecks(browserType,deviceName){
   assert.equal(await page.locator('.jc-cabin').evaluate(e=>e.classList.contains('seat-heat')),true);
   assert.equal(await page.locator('.jc-cabin .jc-heat').count(),2);
   assert.equal(climateWrites,0);
+  assert.ok(await page.locator('.jc-controls').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.jc-cabin').getBoundingClientRect().bottom));
+  assert.equal(await page.locator('.jc-controls [data-comfort-action="toggle-steering"]').isEnabled(),true);
   await page.locator('[data-comfort-action="apply"]').click();
   await page.waitForFunction(()=>document.querySelector('.jc-climate-status')?.textContent.includes('подтверждены StarLine'));
   assert.equal(climateWrites,1);
@@ -216,6 +218,12 @@ async function check(browserType,deviceName){
   }
   
   assert.equal(await attr('view'),'front-quarter');
+  await page.locator('[data-preview]').selectOption('running',{force:true});
+  await page.locator('[data-preview]').selectOption('off',{force:true});
+  assert.equal(await page.locator('.vehicle-smoke').isVisible(),false);
+  assert.equal(await page.locator('.sweep').count(),0);
+  assert.equal(await page.locator('.lens-shade').count(),4);
+  assert.ok(await page.locator('.vehicle-lamp').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).opacity==='0')));
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
   try{await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.armed==='true',{},{timeout:5000})}catch(e){console.log('demo diagnostics',await page.evaluate(()=>({stage:{...document.querySelector('.static-vehicle').dataset},buttons:[...document.querySelectorAll('.jetour-drive-card button')].map(b=>({label:b.innerText,command:b.dataset.command,onclick:!!b.onclick})),width:innerWidth,viewport:document.documentElement.scrollWidth})),errors);fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results','demo-error.png')});throw e}
@@ -244,7 +252,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v51-studio');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v52-cabin');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,9);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
