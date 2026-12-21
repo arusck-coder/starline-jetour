@@ -28,7 +28,7 @@
     const alarm=demo?(preview==='weak'||preview==='strong'?preview:'none'):(stage.dataset.liveAlarm==='true'?'strong':'none');
     const bits=demo&&preview==='zones'?'100011':stage.dataset.zoneBits||'000000';
     // Auto is a discrete image selection, never a camera or rotation.
-    const view=selectedView==='auto'?(bits.includes('1')&&!demo||alarm!=='none'?'top':demo&&armed?'top':'front-quarter'):selectedView;
+    const view=selectedView==='auto'?(bits.includes('1')&&(!demo||preview==='zones')||alarm!=='none'?'top':demo&&armed?'top':'front-quarter'):selectedView;
     stage.dataset.view=view;
     stage.dataset.engine=String(engine);stage.dataset.armed=String(armed);stage.dataset.alarm=alarm;
     const status=stage.querySelector('.lg-car-status');
