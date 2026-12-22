@@ -606,6 +606,75 @@ async function sendCommand(env, action, changes=null) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
+
+const SERVICE_VAPID_PUBLIC_KEY='BEbr1DWyjKN7L4D_t8AdSaXZSlxXsWsnnJlyIGHFWPPdz3BKMjFQFJJbT8weha76ULkkbzdJfXxM_iXdor_QR6E';
+const serviceText=value=>new TextEncoder().encode(value);
+const serviceConcat=(...parts)=>{const length=parts.reduce((sum,part)=>sum+part.length,0),out=new Uint8Array(length);let offset=0;for(const part of parts){out.set(part,offset);offset+=part.length;}return out;};
+const serviceB64=(bytes)=>btoa(Array.from(bytes,x=>String.fromCharCode(x)).join('')).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const serviceUnB64=value=>{let text=String(value||'').replace(/-/g,'+').replace(/_/g,'/');while(text.length%4)text+='=';return Uint8Array.from(atob(text),c=>c.charCodeAt(0));};
+async function serviceHmac(keyBytes,message){const key=await crypto.subtle.importKey('raw',keyBytes,{name:'HMAC',hash:'SHA-256'},false,['sign']);return new Uint8Array(await crypto.subtle.sign('HMAC',key,message));}
+async function serviceHkdfExpand(prk,info,length){let previous=new Uint8Array(0),out=new Uint8Array(0),counter=1;while(out.length<length){previous=await serviceHmac(prk,serviceConcat(previous,info,new Uint8Array([counter++])));out=serviceConcat(out,previous);}return out.slice(0,length);}
+async function ensureServicePushTables(env){
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS service_push_reminders (endpoint TEXT PRIMARY KEY, subscription_json TEXT NOT NULL, start_date TEXT NOT NULL, start_mileage REAL NOT NULL DEFAULT 0, lead_days INTEGER NOT NULL DEFAULT 30, lead_km REAL NOT NULL DEFAULT 500, sent_milestones TEXT NOT NULL DEFAULT "[]", updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
+}
+function getServiceVapidKeys(env){
+  if(!env.SERVICE_VAPID_PRIVATE_KEY)throw new Error('VAPID private key unavailable');
+  return {privateJwk:JSON.parse(env.SERVICE_VAPID_PRIVATE_KEY),publicKey:SERVICE_VAPID_PUBLIC_KEY};
+}
+async function serviceVapidToken(endpoint,privateJwk,publicKey){
+  const origin=new URL(endpoint).origin,header=serviceB64(serviceText(JSON.stringify({typ:'JWT',alg:'ES256'}))),payload=serviceB64(serviceText(JSON.stringify({aud:origin,exp:Math.floor(Date.now()/1000)+12*60*60,sub:'https://github.com/arusck-coder/starline-jetour'}))),input=header+'.'+payload;
+  const key=await crypto.subtle.importKey('jwk',privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  const signature=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,serviceText(input)));
+  return {token:input+'.'+serviceB64(signature),publicKey};
+}
+async function encryptServicePush(subscription,payload){
+  const userPublic=serviceUnB64(subscription.keys.p256dh),auth=serviceUnB64(subscription.keys.auth);
+  if(userPublic.length!==65||auth.length<16)throw new Error('Invalid push subscription keys');
+  const recipient=await crypto.subtle.importKey('raw',userPublic,{name:'ECDH',namedCurve:'P-256'},false,[]);
+  const sender=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+  const senderPublic=new Uint8Array(await crypto.subtle.exportKey('raw',sender.publicKey));
+  const shared=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:recipient},sender.privateKey,256));
+  const authPrk=await serviceHmac(auth,shared);
+  const ikm=await serviceHkdfExpand(authPrk,serviceConcat(serviceText('WebPush: info\0'),userPublic,senderPublic),32);
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const prk=await serviceHmac(salt,ikm);
+  const cek=await serviceHkdfExpand(prk,serviceText('Content-Encoding: aes128gcm\0'),16);
+  const nonce=await serviceHkdfExpand(prk,serviceText('Content-Encoding: nonce\0'),12);
+  const aes=await crypto.subtle.importKey('raw',cek,{name:'AES-GCM'},false,['encrypt']);
+  const plaintext=serviceConcat(serviceText(JSON.stringify(payload)),new Uint8Array([2]));
+  const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce,tagLength:128},aes,plaintext));
+  const header=new Uint8Array(21),view=new DataView(header.buffer);header.set(salt,0);view.setUint32(16,4096);header[20]=senderPublic.length;
+  return serviceConcat(header,senderPublic,encrypted);
+}
+async function sendServicePush(subscription,payload,env){
+  const keys=await getServiceVapidKeys(env),auth=await serviceVapidToken(subscription.endpoint,keys.privateJwk,keys.publicKey),body=await encryptServicePush(subscription,payload);
+  return fetch(subscription.endpoint,{method:'POST',headers:{'Authorization':'vapid t='+auth.token+', k='+auth.publicKey,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream','TTL':'86400','Urgency':'normal'},body});
+}
+async function sendServiceReminders(env,status){
+  await ensureServicePushTables(env);
+  const rows=await env.DB.prepare('SELECT endpoint,subscription_json,start_date,start_mileage,lead_days,lead_km,sent_milestones FROM service_push_reminders').all();
+  const rawMileage=status?.mileage,currentMileage=Number(rawMileage),hasMileage=rawMileage!==null&&rawMileage!==undefined&&Number.isFinite(currentMileage)&&currentMileage>=0,now=Date.now();
+  for(const row of rows.results||[]){
+    let sent=[];try{sent=JSON.parse(row.sent_milestones||'[]')}catch{}
+    const start=new Date(String(row.start_date||'2026-08-01')+'T00:00:00Z'),startMileage=Number(row.start_mileage)||0,leadDays=Math.max(1,Math.min(90,Number(row.lead_days)||30)),leadKm=Math.max(100,Math.min(5000,Number(row.lead_km)||500));
+    if(!Number.isFinite(start.getTime()))continue;
+    let subscription;try{subscription=JSON.parse(row.subscription_json)}catch{continue}
+    for(let n=1;n<=15;n++){
+      if(sent.includes(n))continue;
+      const dueDate=new Date(start);dueDate.setUTCMonth(dueDate.getUTCMonth()+12*n);
+      const daysLeft=Math.ceil((dueDate.getTime()-now)/86400000),kmLeft=hasMileage?startMileage+n*10000-currentMileage:Infinity;
+      if(daysLeft>leadDays&&kmLeft>leadKm)continue;
+      const reason=daysLeft<=leadDays?'Плановое ТО-'+n+' ориентировочно '+dueDate.toLocaleDateString('ru-RU',{timeZone:'UTC'})+'.':'До порога ТО-'+n+' осталось около '+Math.max(0,Math.round(kmLeft)).toLocaleString('ru-RU')+' км.';
+      try{
+        const response=await sendServicePush(subscription,{title:'Приближается техническое обслуживание',body:reason,tag:'jetour-service-'+n,url:'https://arusck-coder.github.io/starline-jetour/?source=service-reminder'},env);
+        if(response.status===404||response.status===410){await env.DB.prepare('DELETE FROM service_push_reminders WHERE endpoint=?').bind(row.endpoint).run();break;}
+        if(!response.ok)break;
+        sent.push(n);await env.DB.prepare('UPDATE service_push_reminders SET sent_milestones=?,updated_at=CURRENT_TIMESTAMP WHERE endpoint=?').bind(JSON.stringify(sent),row.endpoint).run();break;
+      }catch{break;}
+    }
+  }
+}
+
 export default {
   async fetch(request,env) {
     // PR previews must never reach StarLine, even if credentials are configured by mistake.
@@ -621,6 +690,10 @@ export default {
     if(request.method==="GET"&&path==="/health") return json({ok:true},200,"*");
     if(origin!==allowed) return new Response("Forbidden",{status:403});
     if(request.method==="OPTIONS") return json({},204,allowed);
+    if(request.method==="GET"&&path==="/api/notifications/vapid"){
+      try { await ensureServicePushTables(env); const keys=await getServiceVapidKeys(env); return json({publicKey:keys.publicKey},200,allowed); }
+      catch { return json({error:"Push configuration unavailable"},503,allowed); }
+    }
     const statusRoute=request.method==="GET"&&path==="/api/status";
     const trackRoute=request.method==="GET"&&path==="/api/track";
     const commandRoute=request.method==="POST"&&path==="/api/command";
@@ -630,8 +703,19 @@ export default {
     const eventsRoute=request.method==="GET"&&path==="/api/events";
     const warmupsRoute=request.method==="GET"&&path==="/api/warmups";
     const warmupStartRoute=request.method==="POST"&&path==="/api/warmup/start";
-    if(!comfortRoute&&!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!mileageHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute) return json({error:"Not found"},404,allowed);
+    const serviceReminderRoute=request.method==="POST"&&path==="/api/service-reminders";
+    if(!comfortRoute&&!statusRoute&&!trackRoute&&!commandRoute&&!batteryHistoryRoute&&!mileageHistoryRoute&&!eventsRoute&&!warmupsRoute&&!warmupStartRoute&&!serviceReminderRoute) return json({error:"Not found"},404,allowed);
     if(!env.APP_ACCESS_KEY||request.headers.get("authorization")!==`Bearer ${env.APP_ACCESS_KEY}`) return json({error:"Unauthorized"},401,allowed);
+    if(serviceReminderRoute){
+      let body;try{body=await request.json()}catch{return json({error:"Invalid request"},400,allowed)}
+      const subscription=body?.subscription,startDate=String(body?.startDate||''),startMileage=Number(body?.startMileage??0);
+      if(!subscription||typeof subscription.endpoint!=="string"||!subscription.endpoint.startsWith("https://")||!subscription.keys?.p256dh||!subscription.keys?.auth||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!Number.isFinite(startMileage)||startMileage<0)return json({error:"Invalid service reminder subscription"},400,allowed);
+      try{
+        await ensureServicePushTables(env);
+        await env.DB.prepare('INSERT INTO service_push_reminders (endpoint,subscription_json,start_date,start_mileage,lead_days,lead_km) VALUES (?,?,?,?,30,500) ON CONFLICT(endpoint) DO UPDATE SET subscription_json=excluded.subscription_json,start_date=excluded.start_date,start_mileage=excluded.start_mileage,updated_at=CURRENT_TIMESTAMP').bind(subscription.endpoint,JSON.stringify(subscription),startDate,startMileage).run();
+        return json({ok:true,backgroundPush:true},200,allowed);
+      }catch{return json({error:"Could not save service reminder"},503,allowed);}
+    }
     const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
     const missing=required.filter(name=>!env[name]);
     if(missing.length) return json({error:"Missing Worker secrets",missing},503,allowed);
@@ -746,6 +830,7 @@ export default {
       await storeMileageSnapshot(env,status);
       await storeStarlineEvents(env,status._events);
       await updateWarmupSessions(env,status.engineRunning,status);
+      await sendServiceReminders(env,status);
     })());
   }
 };
