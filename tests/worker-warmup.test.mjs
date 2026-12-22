@@ -26,7 +26,8 @@ const request=(path,body)=>worker.fetch(new Request('https://worker.example'+pat
 const start=()=>request('/api/warmup/start',{duration:15});
 const status=()=>request('/api/status?confirm=1');
 const all=()=>db.prepare('SELECT * FROM warmup_sessions ORDER BY requested_at DESC').all();
-let r=await start(); assert.equal(r.status,200);assert.equal(sendCount,1);const id=(await r.json()).session.id;assert.equal(all()[0].status,'requested');
+const pair=await Promise.all([start(),start()]);assert.deepEqual(pair.map(x=>x.status).sort(),[200,409]);let r=pair.find(x=>x.status===200);assert.equal(sendCount,1);const id=(await r.json()).session.id;assert.equal(all()[0].status,'requested');
+const pending=await start();assert.equal(pending.status,409);assert.equal((await pending.json()).stage,'engine_start_pending');assert.equal(sendCount,1);
 assert.equal((await status()).status,200);assert.equal(all()[0].status,'requested');
 providerState=1;remote=1;assert.equal((await status()).status,200);assert.equal(all()[0].status,'running');console.log('PASS warmup accepted => pending => confirmed running');
 r=await start();assert.equal(r.status,409);assert.equal(sendCount,1);console.log('PASS blocked while already running');
