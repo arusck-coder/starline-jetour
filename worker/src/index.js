@@ -121,25 +121,41 @@ async function readDeviceTrack(deviceId,cookie,begin,end) {
   }
   return {way:payload.way,mileage:Number(payload.mileage)||0,movingTime:Number(payload.moving_time??payload.travel_time)||0,waitingTime:Number(payload.waiting_time)||0};
 }
-async function readControlCapabilities(deviceId,cookie) {
+// Read-only capability cache, scoped to the actual StarLine device. Never retry a write.
+const CONTROL_TTL=10*60*1000;
+const controlCache=new Map();
+async function readControlLibrary(env,deviceId,cookie) {
+  const key=String(env.STARLINE_APP_ID)+":"+String(deviceId);
+  let cached=controlCache.get(key);
+  if(cached&&Date.now()-cached.at<CONTROL_TTL)return cached.controls;
+  if(env.DB)try{
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS starline_control_cache (device_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL)").run();
+    const row=await env.DB.prepare("SELECT payload,fetched_at FROM starline_control_cache WHERE device_key=?").bind(key).first();
+    if(row&&Date.now()-Number(row.fetched_at)<CONTROL_TTL){
+      const controls=JSON.parse(row.payload);
+      if(controls&&typeof controls==="object"&&!Array.isArray(controls)){controlCache.set(key,{at:Number(row.fetched_at),controls});return controls}
+    }
+  }catch{}
+  const response=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}});
+  let payload;try{payload=await response.json()}catch{}
+  if(!response.ok||Number(String(payload?.code??"").replace(/[^0-9]/g,""))!==200||!payload?.controls||typeof payload.controls!=="object"||Array.isArray(payload.controls)){
+    throw Object.assign(new Error("command_capabilities"),{stage:"command_capabilities",providerCode:payload?.code??response.status,providerMessage:String(payload?.codestring||"Unable to read supported controls").slice(0,120)});
+  }
+  const at=Date.now(),controls=payload.controls;
+  controlCache.set(key,{at,controls});
+  if(env.DB)try{await env.DB.prepare("INSERT INTO starline_control_cache(device_key,payload,fetched_at) VALUES (?,?,?) ON CONFLICT(device_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at").bind(key,JSON.stringify(controls),at).run()}catch{}
+  return controls;
+}
+async function readControlCapabilities(env,deviceId,cookie) {
   if(!deviceId||!cookie)return [];
   try {
-    const response=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{
-      headers:{cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"}
-    });
-    const payload=await response.json();
-    const responseCode=String(payload?.code??"").replace(/[^0-9]/g,"");
-    if(!response.ok||Number(responseCode)!==200||!payload?.controls||typeof payload.controls!=="object")return [];
-    return Object.entries(payload.controls).map(([key,value])=>({
-      key,
-      name:typeof value?.title==="string"?value.title:(typeof value?.name==="string"?value.name:null),
+    const controls=await readControlLibrary(env,deviceId,cookie);
+    return Object.entries(controls).map(([key,value])=>({
+      key,name:typeof value?.title==="string"?value.title:(typeof value?.name==="string"?value.name:null),
       description:typeof value?.desc==="string"?value.desc:(typeof value?.description==="string"?value.description:null),
       type:typeof value?.type==="string"?value.type:null
     }));
-  } catch(error) {
-    console.warn("StarLine control library unavailable",error?.message||"unknown error");
-    return [];
-  }
+  }catch(error){console.warn("StarLine control library unavailable",error?.message||"unknown error");return []}
 }
 async function readSupportedComfortOptions(deviceId,cookie) {
   if(!deviceId||!cookie)return null;
@@ -276,7 +292,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
         readStarlineEvents(deviceId,cookie,2).catch(()=>[]),
-        readControlCapabilities(deviceId,cookie)
+        readControlCapabilities(env,deviceId,cookie)
       ]);
       return {
         deviceName:typeof device.alias==="string"?device.alias:null,
@@ -353,7 +369,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
         trunk:boolValue(state.trunk),
         engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,
         remoteStart,
-        controlCapabilities:await readControlCapabilities(deviceId,cookie),
+        controlCapabilities:await readControlCapabilities(env,deviceId,cookie),
         supportedComfortOptions:await readSupportedComfortOptions(deviceId,cookie),
         battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,
         cabinTemperature:numeric(common.ctemp),
@@ -473,13 +489,16 @@ async function createWarmupSession(env, duration) {
   return {id,status:"requested",requestedAt:now,plannedMinutes:duration};
 }
 async function updateWarmupSessions(env, engineRunning, status) {
-  if(!env.DB||typeof engineRunning!=="boolean")return;
+  if(!env.DB||status?.online!==true||typeof engineRunning!=="boolean")return;
   await ensureWarmupNotificationTable(env);
   // Mark legacy sessions as already announced so deployment cannot emit a false start notification.
   await env.DB.prepare("INSERT OR IGNORE INTO warmup_notification_state (session_id,start_sent,finished_sent) SELECT id,CASE WHEN status='running' OR status='finished' THEN 1 ELSE 0 END,CASE WHEN status='finished' THEN 1 ELSE 0 END FROM warmup_sessions WHERE status IN ('requested','running','finished')").run();
   const now=new Date().toISOString();
+  const cutoff=new Date(Date.now()-120000).toISOString();
+  // Accepted requests that were never confirmed must not attach to an unrelated later start.
+  await env.DB.prepare("UPDATE warmup_sessions SET status='failed' WHERE status='requested' AND requested_at < ?").bind(cutoff).run();
   if(engineRunning) {
-    await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,?), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE status='requested'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
+    if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,requested_at), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE id=(SELECT id FROM warmup_sessions WHERE status='requested' AND requested_at >= ? ORDER BY requested_at DESC LIMIT 1)").bind(status?.engineTemperature??null,status?.battery??null,cutoff).run();
     const result=await env.DB.prepare("SELECT s.id,s.started_at AS startedAt,s.planned_minutes AS plannedMinutes,n.start_sent AS startSent,n.two_minute_sent AS twoMinuteSent FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='running' AND s.started_at IS NOT NULL").all();
     for(const session of result.results||[]) {
       if(!session.startSent) await sendWarmupNotification(env,session,"start","Прогрев начался","StarLine подтвердил запуск двигателя. Запланировано "+session.plannedMinutes+" минут прогрева.");
@@ -616,13 +635,7 @@ async function sendCommand(env, action, changes=null) {
     if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
     if(action==="comfort_write"){stage="comfort_write";return await comfortRequest(deviceId,headers,changes)}
     stage="command_capabilities";
-    const libraryResponse=await fetchWithTimeout(`${STARLINE_API}/json/device/${encodeURIComponent(deviceId)}/ctrls_library`,{headers});
-    let library=null;
-    try { library=await libraryResponse.json(); } catch {}
-    if(!libraryResponse.ok||Number(String(library?.code??"").replace(",",""))!==200||!library?.controls) {
-      const providerMessage=String(library?.codestring||"Unable to read supported controls").replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,120);
-      throw Object.assign(new Error("command_capabilities"),{stage,providerCode:library?.code??libraryResponse.status,providerMessage});
-    }
+    const library={controls:await readControlLibrary(env,deviceId,cookie)};
     if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)&&["arm","disarm"].includes(action)&&Object.prototype.hasOwnProperty.call(library.controls,"arm")) {
       command={type:"arm",value:action==="arm"?1:0,capability:"arm"};
     }
@@ -830,7 +843,7 @@ export default {
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
       const fast=url.searchParams.get("confirm")==="1";
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(!fast&&env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(env.DB) { try { await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Warmup sync failed",error?.message||"unknown error"); } if(!fast)try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -849,7 +862,7 @@ export default {
       try {
         // Verify the D1 table before sending any command to the vehicle.
         await readWarmupSessions(env);
-        const status=await getStatus(env,0);
+        const status=await getStatus(env,0,null,true);
         if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
