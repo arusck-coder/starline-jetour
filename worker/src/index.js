@@ -496,7 +496,7 @@ async function updateWarmupSessions(env, engineRunning, status) {
   const now=new Date().toISOString();
   const cutoff=new Date(Date.now()-120000).toISOString();
   // Accepted requests that were never confirmed must not attach to an unrelated later start.
-  await env.DB.prepare("UPDATE warmup_sessions SET status='failed' WHERE status='requested' AND requested_at < ?").bind(cutoff).run();
+  await env.DB.prepare("UPDATE warmup_sessions SET status='finished' WHERE status='requested' AND requested_at < ?").bind(cutoff).run();
   if(engineRunning) {
     if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,requested_at), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE id=(SELECT id FROM warmup_sessions WHERE status='requested' AND requested_at >= ? ORDER BY requested_at DESC LIMIT 1)").bind(status?.engineTemperature??null,status?.battery??null,cutoff).run();
     const result=await env.DB.prepare("SELECT s.id,s.started_at AS startedAt,s.planned_minutes AS plannedMinutes,n.start_sent AS startSent,n.two_minute_sent AS twoMinuteSent FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='running' AND s.started_at IS NOT NULL").all();
