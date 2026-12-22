@@ -186,15 +186,15 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
     } catch(error) {
       throw Object.assign(new Error("user_info_fetch"),{stage,providerMessage:String(error?.message||"Request failed").slice(0,120)});
     }
-    if(!r.ok) {
-      let body="";
-      try { body=(await r.text()).replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120); } catch {}
-      throw Object.assign(new Error("user_info_http"),{stage:"user_info_http",providerCode:r.status,providerMessage:body||r.statusText||"HTTP request failed"});
+    let info=null;
+    if(r.ok) {
+      stage="user_info_parse";
+      try { info=await r.json(); }
+      catch(error) { throw Object.assign(new Error("user_info_parse"),{stage,providerCode:r.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)}); }
     }
-    stage="user_info_parse";
-    let info;
-    try { info=await r.json(); }
-    catch(error) { throw Object.assign(new Error("user_info_parse"),{stage,providerCode:r.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)}); }
+    // StarLine may reject the v2 user_info endpoint while its v1 deviceList
+    // endpoint is still available. Keep the existing fallback path for HTTP
+    // errors too, instead of failing before trying the compatible endpoint.
     stage="user_info_process";
     const boolValue=value=>{
       if(value===true||value===1||value==="1") return true;
@@ -698,7 +698,7 @@ export default {
       try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(!fast&&env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
-        const diagnostic=(stage==="user_info_api"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+        const diagnostic=(stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
         return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
       }
     }
