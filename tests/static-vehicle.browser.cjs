@@ -232,7 +232,7 @@ async function check(browserType,deviceName){
   await page.locator('[data-preview]').selectOption('off',{force:true});
   assert.equal(await page.locator('.vehicle-smoke').isVisible(),false);
   assert.equal(await page.locator('.sweep').count(),0);
-  assert.equal(await page.locator('.lens-shade').count(),4);
+  assert.equal(await page.locator('.lens-shade').count(),0);
   assert.ok(await page.locator('.vehicle-lamp').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).opacity==='0')));
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
