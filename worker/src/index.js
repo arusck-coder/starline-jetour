@@ -435,18 +435,60 @@ async function readBatteryHistory(env, hours=24) {
   return (result.results||[]).reverse();
 }
 
+export function warmupNotificationWindow(startedAt, plannedMinutes, now=Date.now()) {
+  const started=Date.parse(startedAt),minutes=Number(plannedMinutes);
+  if(!Number.isFinite(started)||!Number.isFinite(minutes)||minutes<1)return {remainingSeconds:null,twoMinutes:false,finished:false};
+  const remainingSeconds=Math.ceil((started+minutes*60*1000-now)/1000);
+  return {remainingSeconds,twoMinutes:remainingSeconds>0&&remainingSeconds<=180,finished:remainingSeconds<=0};
+}
+async function ensureWarmupNotificationTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS warmup_notification_state (session_id TEXT PRIMARY KEY, start_sent INTEGER NOT NULL DEFAULT 0, two_minute_sent INTEGER NOT NULL DEFAULT 0, finished_sent INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+}
+async function sendWarmupNotification(env,session,event,title,body) {
+  await ensureServicePushTables(env);
+  const subscribers=await env.DB.prepare("SELECT endpoint,subscription_json FROM service_push_reminders").all();
+  let delivered=false;
+  for(const row of subscribers.results||[]) {
+    let subscription;try{subscription=JSON.parse(row.subscription_json)}catch{continue}
+    try {
+      const response=await sendServicePush(subscription,{title,body,tag:"jetour-warmup-"+event,url:"https://arusck-coder.github.io/starline-jetour/?source=warmup-notification"},env);
+      if(response.status===404||response.status===410) {
+        await env.DB.prepare("DELETE FROM service_push_reminders WHERE endpoint=?").bind(row.endpoint).run();
+      } else if(response.ok) delivered=true;
+    } catch {}
+  }
+  if(delivered) {
+    const flags={start:"start_sent",two_minutes:"two_minute_sent",finished:"finished_sent"};
+    await env.DB.prepare("UPDATE warmup_notification_state SET "+flags[event]+"=1,updated_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(session.id).run();
+  }
+  return delivered;
+}
 async function createWarmupSession(env, duration) {
   const id=crypto.randomUUID(), now=new Date().toISOString();
+  await ensureWarmupNotificationTable(env);
   await env.DB.prepare("INSERT INTO warmup_sessions (id,status,requested_at,planned_minutes) VALUES (?,?,?,?)").bind(id,"requested",now,duration).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO warmup_notification_state (session_id) VALUES (?)").bind(id).run();
   return {id,status:"requested",requestedAt:now,plannedMinutes:duration};
 }
 async function updateWarmupSessions(env, engineRunning, status) {
   if(!env.DB||typeof engineRunning!=="boolean")return;
+  await ensureWarmupNotificationTable(env);
+  // Mark legacy sessions as already announced so deployment cannot emit a false start notification.
+  await env.DB.prepare("INSERT OR IGNORE INTO warmup_notification_state (session_id,start_sent,finished_sent) SELECT id,CASE WHEN status='running' OR status='finished' THEN 1 ELSE 0 END,CASE WHEN status='finished' THEN 1 ELSE 0 END FROM warmup_sessions WHERE status IN ('requested','running','finished')").run();
   const now=new Date().toISOString();
   if(engineRunning) {
     await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,?), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE status='requested'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
+    const result=await env.DB.prepare("SELECT s.id,s.started_at AS startedAt,s.planned_minutes AS plannedMinutes,n.start_sent AS startSent,n.two_minute_sent AS twoMinuteSent FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='running' AND s.started_at IS NOT NULL").all();
+    for(const session of result.results||[]) {
+      if(!session.startSent) await sendWarmupNotification(env,session,"start","Прогрев начался","StarLine подтвердил запуск двигателя. Запланировано "+session.plannedMinutes+" минут прогрева.");
+      if(!session.twoMinuteSent&&warmupNotificationWindow(session.startedAt,session.plannedMinutes).twoMinutes) {
+        await sendWarmupNotification(env,session,"two_minutes","До конца прогрева около 2 минут","Проверьте автомобиль. Окончание прогрева скоро.");
+      }
+    }
   } else {
     await env.DB.prepare("UPDATE warmup_sessions SET status='finished', stopped_at=?, engine_temperature_end=?, battery_voltage_end=? WHERE status='running'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
+    const result=await env.DB.prepare("SELECT s.id FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='finished' AND s.started_at IS NOT NULL AND n.finished_sent=0").all();
+    for(const session of result.results||[]) await sendWarmupNotification(env,session,"finished","Прогрев завершён","StarLine подтвердил, что двигатель остановлен.");
   }
 }
 async function readWarmupSessions(env) {
