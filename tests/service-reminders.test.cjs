@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+(async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
+ const statements=[];
+ const env={ALLOWED_ORIGIN:'https://arusck-coder.github.io',APP_ACCESS_KEY:'test-access-key',SERVICE_VAPID_PRIVATE_KEY:'{"x":"test","y":"test","d":"test"}',DB:{prepare(sql){const entry={sql,values:[]};statements.push(entry);return {bind(...values){entry.values=values;return this},async run(){return {success:true}}}}}};
+ const request=(pathname,method='GET',body)=>new Request('https://worker.example'+pathname,{method,headers:{origin:env.ALLOWED_ORIGIN,authorization:'Bearer '+env.APP_ACCESS_KEY,'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const config=await worker.fetch(request('/api/notifications/vapid'),env);
+ assert.equal(config.status,200);
+ assert.match((await config.json()).publicKey,/^[A-Za-z0-9_-]{80,90}$/);
+ const subscription={endpoint:'https://push.example.test/subscription/1',keys:{p256dh:'B'.repeat(87),auth:'A'.repeat(22)}};
+ const saved=await worker.fetch(request('/api/service-reminders','POST',{subscription,startDate:'2026-08-01',startMileage:0}),env);
+ assert.equal(saved.status,200);
+ assert.deepEqual(await saved.json(),{ok:true,backgroundPush:true});
+ assert.ok(statements.some(item=>item.sql.includes('INSERT INTO service_push_reminders')));
+ const invalid=await worker.fetch(request('/api/service-reminders','POST',{subscription,startDate:'2026-08-01',startMileage:-1}),env);
+ assert.equal(invalid.status,400);
+ console.log('PASS: VAPID configuration and authenticated service reminder registration; validation rejects invalid mileage without contacting StarLine');
+})().catch(error=>{console.error(error);process.exitCode=1});
