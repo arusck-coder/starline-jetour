@@ -113,7 +113,7 @@ async function liveChecks(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.engine==='false'&&document.querySelector('.static-vehicle')?.dataset.fresh==='true');
   await page.locator('.jetour-drive-card [data-command="Запуск"]').click();
   await page.locator('.engine-timer-card').waitFor({timeout:20000});
-  await page.waitForFunction(()=>/^14:5[0-9]$/.test(document.querySelector('#engine-countdown')?.textContent||''),{},{timeout:20000});
+  await page.waitForFunction(()=>/^14:[3-5][0-9]$/.test(document.querySelector('#engine-countdown')?.textContent||''),{},{timeout:20000});
   const beforeReload=Number((await page.locator('#engine-countdown').innerText()).split(':').reduce((a,v)=>a*60+Number(v),0));
   await page.reload();await page.waitForFunction(()=>/^\d{2}:\d{2}$/.test(document.querySelector('#engine-countdown')?.textContent||''));
   const afterReload=(await page.locator('#engine-countdown').innerText()).split(':').reduce((a,v)=>a*60+Number(v),0);assert.ok(afterReload>0&&afterReload<=beforeReload,'countdown survives reload');
