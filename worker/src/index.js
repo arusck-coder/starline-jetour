@@ -709,7 +709,7 @@ export default {
     if(serviceReminderRoute){
       let body;try{body=await request.json()}catch{return json({error:"Invalid request"},400,allowed)}
       const subscription=body?.subscription,startDate=String(body?.startDate||''),startMileage=Number(body?.startMileage??0);
-      if(!subscription||typeof subscription.endpoint!=="string"||!subscription.endpoint.startsWith("https://")||!subscription.keys?.p256dh||!subscription.keys?.auth||!/^\\d{4}-\\d{2}-\\d{2}$/.test(startDate)||!Number.isFinite(startMileage)||startMileage<0)return json({error:"Invalid service reminder subscription"},400,allowed);
+      if(!subscription||typeof subscription.endpoint!=="string"||!subscription.endpoint.startsWith("https://")||!subscription.keys?.p256dh||!subscription.keys?.auth||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!Number.isFinite(startMileage)||startMileage<0)return json({error:"Invalid service reminder subscription"},400,allowed);
       try{
         await ensureServicePushTables(env);
         await env.DB.prepare('INSERT INTO service_push_reminders (endpoint,subscription_json,start_date,start_mileage,lead_days,lead_km) VALUES (?,?,?,?,30,500) ON CONFLICT(endpoint) DO UPDATE SET subscription_json=excluded.subscription_json,start_date=excluded.start_date,start_mileage=excluded.start_mileage,updated_at=CURRENT_TIMESTAMP').bind(subscription.endpoint,JSON.stringify(subscription),startDate,startMileage).run();
