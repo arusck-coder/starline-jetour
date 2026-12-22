@@ -89,7 +89,7 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2,{strict=false}
     return rawEvents.map(event=>{const meta=resolved.get(event.eventId);return {...event,groupId:event.groupId??meta?.groupId??null,description:event.description??meta?.description??`Событие StarLine №${event.eventId}`}})
   }catch(error){
     console.error("StarLine events fetch failed",error?.message||"unknown error");
-    if(strict)throw Object.assign(new Error(error?.stage||"events_fetch"),{stage:error?.stage||"events_fetch",providerMessage:String(error?.message||"Request failed").slice(0,120)});
+    if(strict)throw Object.assign(new Error(error?.stage||"events_fetch"),{stage:error?.stage||"events_fetch",providerCode:error?.providerCode,providerMessage:error?.providerMessage||String(error?.message||"Request failed").slice(0,120)});
     return [];
   }
 }
