@@ -8,7 +8,7 @@ const {createHash}=require('node:crypto');
  const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
  const env={APP_ACCESS_KEY:'test',ALLOWED_ORIGIN:'https://test.example',STARLINE_APP_ID:'mock',STARLINE_APP_SECRET:'mock',STARLINE_LOGIN:'mock',STARLINE_PASSWORD:'mock'};
  let eventMode='ok',calls=[],stored=[{eventKey:'cached',timestamp:1700000000,eventId:21,groupId:null,description:'Автомобиль поставлен под охрану'}];
- env.DB={prepare(sql){return {bind(...values){return {async all(){assert.match(sql,/SELECT event_key/);return {results:stored}},async run(){return {meta:{changes:1}}}}}}}};
+ env.DB={prepare(sql){return {bind(...values){return {async all(){assert.match(sql,/SELECT event_key/);return {results:stored}},async run(){if(sql.startsWith('INSERT INTO starline_events'))stored=[{eventKey:values[0],timestamp:values[1],eventId:values[2],groupId:values[3],description:values[4]}];return {meta:{changes:1}}}}}}}};
  const originalFetch=global.fetch;
  global.fetch=async(input,init={})=>{
    const url=new URL(input),p=url.pathname;calls.push(p);
