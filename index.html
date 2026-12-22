@@ -1603,6 +1603,13 @@
     const verified=rows.every(x=>x.known);
     return '<section class="security-panel"><div class="security-panel-head"><div><span class="events-kicker">SECURITY MONITOR</span><h3>Зоны автомобиля</h3></div><span class="security-status '+(verified?'verified':'pending')+'"><i></i>'+(verified?'ДАННЫЕ ПОЛУЧЕНЫ':'ОЖИДАНИЕ')+'</span></div><div class="security-car-layout"><div class="security-car-outline"><div class="security-car-window"></div><div class="security-car-cabin"></div><span class="security-car-label">JETOUR X70 PLUS</span></div><div class="security-zone-list">'+rows.map(x=>'<div class="security-zone-card '+(x.alert?'zone-alert':x.known?'zone-ok':'zone-unknown')+'"><span class="security-zone-icon">'+x.icon+'</span><div><b>'+x.name+'</b><small>'+escapeHtml(x.detail)+'</small></div><i class="security-zone-dot"></i></div>').join('')+'</div></div><p class="security-caption">Состояние отображается по последним данным, полученным от StarLine.</p></section>';
   }
+  function climateHomeSummary(){
+    if(!apiKey)return 'Подключите StarLine для проверки климата';
+    if(climateBusy||climateKey!==apiKey)return 'Сверяем настройки StarLine…';
+    if(!climateOptions)return 'Нет подтверждения · откройте комфорт';
+    const active=[['seats','оба передних сиденья'],['steering','подогрев руля'],['glass','обогрев стекла'],['auto','AUTO']].filter(([key])=>climateOptions.find(option=>option.id===climateIds[key])?.enabled).map(([,label])=>label);
+    return active.length?'Подтверждено StarLine: '+active.join(', '):'Подогрев выключен по данным StarLine';
+  }
   function overview(){
     const batteryValue=numericReading(liveVehicle?.battery);
     const engineTemp=numericReading(liveVehicle?.engineTemperature);
@@ -1613,6 +1620,7 @@
     const liters=fuelLiters!==null&&fuelLiters>=0?fuelLiters:fuelPercent!==null?57*fuelPercent/100:null;
     const rangeValue=numericReading(liveVehicle?.range??liveVehicle?.remainingRange??liveVehicle?.fuelRange);
     const engine=liveVehicle?.engineRunning===true,armed=liveVehicle?.armed===true;
+    const climateSummary=climateHomeSummary();
     const vehicleZones=readVehicleZones(liveVehicle,apiConnected);
     const dashIcon=(shape)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+shape+'</svg>';
     const dashIcons={
@@ -1672,7 +1680,7 @@
           ${metric(dashIcons.battery,'АКБ',batteryValue!==null?batteryValue.toFixed(1)+' В':'— В')}
         </div>
         <div class="lg-comfort-card"><button class="jetour-comfort-link" data-open="Комфорт"><span class="lg-comfort-symbol">${dashIcons.comfort}</span>
-          <span class="lg-comfort-copy"><b>Умный комфорт</b><small>Настройки климата</small></span></button>
+          <span class="lg-comfort-copy"><b>Умный комфорт</b><small title="${escapeHtml(climateSummary)}">${escapeHtml(climateSummary)}</small></span></button>
           <button type="button" class="jetour-temp-step" data-comfort-action="temp-down" aria-label="Уменьшить заданную температуру">−</button><span class="lg-temp-mini"><b>${Number.isInteger(comfortSettings.temperature)&&!apiKey?comfortSettings.temperature+'°':climateKey===apiKey&&climateOptions&&Number.isInteger(comfortSettings.temperature)?comfortSettings.temperature+'°':'—'}</b></span><button type="button" class="jetour-temp-step" data-comfort-action="temp-up" aria-label="Увеличить заданную температуру">+</button></div>
         <div class="lg-shortcuts">
           <button data-open="Команды">${dashIcons.sliders} Все команды</button>
@@ -1753,16 +1761,17 @@
   async function loadClimate(force=false){
     if(climateBusy)return;
     const key=apiKey||'demo';
-    if(climateDemo()){if(climateKey!==key||!climateOptions||force)climateData(climateDemoOptions());climateKey=key;climateMessage='Демо · команды автомобилю не отправляются';applyClimatePreset();if(current==='Комфорт')render();return}
-    if(!force&&climateKey===key&&climateOptions){applyClimatePreset();if(current==='Комфорт')render();return}
-    climateKey=key;climateBusy=true;climateOptions=null;climateDraft={};climateMessage='Запрашиваем доступные настройки StarLine…';if(current==='Комфорт')render();
+    if(!force&&climateAttemptedKey===key){if(climateOptions&&current==='Комфорт'){applyClimatePreset();render()}return}
+    if(climateDemo()){if(climateKey!==key||!climateOptions||force)climateData(climateDemoOptions());climateKey=key;climateAttemptedKey=key;climateMessage='Демо · команды автомобилю не отправляются';applyClimatePreset();if(current==='Комфорт'||current==='Обзор')render();return}
+    if(!force&&climateKey===key&&climateOptions){climateAttemptedKey=key;applyClimatePreset();if(current==='Комфорт')render();return}
+    climateKey=key;climateAttemptedKey=key;climateBusy=true;climateOptions=null;climateDraft={};climateMessage='Запрашиваем доступные настройки StarLine…';if(current==='Комфорт')render();
     try{
       const response=await fetch(workerUrl+'/api/comfort',{headers:{Authorization:'Bearer '+apiKey},cache:'no-store'});const d=await response.json();
       if(key!==apiKey)return;
       if(!response.ok||!Array.isArray(d.options))throw new Error(d.stage||'нет ответа');
-      climateData(d.options);climateMessage=d.options.length?'Настройки StarLine получены':'StarLine не сообщил доступных функций';applyClimatePreset();
+      climateData(d.options);climateMessage=d.options.length?'Текущие настройки прочитаны и подтверждены StarLine · физический нагрев отдельно не измеряется':'StarLine не сообщил доступных функций';applyClimatePreset();
     }catch(error){climateMessage='Не удалось прочитать климат. Обновите данные ('+String(error.message).slice(0,60)+').'}
-    finally{climateBusy=false;if(current==='Комфорт')render()}
+    finally{climateBusy=false;if(current==='Комфорт'||current==='Обзор')render()}
   }
   async function saveClimate(){
     if(climateBusy)return;const changes=climateChanges();if(!changes.length)return;
@@ -1790,7 +1799,7 @@
     const val=draft('temperature')?.value;
     const disabled=key=>available(key)?'':'disabled';
     const measure=(v)=>numericReading(v)===null?'—':Math.round(numericReading(v))+'°C';
-    const control=(key,label,icon,position)=>`<button class="jc-climate-control ${position} ${on(key)?'chosen':''}" data-comfort-action="toggle-${key}" aria-label="${label}" aria-pressed="${on(key)}" ${disabled(key)}><span class="jc-climate-symbol">${icon}</span><b>${label}</b><small>${!option(key)?'Недоступно':on(key)?'Выбрано':'Выкл.'}</small></button>`;
+    const control=(key,label,icon,position)=>{const opt=option(key),pending=!!opt&&climateChanges().some(change=>change.id===opt.id),state=!opt?'Недоступно':pending?'Не сохранено':opt.enabled?(key==='seats'?'Оба передних · подтверждено':'Включено · подтверждено'):'Выключено · StarLine';return `<button class="jc-climate-control ${position} ${on(key)?'chosen':''}" data-comfort-action="toggle-${key}" aria-label="${label}" aria-pressed="${on(key)}" ${disabled(key)}><span class="jc-climate-symbol">${icon}</span><b>${label}</b><small>${state}</small></button>`};
     return `<section class="jc-climate ${climateTheme==='android'?'jc-material':'jc-glass'}">
       <header class="jc-climate-header"><button data-back aria-label="Назад">‹</button><div><h2>Умный комфорт</h2><small>Jetour X70 Plus</small></div><button data-comfort-action="refresh" aria-label="Обновить настройки" ${climateBusy?'disabled':''}>↻</button></header>
       <div class="jc-climate-readings"><span>Салон <strong>${measure(liveVehicle?.cabinTemperature)}</strong></span><span>Двигатель <strong>${measure(liveVehicle?.engineTemperature)}</strong></span></div>
@@ -2100,7 +2109,7 @@
  const updatedHome=document.createElement('template');updatedHome.innerHTML=overview();
  const updatedVehicle=updatedHome.content.querySelector('.vehicle-render');
  if(vehicleFrame&&updatedVehicle)updatedVehicle.replaceWith(vehicleFrame);
- content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
+ content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();if(apiConnected&&climateAttemptedKey!==apiKey&&!climateBusy)void loadClimate();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('click',e=>{
     const preset=e.target.closest('[data-preset]');if(preset){climatePreset=preset.dataset.preset;setPage('Комфорт');return}
     const action=e.target.closest('[data-comfort-action]');
