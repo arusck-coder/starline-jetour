@@ -635,11 +635,11 @@ async function encryptServicePush(subscription,payload){
   const senderPublic=new Uint8Array(await crypto.subtle.exportKey('raw',sender.publicKey));
   const shared=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:recipient},sender.privateKey,256));
   const authPrk=await serviceHmac(auth,shared);
-  const ikm=await serviceHkdfExpand(authPrk,serviceConcat(serviceText('WebPush: info\\0'),userPublic,senderPublic),32);
+  const ikm=await serviceHkdfExpand(authPrk,serviceConcat(serviceText('WebPush: info\0'),userPublic,senderPublic),32);
   const salt=crypto.getRandomValues(new Uint8Array(16));
   const prk=await serviceHmac(salt,ikm);
-  const cek=await serviceHkdfExpand(prk,serviceText('Content-Encoding: aes128gcm\\0'),16);
-  const nonce=await serviceHkdfExpand(prk,serviceText('Content-Encoding: nonce\\0'),12);
+  const cek=await serviceHkdfExpand(prk,serviceText('Content-Encoding: aes128gcm\0'),16);
+  const nonce=await serviceHkdfExpand(prk,serviceText('Content-Encoding: nonce\0'),12);
   const aes=await crypto.subtle.importKey('raw',cek,{name:'AES-GCM'},false,['encrypt']);
   const plaintext=serviceConcat(serviceText(JSON.stringify(payload)),new Uint8Array([2]));
   const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce,tagLength:128},aes,plaintext));
@@ -653,7 +653,7 @@ async function sendServicePush(subscription,payload,env){
 async function sendServiceReminders(env,status){
   await ensureServicePushTables(env);
   const rows=await env.DB.prepare('SELECT endpoint,subscription_json,start_date,start_mileage,lead_days,lead_km,sent_milestones FROM service_push_reminders').all();
-  const currentMileage=Number(status?.mileage),hasMileage=Number.isFinite(currentMileage)&&currentMileage>=0,now=Date.now();
+  const rawMileage=status?.mileage,currentMileage=Number(rawMileage),hasMileage=rawMileage!==null&&rawMileage!==undefined&&Number.isFinite(currentMileage)&&currentMileage>=0,now=Date.now();
   for(const row of rows.results||[]){
     let sent=[];try{sent=JSON.parse(row.sent_milestones||'[]')}catch{}
     const start=new Date(String(row.start_date||'2026-08-01')+'T00:00:00Z'),startMileage=Number(row.start_mileage)||0,leadDays=Math.max(1,Math.min(90,Number(row.lead_days)||30)),leadKm=Math.max(100,Math.min(5000,Number(row.lead_km)||500));
