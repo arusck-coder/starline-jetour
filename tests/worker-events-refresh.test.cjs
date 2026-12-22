@@ -33,7 +33,7 @@ const {createHash}=require('node:crypto');
    assert.equal(data.events[0].description,'Двигатель запущен');
    assert.ok(calls.some(p=>p.endsWith('/mock-vehicle/events')));
    assert.ok(!calls.some(p=>/obd|ways|supported_comfort|ctrls_library|async/.test(p)),'event refresh must not perform telemetry, track, or control requests');
-   eventMode='fail';calls=[];
+   eventMode='fail';calls=[];stored=[{eventKey:'cached',timestamp:1700000000,eventId:21,groupId:null,description:'Автомобиль поставлен под охрану'}];
    response=await worker.fetch(request(),env);data=await response.json();
    assert.equal(response.status,200);
    assert.equal(data.refreshError.stage,'events_provider');
