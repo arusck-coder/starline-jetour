@@ -1345,6 +1345,29 @@
       return true;
     }catch{return false}
   }
+  function starlineEventsErrorMessage(error){
+    const stages={
+      app_code:'Не удалось получить код авторизации StarLine.',
+      app_token:'StarLine не выдал токен приложения.',
+      user_login:'Не удалось войти в StarLine. Проверьте учетные данные в Worker.',
+      api_auth:'StarLine не подтвердил сессию.',
+      api_session:'StarLine не вернул действующую сессию.',
+      user_info_fetch:'StarLine не ответил при поиске автомобиля.',
+      user_info_parse:'StarLine вернул некорректный ответ о подключённых автомобилях.',
+      user_devices_fallback:'Не удалось получить список устройств StarLine.',
+      device_data_fallback:'StarLine не вернул данные устройства.',
+      no_devices:'В аккаунте StarLine не найден автомобиль.',
+      events_session:'Не найдена сессия или устройство для журнала.',
+      events_fetch:'Не удалось связаться с сервером событий StarLine.',
+      events_response:'Сервер событий StarLine вернул некорректный ответ.',
+      events_provider:'StarLine отклонил запрос журнала событий.',
+      events_storage:'Не удалось прочитать сохранённую историю событий.',
+      events_refresh:'Не удалось обновить журнал событий StarLine.'
+    };
+    if(error?.stage==='events_storage')return 'Не удалось прочитать историю событий. Попробуйте обновить журнал позже.';
+    const base=stages[error?.stage]||'Журнал StarLine временно недоступен. Проверьте связь и повторите обновление.';
+    return error?.providerCode!==undefined?base+' Код ответа: '+String(error.providerCode)+'.':base;
+  }
   async function loadStarlineEvents(){
     if(!apiKey){eventsError='Подключите StarLine в настройках, чтобы загрузить журнал.';eventsLoaded=true;return false}
     if(eventsLoading)return false;
@@ -1353,10 +1376,11 @@
       const response=await fetch(workerUrl+'/api/events?days=30',{headers:{Authorization:'Bearer '+requestKey},cache:'no-store'});
       const data=await response.json().catch(()=>({}));
       if(requestKey!==apiKey)return false;
-      if(!response.ok)throw new Error(data.error||'Не удалось загрузить события');
+      if(!response.ok)throw Object.assign(new Error(data.error||'Не удалось загрузить события'),{stage:data.stage,providerCode:data.providerCode});
       starlineEvents=Array.isArray(data.events)?data.events:[];
-      eventsLoaded=true;return true;
-    }catch(error){if(requestKey===apiKey){eventsError=error.message||'Ошибка загрузки журнала';eventsLoaded=true}return false}
+      eventsError=data.refreshError?starlineEventsErrorMessage(data.refreshError):'';
+      eventsLoaded=true;return !data.refreshError;
+    }catch(error){if(requestKey===apiKey){eventsError=starlineEventsErrorMessage(error);eventsLoaded=true}return false}
     finally{eventsLoading=false;if(current==='События')render();else if(current==='Обзор')renderHomeHeader()}
   }
   function classifyVehicleEvent(description){
