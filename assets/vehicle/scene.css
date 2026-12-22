@@ -364,3 +364,5 @@ body #content .jc-climate-theme button[aria-pressed=true]{background:#ffffff1a!i
 .static-vehicle[data-view="front-quarter"][data-engine=true] .vehicle-lamp{opacity:.82}
 .static-vehicle[data-view="front-quarter"] .vehicle-puff{width:5%;filter:blur(4px)}
 body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{--studio-y:linear-gradient(transparent,#000 12%,#000 85%,transparent);--studio-x:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+
+@media(max-height:740px){body .lg-home .drive-readout #engine-countdown-label{display:block!important;font-size:9px!important;line-height:1.15;max-width:100%;overflow:hidden}}
