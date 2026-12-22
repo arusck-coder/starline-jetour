@@ -37,7 +37,7 @@ async function liveChecks(browserType,deviceName){
       return r.fulfill({json:{options,confirmed:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
     if(url.pathname==='/api/warmup/start'){engineRunning=true;return r.fulfill({json:{accepted:true,session:{status:'requested',plannedMinutes:15}},headers:{'Access-Control-Allow-Origin':origin}})}
-    if(url.pathname==='/api/warmups'){return r.fulfill({json:{sessions:engineRunning?[{status:'running',startedAt:new Date().toISOString(),plannedMinutes:15}]:[]},headers:{'Access-Control-Allow-Origin':origin}})}
+    if(url.pathname==='/api/warmups'){const now=Date.now();return r.fulfill({json:{sessions:engineRunning?[{status:'requested',requestedAt:new Date(now-8000).toISOString(),plannedMinutes:15},{status:'running',requestedAt:new Date(now-3*60*60*1000).toISOString(),startedAt:new Date(now-3*60*60*1000).toISOString(),plannedMinutes:15}]:[]},headers:{'Access-Control-Allow-Origin':origin}})}
     if(url.pathname==='/api/command'){
       const data=r.request().postDataJSON();assert.equal(data.action,armed?'disarm':'arm');commandCount++;
       if(failCommand)return r.fulfill({status:502,json:{error:'StarLine command failed',stage:'command_send',providerCode:504},headers:{'Access-Control-Allow-Origin':origin}});
@@ -59,7 +59,7 @@ async function liveChecks(browserType,deviceName){
     assert.ok(await page.evaluate(()=>{
       const rect=s=>document.querySelector(s).getBoundingClientRect();
       scrollTo(0,100);
-      return scrollY===0&&rect('.lg-comfort-card').bottom<=rect('#mobile-nav').top&&rect('.lg-actions').bottom<=rect('.lg-stats').top+1&&rect('.lg-stats').bottom<=rect('.lg-comfort-card').top+1&&rect('.vehicle-render').height>100;
+      const appHeight=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-height'));return Math.abs(appHeight-innerHeight)<=2&&scrollY===0&&rect('.lg-comfort-card').bottom<=rect('#mobile-nav').top&&rect('.lg-actions').bottom<=rect('.lg-stats').top+1&&rect('.lg-stats').bottom<=rect('.lg-comfort-card').top+1&&rect('.vehicle-render').height>100;
     }), 'fixed dashboard '+width);
   }
   await page.setViewportSize({width:390,height:844});
@@ -125,6 +125,12 @@ async function liveChecks(browserType,deviceName){
   await page.waitForFunction(()=>document.querySelector('.jc-climate-status')?.textContent.includes('подтверждены StarLine'));
   assert.equal(climateWrites,1);
   assert.equal(await page.locator('[data-comfort-action="apply"]').isDisabled(),true);
+  assert.ok((await page.locator('[data-comfort-action="toggle-seats"] small').innerText()).includes('Оба передних'));
+  assert.ok((await page.locator('.jc-temp-status').innerText()).includes('подтверждена StarLine'));
+  await page.locator('#mobile-nav [data-page="Обзор"]').click();
+  assert.ok((await page.locator('.lg-comfort-copy small').innerText()).includes('оба передних сиденья'));
+  assert.ok((await page.locator('.lg-comfort-copy small').innerText()).includes('климат 22°'));
+  await page.locator('.jetour-comfort-link').click();
   await page.locator('[data-comfort-action="theme-ios"]').click();
   assert.equal(await page.locator('.jc-glass').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
