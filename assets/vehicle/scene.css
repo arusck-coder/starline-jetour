@@ -237,7 +237,7 @@ body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{
  mask-image:var(--studio-y),var(--studio-x);
  mask-composite:intersect}
 .static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important;filter:none!important;animation:none!important}
-.static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#d4edff}
+.static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:linear-gradient(180deg,#c1d9ec,#f0f8ff 53%,#bfd9ee)}
 
 body .top.home-live-header{border:0!important;box-shadow:none!important;background:#121315!important;filter:none!important}
 body .top.home-live-header .top-live{grid-template-columns:minmax(0,1fr) max-content;gap:8px;max-width:100%}
@@ -357,3 +357,10 @@ body #content .jc-climate-theme button[aria-pressed=true]{background:#ffffff1a!i
 /* Vehicle lights are rendered as precise live overlays; no dark cover patches or artificial side glow. */
 .static-vehicle[data-engine=false][data-alarm=none] .vehicle-lamp{opacity:0!important;transition:none}
 .static-vehicle[data-engine=false] .vehicle-smoke{display:none!important}
+
+/* Light follows the actual LED strips in the studio render. */
+.static-vehicle[data-view="front-quarter"] .vehicle-lamp{filter:drop-shadow(0 0 2px #dceeff) drop-shadow(0 0 6px #9ec6e9a6)}
+.static-vehicle[data-view="front-quarter"] .vehicle-lamp:before{display:none}
+.static-vehicle[data-view="front-quarter"][data-engine=true] .vehicle-lamp{opacity:.82}
+.static-vehicle[data-view="front-quarter"] .vehicle-puff{width:5%;filter:blur(4px)}
+body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{--studio-y:linear-gradient(transparent,#000 12%,#000 85%,transparent);--studio-x:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
