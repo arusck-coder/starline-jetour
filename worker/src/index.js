@@ -830,7 +830,7 @@ export default {
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
       const fast=url.searchParams.get("confirm")==="1";
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(!fast&&env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(!fast&&env.DB) { try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
