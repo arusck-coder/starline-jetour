@@ -481,6 +481,15 @@ async function sendWarmupNotification(env,session,event,title,body) {
   }
   return delivered;
 }
+async function acquireWarmupStartLock(env) {
+  const owner=crypto.randomUUID(),now=Date.now();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS warmup_start_lock (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, expires_at INTEGER NOT NULL)").run();
+  const result=await env.DB.prepare("INSERT INTO warmup_start_lock(id,owner,expires_at) VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET owner=excluded.owner,expires_at=excluded.expires_at WHERE warmup_start_lock.expires_at <= ?").bind(owner,now+120000,now).run();
+  return Number(result.meta?.changes??result.changes??0)===1?owner:null;
+}
+async function releaseWarmupStartLock(env,owner) {
+  try{await env.DB.prepare("DELETE FROM warmup_start_lock WHERE id=1 AND owner=?").bind(owner).run()}catch{}
+}
 async function createWarmupSession(env, duration) {
   const id=crypto.randomUUID(), now=new Date().toISOString();
   await ensureWarmupNotificationTable(env);
@@ -498,7 +507,9 @@ async function updateWarmupSessions(env, engineRunning, status) {
   // Accepted requests that were never confirmed must not attach to an unrelated later start.
   await env.DB.prepare("UPDATE warmup_sessions SET status='finished' WHERE status='requested' AND requested_at < ?").bind(cutoff).run();
   if(engineRunning&&status.remoteStart!==false) {
-    if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,requested_at), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE id=(SELECT id FROM warmup_sessions WHERE status='requested' AND requested_at >= ? ORDER BY requested_at DESC LIMIT 1)").bind(status?.engineTemperature??null,status?.battery??null,cutoff).run();
+    if(status.remoteStart===true)try{await env.DB.prepare("DELETE FROM warmup_start_lock WHERE id=1").run()}catch{}
+    if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,requested_at), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE id=(SELECT id FROM warmup_sessions WHERE status='requested' AND requested_at >= ? AND NOT EXISTS (SELECT 1 FROM warmup_sessions WHERE status='running') ORDER BY requested_at DESC LIMIT 1)").bind(status?.engineTemperature??null,status?.battery??null,cutoff).run();
+    if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='finished' WHERE status='requested' AND EXISTS (SELECT 1 FROM warmup_sessions WHERE status='running')").run();
     const result=await env.DB.prepare("SELECT s.id,s.started_at AS startedAt,s.planned_minutes AS plannedMinutes,n.start_sent AS startSent,n.two_minute_sent AS twoMinuteSent FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='running' AND s.started_at IS NOT NULL").all();
     for(const session of result.results||[]) {
       if(!session.startSent) await sendWarmupNotification(env,session,"start","Прогрев начался","StarLine подтвердил запуск двигателя. Запланировано "+session.plannedMinutes+" минут прогрева.");
@@ -859,20 +870,24 @@ export default {
       try { warmupBody=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
       const duration=Number(warmupBody?.duration);
       if(!Number.isInteger(duration)||duration<5||duration>60) return json({error:"Duration must be an integer from 5 to 60 minutes"},400,allowed);
+      let lock=null,holdLock=false;
       try {
-        // Verify the D1 table before sending any command to the vehicle.
+        // Reserve one start per vehicle, including across simultaneous browser tabs.
         await readWarmupSessions(env);
+        lock=await acquireWarmupStartLock(env);
+        if(!lock)return json({error:"Warmup request already pending",stage:"engine_start_pending"},409,allowed);
         const status=await getStatus(env,0,null,true);
         if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
-        const command=await sendCommand(env,"start");
+        const command=await sendCommand(env,"start");holdLock=true;
         let session=null;try{session=await createWarmupSession(env,duration)}catch(error){console.error("Accepted warmup: history write failed",error?.message||"unknown")}
         return json({accepted:true,command,session,...(!session?{warning:"Warmup command accepted; history unavailable"}:{})},200,allowed);
       } catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"warmup_start";
+        holdLock=stage==="command_send"||stage==="command_mismatch";
         return json({error:"Warmup start failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
-      }
+      }finally{if(lock&&!holdLock)await releaseWarmupStartLock(env,lock)}
     }
     let body;
     try { body=await request.json(); } catch { return json({error:"Invalid request"},400,allowed); }
