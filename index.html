@@ -10,6 +10,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon.png">
   <title>Jetour Connect — StarLine</title>
+  <script>(function(){const root=document.documentElement;function sync(){const height=Math.round(window.visualViewport?.height||window.innerHeight||root.clientHeight);if(height>0)root.style.setProperty("--app-height",height+"px")}sync();window.addEventListener("resize",sync,{passive:true});window.addEventListener("orientationchange",()=>setTimeout(sync,80),{passive:true});window.addEventListener("pageshow",sync);window.addEventListener("load",sync,{once:true});window.visualViewport?.addEventListener("resize",sync,{passive:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()})})();</script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <style>
     :root{color-scheme:dark;--bg:#071016;--panel:#0d1820;--panel2:#111f28;--line:#22343e;--muted:#91a4af;--text:#f2f7f8;--green:#00e88a;--cyan:#19cbe0;--amber:#ffbd45;--red:#ff6677}
@@ -455,7 +456,7 @@
     /* Responsive shell override: iPhone PWA and narrow mobile browsers */
     @media(max-width:900px){
       html,body,#app,.app{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important}
-      body{min-height:100dvh!important;overflow-x:hidden!important}
+      body{min-height:var(--app-height,100dvh)!important;overflow-x:hidden!important}
       .app{display:block!important;grid-template-columns:minmax(0,1fr)!important}
       .app>aside,aside{display:none!important;width:0!important}
       main.main,.main{display:block!important;position:relative!important;left:auto!important;right:auto!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;transform:none!important;padding-left:12px!important;padding-right:12px!important}
@@ -467,9 +468,9 @@
 
     /* iPhone 16 Pro dashboard: enlarge the vehicle and anchor the event journal */
     @media(max-width:650px){
-      main.main{min-height:100dvh!important;display:flex!important;flex-direction:column!important;padding-top:calc(4px + env(safe-area-inset-top))!important;padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
+      main.main{min-height:var(--app-height,100dvh)!important;display:flex!important;flex-direction:column!important;padding-top:calc(4px + env(safe-area-inset-top))!important;padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}
       #content{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;min-height:0!important}
-      .dashboard-screen{flex:1 1 auto!important;min-height:calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;display:flex!important;flex-direction:column!important}
+      .dashboard-screen{flex:1 1 auto!important;min-height:calc(var(--app-height,100dvh) - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;display:flex!important;flex-direction:column!important}
       .dashboard-car{height:clamp(205px,27svh,255px)!important;min-height:205px!important;margin:0 0 2px!important;flex:0 0 auto!important;overflow:visible!important}
       .dashboard-car img{width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important}
       .dashboard-actions{flex:0 0 auto!important;margin:0 2px 7px!important}
@@ -1219,7 +1220,23 @@
   function readEngineTimer(){try{const value=JSON.parse(localStorage.getItem(engineTimerStoreKey)||'null');return value&&typeof value==='object'?value:null}catch{return null}}
   function saveEngineTimer(value){if(value)localStorage.setItem(engineTimerStoreKey,JSON.stringify(value));else localStorage.removeItem(engineTimerStoreKey)}
   function beginEngineTimer(minutes=15){saveEngineTimer({requestedAt:new Date().toISOString(),startedAt:null,plannedMinutes:Math.max(1,Number(minutes)||15),confirmed:false})}
-  function confirmEngineTimer(startedAt=new Date().toISOString(),minutes=15){const currentTimer=readEngineTimer();saveEngineTimer({...currentTimer,requestedAt:currentTimer?.requestedAt||startedAt,startedAt:currentTimer?.startedAt||startedAt,plannedMinutes:Math.max(1,Number(currentTimer?.plannedMinutes)||Number(minutes)||15),confirmed:true})}
+  function confirmEngineTimer(startedAt=new Date().toISOString(),minutes=15,requestedAt=null){
+    const currentTimer=readEngineTimer(),request=requestedAt||currentTimer?.requestedAt||startedAt;
+    const currentRequest=Date.parse(currentTimer?.requestedAt||''),requestTime=Date.parse(request);
+    const sameRequest=Number.isFinite(currentRequest)&&Number.isFinite(requestTime)&&Math.abs(currentRequest-requestTime)<=120000;
+    saveEngineTimer({requestedAt:request,startedAt:sameRequest&&currentTimer?.startedAt?currentTimer.startedAt:startedAt,plannedMinutes:Math.max(1,Number(sameRequest&&currentTimer?.plannedMinutes)||Number(minutes)||15),confirmed:true});
+  }
+  function latestActiveWarmupSession(sessions=warmupSessions){
+    return (Array.isArray(sessions)?sessions:[]).filter(x=>['requested','running'].includes(x?.status)).sort((a,b)=>(Date.parse(b.requestedAt)||0)-(Date.parse(a.requestedAt)||0))[0]||null;
+  }
+  function warmupTimerForSession(session){
+    const currentTimer=readEngineTimer(),request=session?.requestedAt||session?.startedAt||new Date().toISOString();
+    const currentRequest=Date.parse(currentTimer?.requestedAt||''),requestTime=Date.parse(request);
+    const sameRequest=Number.isFinite(currentRequest)&&Number.isFinite(requestTime)&&Math.abs(currentRequest-requestTime)<=120000;
+    const startedAt=session?.startedAt||(sameRequest&&currentTimer?.confirmed&&currentTimer?.startedAt?currentTimer.startedAt:request);
+    return {requestedAt:request,startedAt,plannedMinutes:Math.max(1,Number(session?.plannedMinutes)||Number(sameRequest&&currentTimer?.plannedMinutes)||15),confirmed:!!session?.startedAt||(sameRequest&&!!currentTimer?.confirmed)};
+  }
+  function syncWarmupTimer(session){if(session)saveEngineTimer(warmupTimerForSession(session))}
   function readAppEvents(){try{const items=JSON.parse(localStorage.getItem(appEventsStoreKey)||'[]');return Array.isArray(items)?items.filter(item=>item&&Number.isFinite(Number(item.timestamp))):[]}catch{return []}}
   function recordAppEvent(description,kind='info'){const entry={eventKey:'app-'+Date.now(),timestamp:Math.floor(Date.now()/1000),description:String(description),kind,source:'app'};const items=[entry,...readAppEvents()].slice(0,50);localStorage.setItem(appEventsStoreKey,JSON.stringify(items));latestVehicleNotice=entry;renderHomeHeader();return entry}
   function enableSound(){try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;if(!audioContext)audioContext=new Audio();if(audioContext.state==='suspended')void audioContext.resume().catch(()=>{})}catch{}}
@@ -1711,7 +1728,7 @@
   let comfortSettings=(()=>{try{return {...{temperature:22,mode:'auto',enabled:false,seat:false,mirrors:false,windshield:false,steering:false},...JSON.parse(localStorage.getItem(comfortSettingsKey)||'{}')}}catch{return {temperature:22,mode:'auto',enabled:false,seat:false,mirrors:false,windshield:false,steering:false}}})();
   function saveComfortSettings(){localStorage.setItem(comfortSettingsKey,JSON.stringify(comfortSettings))}
   const climateIds={steering:'eng_steering_wheel_heater',glass:'eng_window_mirror_heater',seats:'eng_seat_heater',auto:'eng_climate_cfg_auto',temperature:'eng_climate_cfg',cooler:'eng_seat_cooler'};
-  let climateOptions=null,climateDraft={},climateBusy=false,climateMessage='',climateKey=null,climatePreset=null,climateStep=0;
+  let climateOptions=null,climateDraft={},climateBusy=false,climateMessage='',climateKey=null,climateAttemptedKey=null,climatePreset=null,climateStep=0;
   let climateTheme=localStorage.getItem('jetour-climate-theme')||(/Android/i.test(navigator.userAgent)?'android':'ios');
   const climateDemo=()=>!apiKey;
   function climateDemoOptions(){const defaults=Object.entries(climateIds).filter(([key])=>key!=='cooler').map(([key,id])=>({id,enabled:false,...(key==='temperature'?{modifier:{min:15,max:29,step:1,value:22}}:{})}));try{const saved=JSON.parse(localStorage.getItem('jetour-climate-demo')||'null');if(Array.isArray(saved)){for(const o of defaults){const prev=saved.find(x=>x.id===o.id);if(typeof prev?.enabled==='boolean')o.enabled=prev.enabled;if(o.modifier&&Number.isInteger(prev?.modifier?.value)&&prev.modifier.value>=15&&prev.modifier.value<=29)o.modifier.value=prev.modifier.value}}}catch{}return defaults}
@@ -1814,9 +1831,15 @@
     if(!apiKey||!apiConnected)return;
     if(warmupsLoading)return;
     warmupsLoading=true;
-    try{const r=await fetch(workerUrl+'/api/warmups',{headers:{Authorization:'Bearer '+apiKey}});const d=await r.json();if(!r.ok)throw new Error(d.error||'Ошибка загрузки');warmupSessions=Array.isArray(d.sessions)?d.sessions:[];const running=warmupSessions.find(x=>x.status==='running'&&x.startedAt);if(running)confirmEngineTimer(running.startedAt,running.plannedMinutes);warmupsLoaded=true;}
-    catch(error){warmupsLoaded=true;toast('Не удалось загрузить журнал: '+error.message)}
-    finally{warmupsLoading=false;if(current==='Прогревы')render()}
+    try{
+      const r=await fetch(workerUrl+'/api/warmups',{headers:{Authorization:'Bearer '+apiKey}});
+      const d=await r.json();if(!r.ok)throw new Error(d.error||'Ошибка загрузки');
+      warmupSessions=Array.isArray(d.sessions)?d.sessions:[];
+      const active=latestActiveWarmupSession();
+      if(active)syncWarmupTimer(active);else if(liveVehicle?.engineRunning===false)saveEngineTimer(null);
+      warmupsLoaded=true;
+    }catch(error){warmupsLoaded=true;toast('Не удалось загрузить журнал: '+error.message)}
+    finally{warmupsLoading=false;if(current==='Прогревы')render();else updateEngineCountdown()}
   }
   function warmups(){
     const completed=warmupSessions.filter(x=>x.status==='finished');
@@ -2014,16 +2037,16 @@
   function updateEngineCountdown(){
     const node=document.getElementById('engine-countdown');if(!node)return;
     const label=document.getElementById('engine-countdown-label');
-    const session=warmupSessions.find(x=>x.status==='running'&&x.startedAt);
-    const timer=session?{startedAt:session.startedAt,plannedMinutes:session.plannedMinutes}:readEngineTimer();
+    const session=latestActiveWarmupSession();
+    if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded){node.textContent='—:—';if(label)label.textContent='Синхронизируем таймер StarLine…';return}
+    if(apiConnected&&liveVehicle?.engineRunning===true&&!session){node.textContent='—:—';if(label)label.textContent='Текущая сессия прогрева не найдена';return}
+    const timer=session?warmupTimerForSession(session):readEngineTimer();
     if(!timer?.startedAt){node.textContent='—:—';if(label)label.textContent='Время запуска неизвестно';return}
-    const total=Math.max(1,Number(timer.plannedMinutes)||15)*60;
-    const parsed=Date.parse(timer.startedAt);
+    const total=Math.max(1,Number(timer.plannedMinutes)||15)*60,parsed=Date.parse(timer.startedAt);
     if(!Number.isFinite(parsed)){node.textContent='—:—';if(label)label.textContent='Время запуска неизвестно';return}
-    const elapsed=Math.max(0,Math.floor((Date.now()-parsed)/1000));
-    const remaining=Math.max(0,total-elapsed);
+    const elapsed=Math.max(0,Math.floor((Date.now()-parsed)/1000)),remaining=Math.max(0,total-elapsed);
     node.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
-    if(label)label.textContent=remaining>0?'Прогрев · '+total/60+' мин':'Время прогрева истекло';
+    if(label)label.textContent=remaining>0?'Прогрев · '+Math.ceil(total/60)+' мин':'Время прогрева истекло';
   }
   setInterval(updateEngineCountdown,1000);
   async function monitorEngineStart(token){
