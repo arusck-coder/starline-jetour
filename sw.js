@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v58-studio-floor-edge-blend';
+const CACHE = 'jetour-connect-shell-v59-start-timer-optics';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',

@@ -31,6 +31,7 @@ jobs:
       - run: node tests/worker-command.test.cjs
       - run: node tests/service-reminders.test.cjs
       - run: node tests/warmup-notifications.test.cjs
+      - run: node tests/worker-warmup.test.mjs
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: npx playwright install --with-deps chromium webkit
       - run: node tests/static-vehicle.browser.cjs

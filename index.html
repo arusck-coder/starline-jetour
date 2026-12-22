@@ -1227,13 +1227,13 @@
     saveEngineTimer({requestedAt:request,startedAt:sameRequest&&currentTimer?.startedAt?currentTimer.startedAt:startedAt,plannedMinutes:Math.max(1,Number(sameRequest&&currentTimer?.plannedMinutes)||Number(minutes)||15),confirmed:true});
   }
   function latestActiveWarmupSession(sessions=warmupSessions){
-    return (Array.isArray(sessions)?sessions:[]).filter(x=>['requested','running'].includes(x?.status)).sort((a,b)=>(Date.parse(b.requestedAt)||0)-(Date.parse(a.requestedAt)||0))[0]||null;
+    return (Array.isArray(sessions)?sessions:[]).filter(x=>x?.status==='running'&&Number.isFinite(Date.parse(x.startedAt||''))).sort((a,b)=>(Date.parse(b.requestedAt)||0)-(Date.parse(a.requestedAt)||0))[0]||null;
   }
   function warmupTimerForSession(session){
     const currentTimer=readEngineTimer(),request=session?.requestedAt||session?.startedAt||new Date().toISOString();
     const currentRequest=Date.parse(currentTimer?.requestedAt||''),requestTime=Date.parse(request);
     const sameRequest=Number.isFinite(currentRequest)&&Number.isFinite(requestTime)&&Math.abs(currentRequest-requestTime)<=120000;
-    const startedAt=session?.startedAt||(sameRequest&&currentTimer?.confirmed&&currentTimer?.startedAt?currentTimer.startedAt:request);
+    const startedAt=session?.startedAt||null;
     return {requestedAt:request,startedAt,plannedMinutes:Math.max(1,Number(session?.plannedMinutes)||Number(sameRequest&&currentTimer?.plannedMinutes)||15),confirmed:!!session?.startedAt||(sameRequest&&!!currentTimer?.confirmed)};
   }
   function syncWarmupTimer(session){if(session)saveEngineTimer(warmupTimerForSession(session))}
@@ -1282,7 +1282,7 @@
     const next={armed:data.armed,engineRunning:data.engineRunning,alarm:data.alarm};
     if(liveBaseline){
       if(typeof next.armed==='boolean'&&typeof liveBaseline.armed==='boolean'&&next.armed!==liveBaseline.armed)void notifyVehicle(next.armed?'Автомобиль поставлен на охрану':'Автомобиль снят с охраны','security');
-      if(typeof next.engineRunning==='boolean'&&typeof liveBaseline.engineRunning==='boolean'&&next.engineRunning!==liveBaseline.engineRunning){if(next.engineRunning)confirmEngineTimer();else saveEngineTimer(null);void notifyVehicle(next.engineRunning?'Двигатель запущен':'Двигатель остановлен','engine')}
+      if(typeof next.engineRunning==='boolean'&&typeof liveBaseline.engineRunning==='boolean'&&next.engineRunning!==liveBaseline.engineRunning){resetWarmupState();void notifyVehicle(next.engineRunning?'Двигатель запущен':'Двигатель остановлен','engine')}
       if(next.alarm===true&&liveBaseline.alarm===false)void notifyVehicle('Тревога автомобиля — подтверждено StarLine','alarm');
     }
     liveBaseline=next;
@@ -1504,7 +1504,7 @@
           throw new Error(message)
         }
         if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'online'))throw new Error('Worker вернул неизвестный формат статуса');
-        if(entered!==apiKey){latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;liveBaseline=null}
+        if(entered!==apiKey){latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;liveBaseline=null;resetWarmupState()}
         handleConfirmedVehicle(data);
         liveVehicle=fast?{...liveVehicle,...data}:data;
         if(!fast)saveBatteryReading(liveVehicle);
@@ -1681,7 +1681,7 @@
           ${'<button class="lg-action" type="button" data-open="Телеметрия"><span><svg viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M7 11q5-5 10 0M9 13q3-3 6 0M12 16h.1"/></svg></span><b>Датчики</b></button>'}
           ${action('<svg viewBox="0 0 24 24"><path d="M12 2v10M6.5 5.5a8 8 0 1 0 11 0"/></svg>',engineCommandState==='checking'?'Ожидание':engine?'Заглушить':'Запуск',engine?'Заглушить':'Запуск',engine)}
           ${action('<svg viewBox="0 0 24 24"><path d="M2 9v6h4l6 5V4L6 9zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>','Сигнал','Сигнал')}
-          <div class="drive-readout ${engine?'engine-timer-card':''}"><small>${!apiConnected||liveVehicle?.online!==true?'Последние данные':engine?'Автозапуск':liveVehicle.engineRunning===false?'Двигатель выключен':'Нет данных'}</small>
+          <div class="drive-readout ${engine?'engine-timer-card':''}"><small>${!apiConnected||liveVehicle?.online!==true?'Последние данные':engine?(liveVehicle?.remoteStart===true?'Автозапуск':'Двигатель работает'):liveVehicle.engineRunning===false?'Двигатель выключен':'Нет данных'}</small>
           ${engine?'<strong id="engine-countdown">—:—</strong><small id="engine-countdown-label"></small>':'<b>Автозапуск</b>'}</div>
 
         </div>
@@ -1860,26 +1860,28 @@
     }).join('');
     return `<section class="dashboard-events"><div class="dashboard-events-head"><h3>Журнал событий</h3><button type="button" data-page="События">Все события&nbsp; →</button></div>${rows||`<div class="dashboard-event-empty">${eventsError?'Не удалось получить события StarLine.':'Ожидание событий StarLine…'}</div>`}</section>`;
   }
-  let warmupSessions=[],warmupsLoading=false,warmupsLoaded=false;
+  let warmupSessions=[],warmupsLoading=false,warmupsLoaded=false,warmupLastAttempt=0,warmupGeneration=0;
+  function resetWarmupState(){warmupGeneration++;warmupsLoading=false;warmupsLoaded=false;warmupLastAttempt=0;warmupSessions=[];saveEngineTimer(null)}
   async function loadWarmups(){
     if(!apiKey||!apiConnected)return;
     if(warmupsLoading)return;
-    warmupsLoading=true;
+    warmupsLoading=true;warmupLastAttempt=Date.now();const generation=warmupGeneration,requestKey=apiKey;
     try{
-      const r=await fetch(workerUrl+'/api/warmups',{headers:{Authorization:'Bearer '+apiKey}});
+      const r=await fetch(workerUrl+'/api/warmups',{headers:{Authorization:'Bearer '+requestKey},cache:'no-store'});
       const d=await r.json();if(!r.ok)throw new Error(d.error||'Ошибка загрузки');
+      if(generation!==warmupGeneration||requestKey!==apiKey)return;
       warmupSessions=Array.isArray(d.sessions)?d.sessions:[];
       const active=latestActiveWarmupSession();
-      if(active)syncWarmupTimer(active);else if(liveVehicle?.engineRunning===false)saveEngineTimer(null);
+      if(active&&liveVehicle?.engineRunning===true)syncWarmupTimer(active);else saveEngineTimer(null);
       warmupsLoaded=true;
-    }catch(error){warmupsLoaded=true;toast('Не удалось загрузить журнал: '+error.message)}
-    finally{warmupsLoading=false;if(current==='Прогревы')render();else updateEngineCountdown()}
+    }catch(error){if(generation===warmupGeneration&&requestKey===apiKey){warmupsLoaded=false;if(current==='Прогревы')toast('Не удалось загрузить журнал: '+error.message)}}
+    finally{if(generation===warmupGeneration&&requestKey===apiKey){warmupsLoading=false;if(current==='Прогревы')render();else updateEngineCountdown()}}
   }
   function warmups(){
     const completed=warmupSessions.filter(x=>x.status==='finished');
     const totalMinutes=completed.reduce((sum,x)=>sum+(x.startedAt&&x.stoppedAt?Math.max(0,Math.round((Date.parse(x.stoppedAt)-Date.parse(x.startedAt))/60000)):0),0);
-    const statusText=s=>s==='requested'?'Команда отправлена · ждём подтверждения':s==='running'?'Двигатель работает':'Завершён';
-    const rows=warmupSessions.length?warmupSessions.map(x=>`<tr><td>${new Date(x.requestedAt).toLocaleString('ru-RU')}</td><td>${statusText(x.status)}</td><td>${x.startedAt?new Date(x.startedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}</td><td>${x.stoppedAt?new Date(x.stoppedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}</td><td>${x.plannedMinutes} мин</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Реальных прогревов пока нет.</td></tr>';
+    const statusText=s=>s==='requested'?'Команда отправлена · ждём подтверждения':s==='running'?'Двигатель работает':s==='failed'?'Запуск не подтверждён':'Завершён';
+    const rows=warmupSessions.length?warmupSessions.map(x=>`<tr><td>${new Date(x.requestedAt).toLocaleString('ru-RU')}</td><td>${x.status==='finished'&&!x.startedAt?'Запуск не подтверждён':statusText(x.status)}</td><td>${x.startedAt?new Date(x.startedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}</td><td>${x.stoppedAt?new Date(x.stoppedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—'}</td><td>${x.plannedMinutes} мин</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Реальных прогревов пока нет.</td></tr>';
     return `<div class="screen-grid"><section class="screen-card"><h2>♨ Дистанционный прогрев</h2><p>Запуск двигателя через StarLine. Перед запуском убедитесь, что автомобиль находится на открытом, хорошо проветриваемом месте.</p><div class="item"><span>Состояние двигателя</span><b>${liveVehicle?.engineRunning===true?'Работает':liveVehicle?.engineRunning===false?'Остановлен':'Нет данных'}</b></div><div class="item"><label for="duration">Плановая длительность</label><span><input class="field" id="duration" type="number" min="5" max="60" step="5" value="${settings.duration}"> мин</span></div><button class="primary" id="start-warmup" type="button" ${!apiConnected||liveVehicle?.online!==true?'disabled':''}>Запустить прогрев</button><button class="action-btn" id="refresh-warmups" type="button" style="margin-left:8px">Обновить статус</button><p class="hint">Сейчас реализован дистанционный запуск и фиксация фактического состояния двигателя. Автоматическое выключение по таймеру пока не включено: команда остановки двигателя требует отдельной проверки поддерживаемых функций StarLine.</p></section><section class="screen-card"><h2>Статистика</h2><div class="item"><span>Всего запусков</span><b>${warmupSessions.length}</b></div><div class="item"><span>Завершённых прогревов</span><b>${completed.length}</b></div><div class="item"><span>Фактическое время работы</span><b>${totalMinutes} мин</b></div><div class="item"><span>Сейчас выполняется</span><b>${warmupSessions.filter(x=>x.status==='running').length}</b></div><p class="muted">Учитываются только реальные запросы и подтверждённые состояния StarLine. Демо-записи удалены.</p></section><section class="screen-card" style="grid-column:1/-1"><h2>Журнал прогревов</h2><div class="table-wrap"><table><thead><tr><th>Запрос</th><th>Статус</th><th>Запуск</th><th>Остановка</th><th>План</th></tr></thead><tbody>${rows}</tbody></table></div></section></div>`;
   }
   function commandMenu(){
@@ -2072,39 +2074,47 @@
     const node=document.getElementById('engine-countdown');if(!node)return;
     const label=document.getElementById('engine-countdown-label');
     const session=latestActiveWarmupSession();
-    if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded){node.textContent='—:—';if(label)label.textContent='Синхронизируем таймер StarLine…';return}
-    if(apiConnected&&liveVehicle?.engineRunning===true&&!session){node.textContent='—:—';if(label)label.textContent='Текущая сессия прогрева не найдена';return}
-    const timer=session?warmupTimerForSession(session):readEngineTimer();
-    if(!timer?.startedAt){node.textContent='—:—';if(label)label.textContent='Время запуска неизвестно';return}
-    const total=Math.max(1,Number(timer.plannedMinutes)||15)*60,parsed=Date.parse(timer.startedAt);
-    if(!Number.isFinite(parsed)){node.textContent='—:—';if(label)label.textContent='Время запуска неизвестно';return}
-    const elapsed=Math.max(0,Math.floor((Date.now()-parsed)/1000)),remaining=Math.max(0,total-elapsed);
+    const unknown=message=>{node.textContent='—:—';if(label)label.textContent=message};
+    if(!apiConnected||liveVehicle?.online!==true){unknown('Нет свежих данных StarLine');return}
+    if(liveVehicle?.remoteStart===false){unknown('Двигатель работает');return}
+    // Only use a timestamp explicitly reported by StarLine, never the time the page was opened.
+    const motorEvents=starlineEvents.filter(e=>Number.isFinite(Number(e.timestamp))&&/^двигатель (запущен(?: дистанционно)?|остановлен|заглушен)[.!]?$/i.test(String(e.description||'').trim())).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp));
+    const event=motorEvents[0],eventTime=Number(event?.timestamp)*1000;
+    const eventIsStart=liveVehicle?.remoteStart===true&&/запущен|запуск/i.test(event?.description||'')&&eventTime<=Date.now()&&Date.now()-eventTime<15*60000;
+    const fromEvent=eventIsStart&&(!session||eventTime>Date.parse(session.startedAt)+60000);
+    if(!session&&!fromEvent){unknown(warmupsLoaded?'Двигатель работает · время запуска неизвестно':'Синхронизируем таймер StarLine…');return}
+    const timer=fromEvent?{startedAt:new Date(eventTime).toISOString(),plannedMinutes:15}:warmupTimerForSession(session),parsed=Date.parse(timer.startedAt);
+    const total=Number(timer.plannedMinutes)*60;
+    if(!Number.isFinite(parsed)||!Number.isFinite(total)||total<=0||parsed>Date.now()+5000){unknown('Время запуска неизвестно');return}
+    const remaining=Math.ceil((parsed+total*1000-Date.now())/1000);
+    if(remaining<=0){unknown('Двигатель работает · время окончания неизвестно');return}
     node.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
-    if(label)label.textContent=remaining>0?'Прогрев · '+Math.ceil(total/60)+' мин':'Время прогрева истекло';
+    if(label)label.textContent=(fromEvent?'По журналу StarLine · ':'Прогрев · ')+Math.ceil(total/60)+' мин (расчёт)';
+
   }
   setInterval(updateEngineCountdown,1000);
   async function monitorEngineStart(token){
-    for(let attempt=0;attempt<20;attempt++){
+    for(let attempt=0;attempt<12;attempt++){
       if(token!==engineMonitorToken)return;
-      await new Promise(resolve=>setTimeout(resolve,3000));
+      await new Promise(resolve=>setTimeout(resolve,5000));
       if(token!==engineMonitorToken)return;
-      const ok=await checkApi(true);
+      const ok=await checkApi(true,true);
       if(token!==engineMonitorToken)return;
       if(ok&&liveVehicle?.online===true&&liveVehicle?.engineRunning===true){
-        engineCommandState='idle';engineCommandMessage='';confirmEngineTimer();
+        engineCommandState='idle';engineCommandMessage='';
         warmupsLoaded=false;await loadWarmups();
-        void notifyVehicle('Автомобиль запущен. Статус подтверждён StarLine.','warmup-start');
+        if(liveVehicle?.remoteStart!==true)toast('Двигатель работает. StarLine не подтвердил источник запуска.');
         render();return;
       }
       engineCommandState='checking';
       engineCommandMessage=ok?'StarLine ещё не подтвердил запуск двигателя. Проверяем…':'Связь со StarLine прервалась. Повторяем проверку…';
       render();
     }
-    engineCommandState='idle';engineCommandMessage='Двигатель не запустился — StarLine не подтвердил запуск.';
+    engineCommandState='idle';engineCommandMessage='StarLine не подтвердил запуск двигателя. Проверьте состояние автомобиля.';
     saveEngineTimer(null);recordAppEvent(engineCommandMessage,'critical');void notifyVehicle(engineCommandMessage,'warmup-failed');render();
     setTimeout(()=>{if(token===engineMonitorToken){engineCommandState='idle';engineCommandMessage='';render()}},9000);
   }
-  function commandFailure(data,status){const stage=String(data?.stage||'').replace(/[^a-z_]/g,'').slice(0,50);const messages={app_code:'Ошибка авторизации приложения StarLine',app_token:'Не получен токен приложения StarLine',user_login:'StarLine не подтвердил вход',api_auth:'Не удалось создать сессию StarLine',api_session:'StarLine не выдал сессию',command_device_list:'Не удалось определить автомобиль',command_capabilities:'Не удалось проверить доступные команды',command_unsupported:'Автомобиль не поддерживает эту команду по API',multiple_devices:'В аккаунте несколько автомобилей',device_offline:'Автомобиль офлайн',command_send:'StarLine не подтвердил приём команды',command_mismatch:'StarLine вернул другую команду'};const code=String(data?.providerCode??status).replace(/[^0-9,]/g,'').slice(0,12);return Object.assign(new Error((messages[stage]||'Не удалось отправить команду StarLine')+' (этап: '+(stage||'связь')+(code?', код '+code:'')+')'),{stage,mayHaveExecuted:!stage||stage==='unknown'||stage==='command_send'||stage==='command_mismatch'});}
+  function commandFailure(data,status){const stage=String(data?.stage||'').replace(/[^a-z_]/g,'').slice(0,50);const messages={app_code:'Ошибка авторизации приложения StarLine',app_token:'Не получен токен приложения StarLine',user_login:'StarLine не подтвердил вход',api_auth:'Не удалось создать сессию StarLine',api_session:'StarLine не выдал сессию',command_device_list:'Не удалось определить автомобиль',command_capabilities:'Не удалось проверить доступные команды',command_unsupported:'Автомобиль не поддерживает эту команду по API',multiple_devices:'В аккаунте несколько автомобилей',device_offline:'Автомобиль офлайн',engine_start_pending:'Запуск уже запрошен. Ожидайте подтверждения StarLine',engine_already_running:'Двигатель уже работает',command_send:'StarLine не подтвердил приём команды',command_mismatch:'StarLine вернул другую команду'};const code=String(data?.providerCode??status).replace(/[^0-9,]/g,'').slice(0,12);return Object.assign(new Error((Number(code.replace(',',''))===429?'StarLine ограничил частоту запросов. Повторите позже':messages[stage]||'Не удалось отправить команду StarLine')+' (этап: '+(stage||'связь')+(code?', код '+code:'')+')'),{stage,mayHaveExecuted:!stage||stage==='unknown'||stage==='command_send'||stage==='command_mismatch'});}
   async function monitorArmChange(token,target,diagnostic=''){
     for(let i=0;i<8;i++){
       await new Promise(resolve=>setTimeout(resolve,5000));
@@ -2134,7 +2144,7 @@
  const updatedHome=document.createElement('template');updatedHome.innerHTML=overview();
  const updatedVehicle=updatedHome.content.querySelector('.vehicle-render');
  if(vehicleFrame&&updatedVehicle)updatedVehicle.replaceWith(vehicleFrame);
- content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoaded&&!warmupsLoading)loadWarmups();if(apiConnected&&climateAttemptedKey!==apiKey&&!climateBusy)void loadClimate();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
+ content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoading&&Date.now()-warmupLastAttempt>=30000)loadWarmups();if(apiConnected&&climateAttemptedKey!==apiKey&&!climateBusy)void loadClimate();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded&&Date.now()-warmupLastAttempt>=30000)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('click',e=>{
     const preset=e.target.closest('[data-preset]');if(preset){climatePreset=preset.dataset.preset;setPage('Комфорт');return}
     const action=e.target.closest('[data-comfort-action]');
@@ -2157,14 +2167,15 @@
     if(!apiConnected||!liveVehicle||liveVehicle.online!==true){toast('Нет подтверждённого подключения к автомобилю StarLine.');return}
     if(liveVehicle.engineRunning===true){toast('Двигатель уже работает.');return}
     if(!window.confirm('Отправить StarLine команду дистанционного запуска? Убедитесь, что автомобиль находится на открытом воздухе.'))return;
-    const button=e.target;button.disabled=true;
+    if(engineCommandState!=='idle')return;
+    const button=e.target;button.disabled=true;engineCommandState='checking';engineCommandMessage='Отправляем команду StarLine…';
     fetch(workerUrl+'/api/warmup/start',{method:'POST',headers:{Authorization:'Bearer '+apiKey,'Content-Type':'application/json'},body:JSON.stringify({duration})})
-      .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw commandFailure(d,r.status);settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));beginEngineTimer(duration);engineCommandState='checking';engineCommandMessage='Команда принята. Ожидаем подтверждение запуска от StarLine…';toast('Команда принята StarLine. Проверяем фактический запуск.');render();void monitorEngineStart(++engineMonitorToken);return loadWarmups()})
+      .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok||d.accepted!==true)throw commandFailure(r.ok?{stage:'command_mismatch'}:d,r.status);settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));beginEngineTimer(duration);engineCommandState='checking';engineCommandMessage='Команда принята. Ожидаем подтверждение запуска от StarLine…';toast('Команда принята StarLine. Проверяем фактический запуск.');render();void monitorEngineStart(++engineMonitorToken);return loadWarmups()})
       .catch(error=>{const diagnostic=error.message||'Нет ответа StarLine';if(error.mayHaveExecuted!==false){beginEngineTimer(duration);engineCommandState='checking';engineCommandMessage=diagnostic+' · Проверяем фактический запуск, команду не повторяйте…';recordAppEvent('Ответ StarLine на запуск не получен — проверяем состояние','warning');render();void monitorEngineStart(++engineMonitorToken)}else{engineCommandState='idle';engineCommandMessage='Не удалось запустить двигатель: '+diagnostic;recordAppEvent(engineCommandMessage,'critical');render()}toast(engineCommandMessage)}).finally(()=>{button.disabled=false});
     return;
   }
-  if(e.target.id==='refresh-warmups'){warmupsLoaded=false;checkApi().then(()=>loadWarmups());return}
-  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){apiKey='';apiConnected=false;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
+  if(e.target.id==='refresh-warmups'){warmupsLoaded=false;warmupLastAttempt=0;checkApi().then(()=>loadWarmups());return}
+  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){resetWarmupState();apiKey='';apiConnected=false;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
   buttons();render();
   if(apiKey)checkApi(true);
 })();

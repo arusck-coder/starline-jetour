@@ -7,9 +7,9 @@ const {createHash}=require('node:crypto');
  Object.defineProperty(globalThis,'crypto',{configurable:true,value:{subtle:{digest:async(algo,bytes)=>Uint8Array.from(createHash(algo.replace('-','').toLowerCase()).update(bytes).digest()).buffer}}});
  const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
  const env={APP_ACCESS_KEY:'test',ALLOWED_ORIGIN:'https://test.example',STARLINE_APP_ID:'mock',STARLINE_APP_SECRET:'mock',STARLINE_LOGIN:'mock',STARLINE_PASSWORD:'mock'};
- let controls, sent, requests, armed=false, failSend=false;
+ let controls, sent, requests, armed=false, failSend=false, deviceSeq=0, rateLimited=false;
  let climate=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}],climateWrites=[],ignoreWrite=false;
- function reset(c){controls=c;sent=[];requests=[];failSend=false}
+ function reset(c){controls=c;sent=[];requests=[];failSend=false;rateLimited=false;deviceSeq++}
  function reply(obj,status=200,headers={}){return new Response(JSON.stringify(obj),{status,headers})}
  global.fetch=async(input,init={})=>{
    const url=new URL(input),p=url.pathname;requests.push(p);
@@ -17,16 +17,17 @@ const {createHash}=require('node:crypto');
    if(p.endsWith('/getToken/'))return reply({state:1,desc:{token:'mock-token'}});
    if(p.endsWith('/user/login/')){assert.equal(new Headers(init.headers).get('token'),'mock-token');return reply({state:1,desc:{user_token:'mock-user-token'}})}
    if(p.endsWith('/auth.slid'))return reply({user_id:'mock-user'},200,{'set-cookie':'slnet=mock-cookie; Path=/'});
-   if(p.endsWith('/user_info'))return reply({code:200,devices:[{device_id:'mock-vehicle',status:1,car_state:{arm:armed?1:0,ign:0,r_start:0,alarm:0}}],shared_devices:[]});
+   if(p.endsWith('/user_info'))return reply({code:200,devices:[{device_id:'mock-vehicle-'+deviceSeq,status:1,car_state:{arm:armed?1:0,ign:0,r_start:0,alarm:0}}],shared_devices:[]});
    if(p.endsWith('/supported_comfort_options'))return reply({code:'200,',comfort_options:climate});
    if(p.endsWith('/put_comfort_options')){const body=JSON.parse(init.body);climateWrites.push(body.comfort_options);if(!ignoreWrite)climate=climate.map(o=>{const d=body.comfort_options.find(x=>x.id===o.id);return {...o,enabled:d.enabled,...(o.modifier?{modifier:{...o.modifier,value:d.modifier.value}}:{})}});return reply({code:'200,'})}
-   if(p.endsWith('/ctrls_library'))return reply({code:'200',controls});
+   if(p.endsWith('/ctrls_library'))return rateLimited?reply({code:429},429):reply({code:'200',controls});
    if(p.endsWith('/async')){const body=JSON.parse(init.body);sent.push(body);if(failSend)return reply({code:503,codestring:'mock failure'},503);return reply({code:200,...body,cmd_id:'mock-command'})}
    throw Error('Unexpected mocked route: '+p);
  };
  const command=async action=>worker.fetch(new Request('https://worker.example/api/command',{method:'POST',headers:{origin:env.ALLOWED_ORIGIN,authorization:'Bearer test','content-type':'application/json'},body:JSON.stringify({action})}),env);
  reset({arm_start:{},arm_stop:{},arm:{}});assert.equal((await command('arm')).status,200);assert.deepEqual(sent,[{type:'arm_start',value:1}]);
- reset({arm:{}});assert.equal((await command('arm')).status,200);assert.equal((await command('disarm')).status,200);assert.deepEqual(sent,[{type:'arm',value:1},{type:'arm',value:0}]);
+ reset({arm:{}});assert.equal((await command('arm')).status,200);rateLimited=true;assert.equal((await command('disarm')).status,200);assert.equal(requests.filter(p=>p.endsWith('/ctrls_library')).length,1);assert.deepEqual(sent,[{type:'arm',value:1},{type:'arm',value:0}]);
+ reset({ign_start:{}});rateLimited=true;let limited=await command('start');assert.equal(limited.status,502);assert.equal((await limited.json()).providerCode,429);assert.equal(sent.length,0);
  reset({poke:{}});let response=await command('arm');assert.equal(response.status,502);assert.equal((await response.json()).stage,'command_unsupported');assert.equal(sent.length,0);
  reset({arm:{}});failSend=true;response=await command('arm');assert.equal(response.status,502);assert.equal((await response.json()).stage,'command_send');assert.equal(sent.length,1);
  reset({arm:{}});armed=true;response=await worker.fetch(new Request('https://worker.example/api/status?confirm=1',{headers:{origin:env.ALLOWED_ORIGIN,authorization:'Bearer test'}}),env);assert.equal(response.status,200);assert.equal((await response.json()).armed,true);assert.equal(requests.length,5);assert.equal(sent.length,0);
