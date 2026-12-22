@@ -1,9 +1,10 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v56-events-refresh-diagnostics';
+const CACHE = 'jetour-connect-shell-v57-studio-floor-off-state';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
   './assets/studio.webp',
+  './assets/vehicle/front-quarter-studio-off.webp',
   './index.html',
   './manifest.webmanifest',
   './assets/app-icon.png',

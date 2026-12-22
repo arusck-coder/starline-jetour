@@ -223,21 +223,16 @@ body #mobile-nav button{min-width:0;padding:4px 0!important;color:#eee!important
 body #mobile-nav button b{font:400 clamp(9px,2.7vw,12px) system-ui!important}
 body #mobile-nav button.active{background:#ffffff21!important;border-radius:20px!important}
 }
-/* Studio artwork: only the 852 × 630 hero region is visible. */
+/* Full-bleed studio artwork: seamless concrete floor, matched to the lamp overlays. */
 body .lg-home .lg-header{display:none!important}
 .lg-home:has(.static-vehicle[data-view="front-quarter"]) .wordmark{display:none}
 body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{
- aspect-ratio:852/630;width:calc(100% + 24px);max-width:none;margin:0 -12px;
- background:url(../studio.webp) center 15.625% / 100% auto no-repeat!important;
- border-radius:0;
- --studio-y:linear-gradient(transparent,#000 6%,#000 92%,transparent);
- --studio-x:linear-gradient(90deg,transparent,#0002 1.5%,#000d 5%,#000 6.5%,#000 93%,#000d 95%,#0002 98.5%,transparent);
- -webkit-mask-image:var(--studio-y),var(--studio-x);
- -webkit-mask-composite:source-in;
- mask-image:var(--studio-y),var(--studio-x);
- mask-composite:intersect}
-.static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important}
-.static-vehicle[data-armed=true][data-alarm=none] .vehicle-render img{filter:drop-shadow(0 10px 12px #000b)}
+ aspect-ratio:3/2;width:calc(100% + 24px);max-width:none;margin:0 -12px;
+ background:url(../vehicle/front-quarter-studio-off.webp) center / 100% 100% no-repeat!important;
+ border-radius:0;overflow:hidden;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);
+ mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+.static-vehicle[data-view="front-quarter"] .vehicle-render img{opacity:0!important;filter:none!important;animation:none!important}
 .static-vehicle[data-view="front-quarter"] .vehicle-lamp:after{content:"";position:absolute;inset:0;clip-path:var(--shape);background:#d4edff}
 
 body .top.home-live-header{border:0!important;box-shadow:none!important;background:#121315!important;filter:none!important}
@@ -355,8 +350,6 @@ body #content .jc-climate-theme{margin:18px auto;background:#ffffff09}
 body #content .jc-climate-theme button{color:#ddd!important;background:transparent}
 body #content .jc-climate-theme button[aria-pressed=true]{background:#ffffff1a!important}
 
-/* Mask the lights and exhaust printed in the studio photograph below live layers. */
-.lens-shade{position:absolute;inset:0;clip-path:var(--shape);background:linear-gradient(170deg,#20252b 43%,#0b0e12 50%,#343941 53%,#121518 57%);opacity:.96}
-.vehicle-render .vehicle-effects:before{content:"";position:absolute;right:0;top:51%;height:26%;width:10%;background:linear-gradient(#1b1c20,#202125 77%,#333438);clip-path:polygon(25% 0,100% 0,100% 100%,0 100%,18% 72%,22% 43%);mask-image:linear-gradient(transparent,#000 20%,#000 85%,transparent)}
+/* Vehicle lights are rendered as precise live overlays; no dark cover patches or artificial side glow. */
 .static-vehicle[data-engine=false][data-alarm=none] .vehicle-lamp{opacity:0!important;transition:none}
 .static-vehicle[data-engine=false] .vehicle-smoke{display:none!important}

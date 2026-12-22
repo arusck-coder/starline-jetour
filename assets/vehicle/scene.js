@@ -57,7 +57,6 @@
       img.src='./assets/vehicle/'+view+'.png';img.alt='Чёрный Jetour X70 Plus · '+options[view];
       const effects=stage.querySelector('.vehicle-effects');effects.replaceChildren();
       for(const [kind,polygons] of Object.entries(shapes[view]||{}))for(const points of polygons){
-        const shade=document.createElement('span');shade.className='lens-shade';setShape(shade,points);effects.append(shade);
         const lamp=document.createElement('span');lamp.className='vehicle-lamp';lamp.dataset.kind=kind;setShape(lamp,points);effects.append(lamp);
       }
       const smoke=stage.querySelector('.vehicle-smoke');smoke.replaceChildren();
