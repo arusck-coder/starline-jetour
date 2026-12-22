@@ -56,8 +56,15 @@ async function readEventDescription(eventId) {
     return null;
   }
 }
-async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
-  if(!deviceId)return [];
+async function readStarlineEvents(deviceId,cookie,lookbackHours=2,{strict=false}={}) {
+  const fail=(stage,providerCode=null,providerMessage="")=>{
+    const error=Object.assign(new Error(stage),{stage});
+    if(providerCode!==null)error.providerCode=providerCode;
+    if(providerMessage)error.providerMessage=String(providerMessage).replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
+    if(strict)throw error;
+    return [];
+  };
+  if(!deviceId||!cookie)return fail("events_session");
   const now=Math.floor(Date.now()/1000),start=now-lookbackHours*3600;
   try {
     const response=await fetchWithTimeout(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/events`,{
@@ -65,29 +72,24 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2) {
       headers:{cookie:`slnet=${cookie}`,"content-type":"application/json","user-agent":"JetourConnect/1.0"},
       body:JSON.stringify({period_start:start,period_end:now})
     });
-    const payload=await response.json();
-    if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return [];
+    let payload;
+    try{payload=await response.json()}catch(error){return fail("events_response",response.status,error?.message||"Invalid JSON")}
+    if(!response.ok||Number(payload?.code)!==200||!Array.isArray(payload?.events))return fail("events_provider",payload?.code??response.status,payload?.codestring||payload?.message||"Invalid events response");
     const rawEvents=payload.events.map(event=>{
-      const timestamp=Number(event.timestamp??event.ts);
-      const eventId=Number(event.type??event.event_id??event.eventId);
-      const rawGroup=Number(event.groupId??event.group_id);
+      const timestamp=Number(event.timestamp??event.ts),eventId=Number(event.type??event.event_id??event.eventId),rawGroup=Number(event.groupId??event.group_id);
       if(!Number.isFinite(timestamp)||!Number.isFinite(eventId))return null;
       const fallback=event.description??event.desc??event.name;
       return {eventKey:`${deviceId}:${timestamp}:${eventId}`,timestamp,eventId,groupId:Number.isFinite(rawGroup)?rawGroup:null,description:typeof fallback==="string"&&fallback.trim()?fallback.trim():null};
     }).filter(Boolean);
-    const ids=[...new Set(rawEvents.filter(event=>!event.description).map(event=>event.eventId))];
-    const resolved=new Map();
-    // StarLine documents the per-ID endpoint as the canonical event-description lookup.
-    for(let i=0;i<ids.length;i+=10) {
+    const ids=[...new Set(rawEvents.filter(event=>!event.description).map(event=>event.eventId))],resolved=new Map();
+    for(let i=0;i<ids.length;i+=10){
       const batch=await Promise.all(ids.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
       for(const [id,meta] of batch)if(meta)resolved.set(id,meta);
     }
-    return rawEvents.map(event=>{
-      const meta=resolved.get(event.eventId);
-      return {...event,groupId:event.groupId??meta?.groupId??null,description:event.description??meta?.description??`Событие StarLine №${event.eventId}`};
-    });
-  } catch(error) {
+    return rawEvents.map(event=>{const meta=resolved.get(event.eventId);return {...event,groupId:event.groupId??meta?.groupId??null,description:event.description??meta?.description??`Событие StarLine №${event.eventId}`}})
+  }catch(error){
     console.error("StarLine events fetch failed",error?.message||"unknown error");
+    if(strict)throw Object.assign(new Error(error?.stage||"events_fetch"),{stage:error?.stage||"events_fetch",providerMessage:String(error?.message||"Request failed").slice(0,120)});
     return [];
   }
 }
@@ -269,7 +271,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(device.ts_activity)};
+      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie}};
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
@@ -337,7 +339,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=data.device_id??basicDevice.device_id;
-      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity)};
+      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie}};
       const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
       const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
@@ -798,24 +800,31 @@ export default {
       }
     }
     if(eventsRoute) {
+      let refreshError=null;
       try {
-        // Refresh from StarLine on demand so the user does not have to wait for the hourly cron.
-        const status=await getStatus(env,0);
-        if(env.DB)await storeStarlineEvents(env,status._events);
+        // Refresh the journal from StarLine without reading telemetry, tracks, or vehicle controls.
+        const status=await getStatus(env,0,null,true);
+        const context=status._eventContext;
+        const fresh=await readStarlineEvents(context?.deviceId,context?.cookie,2,{strict:true});
+        if(env.DB)await storeStarlineEvents(env,fresh);
+      } catch(error) {
+        refreshError={stage:error?.stage||"events_refresh"};
+        if(error?.providerCode!==undefined)refreshError.providerCode=error.providerCode;
+        if(error?.providerMessage)refreshError.providerMessage=error.providerMessage;
+        console.error("StarLine event refresh failed",JSON.stringify(refreshError));
+      }
+      try {
         let events=await readStoredEvents(env,url.searchParams.get("days"));
-        // Backfill older generic rows from the official per-event description endpoint.
         const unresolved=[...new Set(events.filter(event=>String(event.description||"").startsWith("Событие StarLine №")).map(event=>Number(event.eventId)).filter(Number.isFinite))].slice(0,80);
         for(let i=0;i<unresolved.length;i+=10) {
           const batch=await Promise.all(unresolved.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
-          for(const [id,meta] of batch)if(meta) {
-            await env.DB.prepare("UPDATE starline_events SET description=?,group_id=COALESCE(group_id,?) WHERE event_id=? AND description LIKE 'Событие StarLine №%'").bind(meta.description,meta.groupId,id).run();
-          }
+          for(const [id,meta] of batch)if(meta)await env.DB.prepare("UPDATE starline_events SET description=?,group_id=COALESCE(group_id,?) WHERE event_id=? AND description LIKE 'Событие StarLine №%'").bind(meta.description,meta.groupId,id).run();
         }
         if(unresolved.length)events=await readStoredEvents(env,url.searchParams.get("days"));
-        return json({events,refreshedAt:new Date().toISOString()},200,allowed);
+        return json({events,refreshedAt:new Date().toISOString(),refreshError},200,allowed);
       } catch(error) {
-        console.error("StarLine event refresh failed",error?.message||"unknown error");
-        return json({error:"Unable to refresh StarLine events",stage:error?.stage||"events_refresh"},502,allowed);
+        console.error("StarLine event history read failed",error?.message||"unknown error");
+        return json({error:"Unable to read StarLine event history",stage:"events_storage"},503,allowed);
       }
     }
     if(statusRoute) {
