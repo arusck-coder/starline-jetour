@@ -617,18 +617,9 @@ async function serviceHkdfExpand(prk,info,length){let previous=new Uint8Array(0)
 async function ensureServicePushTables(env){
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS service_push_reminders (endpoint TEXT PRIMARY KEY, subscription_json TEXT NOT NULL, start_date TEXT NOT NULL, start_mileage REAL NOT NULL DEFAULT 0, lead_days INTEGER NOT NULL DEFAULT 30, lead_km REAL NOT NULL DEFAULT 500, sent_milestones TEXT NOT NULL DEFAULT "[]", updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)').run();
 }
-async function getServiceVapidKeys(env){
-  await env.DB.prepare('CREATE TABLE IF NOT EXISTS service_push_config (id INTEGER PRIMARY KEY CHECK(id=1), private_jwk TEXT NOT NULL)').run();
-  let row=await env.DB.prepare('SELECT private_jwk FROM service_push_config WHERE id=1').first();
-  if(!row){
-    const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
-    const privateJwk=JSON.stringify(await crypto.subtle.exportKey('jwk',pair.privateKey));
-    await env.DB.prepare('INSERT OR IGNORE INTO service_push_config (id,private_jwk) VALUES (1,?)').bind(privateJwk).run();
-    row=await env.DB.prepare('SELECT private_jwk FROM service_push_config WHERE id=1').first();
-  }
-  if(!row?.private_jwk)throw new Error('VAPID key unavailable');
-  const jwk=JSON.parse(row.private_jwk);
-  return {privateJwk:jwk,publicKey:serviceB64(serviceConcat(new Uint8Array([4]),serviceUnB64(jwk.x),serviceUnB64(jwk.y)))};
+function getServiceVapidKeys(env){
+  if(!env.SERVICE_VAPID_PRIVATE_KEY)throw new Error('VAPID private key unavailable');
+  return {privateJwk:JSON.parse(env.SERVICE_VAPID_PRIVATE_KEY),publicKey:SERVICE_VAPID_PUBLIC_KEY};
 }
 async function serviceVapidToken(endpoint,privateJwk,publicKey){
   const origin=new URL(endpoint).origin,header=serviceB64(serviceText(JSON.stringify({typ:'JWT',alg:'ES256'}))),payload=serviceB64(serviceText(JSON.stringify({aud:origin,exp:Math.floor(Date.now()/1000)+12*60*60,sub:'https://github.com/arusck-coder/starline-jetour'}))),input=header+'.'+payload;
