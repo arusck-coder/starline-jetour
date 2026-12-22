@@ -26,6 +26,7 @@ jobs:
       - run: node tests/events.test.cjs
       - run: node tests/service-worker.test.cjs
       - run: node tests/worker-preview.test.cjs
+      - run: node tests/worker-status-fallback.test.cjs
       - run: node tests/worker-command.test.cjs
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: npx playwright install --with-deps chromium webkit
