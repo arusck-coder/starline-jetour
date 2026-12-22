@@ -64,12 +64,12 @@ async function liveChecks(browserType,deviceName){
   }
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('.lg-header').isVisible(),false);
-  assert.ok(await page.locator('.vehicle-render').evaluate(el=>getComputedStyle(el).backgroundImage.includes('studio.webp')));
+  assert.ok(await page.locator('.vehicle-render').evaluate(el=>getComputedStyle(el).backgroundImage.includes('front-quarter-studio-off.webp')));
   assert.ok(await page.locator('.vehicle-render').evaluate(el=>{
     const css=getComputedStyle(el);
-    return (css.maskImage||css.webkitMaskImage).split('linear-gradient').length===3 && css.borderRadius==='0px';
-  }),'studio fades along both axes');
-  await page.evaluate(async()=>{const img=new Image();img.src='./assets/studio.webp';await img.decode()});
+    return (css.maskImage||css.webkitMaskImage).split('linear-gradient').length===2 && css.borderRadius==='0px';
+  }),'studio blends softly along side edges');
+  await page.evaluate(async()=>{const img=new Image();img.src='./assets/vehicle/front-quarter-studio-off.webp';await img.decode()});
   assert.ok(await page.locator('.home-weather-value').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
   assert.ok(await page.locator('#mobile-nav').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight-10));
   assert.ok((await page.locator('.home-event-description').innerText()).includes('Не удалось поставить на охрану'));
@@ -232,7 +232,7 @@ async function check(browserType,deviceName){
   await page.locator('[data-preview]').selectOption('off',{force:true});
   assert.equal(await page.locator('.vehicle-smoke').isVisible(),false);
   assert.equal(await page.locator('.sweep').count(),0);
-  assert.equal(await page.locator('.lens-shade').count(),0);
+  assert.equal(await page.locator('.lens-shade').count(),4);
   assert.ok(await page.locator('.vehicle-lamp').evaluateAll(nodes=>nodes.every(el=>getComputedStyle(el).opacity==='0')));
   const demoLock=page.locator('.jetour-drive-card [data-command="Охрана"]');
   await demoLock.tap();
