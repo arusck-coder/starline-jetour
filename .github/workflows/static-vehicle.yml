@@ -27,6 +27,7 @@ jobs:
       - run: node tests/service-worker.test.cjs
       - run: node tests/worker-preview.test.cjs
       - run: node tests/worker-status-fallback.test.cjs
+      - run: node tests/worker-events-refresh.test.cjs
       - run: node tests/worker-command.test.cjs
       - run: node tests/service-reminders.test.cjs
       - run: node tests/warmup-notifications.test.cjs

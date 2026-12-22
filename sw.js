@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v55-timer-climate-confirmation';
+const CACHE = 'jetour-connect-shell-v56-events-refresh-diagnostics';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
