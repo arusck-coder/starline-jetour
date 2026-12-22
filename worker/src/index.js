@@ -497,7 +497,7 @@ async function updateWarmupSessions(env, engineRunning, status) {
   const cutoff=new Date(Date.now()-120000).toISOString();
   // Accepted requests that were never confirmed must not attach to an unrelated later start.
   await env.DB.prepare("UPDATE warmup_sessions SET status='finished' WHERE status='requested' AND requested_at < ?").bind(cutoff).run();
-  if(engineRunning) {
+  if(engineRunning&&status.remoteStart!==false) {
     if(status.remoteStart===true)await env.DB.prepare("UPDATE warmup_sessions SET status='running', started_at=COALESCE(started_at,requested_at), engine_temperature_start=COALESCE(engine_temperature_start,?), battery_voltage_start=COALESCE(battery_voltage_start,?) WHERE id=(SELECT id FROM warmup_sessions WHERE status='requested' AND requested_at >= ? ORDER BY requested_at DESC LIMIT 1)").bind(status?.engineTemperature??null,status?.battery??null,cutoff).run();
     const result=await env.DB.prepare("SELECT s.id,s.started_at AS startedAt,s.planned_minutes AS plannedMinutes,n.start_sent AS startSent,n.two_minute_sent AS twoMinuteSent FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='running' AND s.started_at IS NOT NULL").all();
     for(const session of result.results||[]) {
@@ -509,7 +509,7 @@ async function updateWarmupSessions(env, engineRunning, status) {
   } else {
     await env.DB.prepare("UPDATE warmup_sessions SET status='finished', stopped_at=?, engine_temperature_end=?, battery_voltage_end=? WHERE status='running'").bind(now,status?.engineTemperature??null,status?.battery??null).run();
     const result=await env.DB.prepare("SELECT s.id FROM warmup_sessions s JOIN warmup_notification_state n ON n.session_id=s.id WHERE s.status='finished' AND s.started_at IS NOT NULL AND n.finished_sent=0").all();
-    for(const session of result.results||[]) await sendWarmupNotification(env,session,"finished","Прогрев завершён","StarLine подтвердил, что двигатель остановлен.");
+    for(const session of result.results||[]) await sendWarmupNotification(env,session,"finished","Прогрев завершён",engineRunning?"StarLine подтвердил завершение режима автозапуска. Двигатель работает.":"StarLine подтвердил, что двигатель остановлен.");
   }
 }
 async function readWarmupSessions(env) {
@@ -867,8 +867,8 @@ export default {
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
         const command=await sendCommand(env,"start");
-        const session=await createWarmupSession(env,duration);
-        return json({accepted:true,command,session},200,allowed);
+        let session=null;try{session=await createWarmupSession(env,duration)}catch(error){console.error("Accepted warmup: history write failed",error?.message||"unknown")}
+        return json({accepted:true,command,session,...(!session?{warning:"Warmup command accepted; history unavailable"}:{})},200,allowed);
       } catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"warmup_start";
         return json({error:"Warmup start failed",stage,providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null},502,allowed);
@@ -890,10 +890,10 @@ export default {
       const missing=required.filter(name=>!env[name]);
       if(missing.length) throw new Error("Missing required StarLine Worker secrets");
       const status=await getStatus(env,0);
+      try{await updateWarmupSessions(env,status.engineRunning,status)}catch(error){console.error("Scheduled warmup sync failed",error?.message||"unknown")}
       await storeTelemetryReading(env,status);
       await storeMileageSnapshot(env,status);
       await storeStarlineEvents(env,status._events);
-      await updateWarmupSessions(env,status.engineRunning,status);
       await sendServiceReminders(env,status);
     })());
   }
