@@ -2036,7 +2036,7 @@
       if(ok&&liveVehicle?.online===true&&liveVehicle?.engineRunning===true){
         engineCommandState='idle';engineCommandMessage='';confirmEngineTimer();
         warmupsLoaded=false;await loadWarmups();
-        toast('Автомобиль запущен. Статус подтверждён StarLine.');
+        void notifyVehicle('Автомобиль запущен. Статус подтверждён StarLine.','warmup-start');
         render();return;
       }
       engineCommandState='checking';
@@ -2044,7 +2044,7 @@
       render();
     }
     engineCommandState='idle';engineCommandMessage='Двигатель не запустился — StarLine не подтвердил запуск.';
-    saveEngineTimer(null);recordAppEvent(engineCommandMessage,'critical');render();
+    saveEngineTimer(null);recordAppEvent(engineCommandMessage,'critical');void notifyVehicle(engineCommandMessage,'warmup-failed');render();
     setTimeout(()=>{if(token===engineMonitorToken){engineCommandState='idle';engineCommandMessage='';render()}},9000);
   }
   function commandFailure(data,status){const stage=String(data?.stage||'').replace(/[^a-z_]/g,'').slice(0,50);const messages={app_code:'Ошибка авторизации приложения StarLine',app_token:'Не получен токен приложения StarLine',user_login:'StarLine не подтвердил вход',api_auth:'Не удалось создать сессию StarLine',api_session:'StarLine не выдал сессию',command_device_list:'Не удалось определить автомобиль',command_capabilities:'Не удалось проверить доступные команды',command_unsupported:'Автомобиль не поддерживает эту команду по API',multiple_devices:'В аккаунте несколько автомобилей',device_offline:'Автомобиль офлайн',command_send:'StarLine не подтвердил приём команды',command_mismatch:'StarLine вернул другую команду'};const code=String(data?.providerCode??status).replace(/[^0-9,]/g,'').slice(0,12);return Object.assign(new Error((messages[stage]||'Не удалось отправить команду StarLine')+' (этап: '+(stage||'связь')+(code?', код '+code:'')+')'),{stage,mayHaveExecuted:!stage||stage==='unknown'||stage==='command_send'||stage==='command_mismatch'});}

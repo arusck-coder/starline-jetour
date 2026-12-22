@@ -6,7 +6,7 @@ compatibility_date = "2026-12-15"
 ALLOWED_ORIGIN = "https://arusck-coder.github.io"
 
 [triggers]
-crons = ["5 * * * *"]
+crons = ["* * * * *"]
 
 [[d1_databases]]
 binding = "DB"

@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+(async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../worker/src/index.js'),'utf8');
+ const worker=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+ const start=Date.parse('2026-12-22T10:00:00Z');
+ const due=worker.warmupNotificationWindow(new Date(start).toISOString(),15,start+12*60*1000);
+ assert.equal(due.remainingSeconds,180);
+ assert.equal(due.twoMinutes,true);
+ assert.equal(due.finished,false);
+ const inside=worker.warmupNotificationWindow(new Date(start).toISOString(),15,start+13*60*1000);
+ assert.equal(inside.remainingSeconds,120);
+ assert.equal(inside.twoMinutes,true);
+ const late=worker.warmupNotificationWindow(new Date(start).toISOString(),15,start+15*60*1000);
+ assert.equal(late.remainingSeconds,0);
+ assert.equal(late.twoMinutes,false);
+ assert.equal(late.finished,true);
+ const invalid=worker.warmupNotificationWindow('bad',15,start);
+ assert.equal(invalid.twoMinutes,false);
+ assert.equal(invalid.finished,false);
+ console.log('PASS: warmup push timing identifies the final ~2 minute window and confirmed finish without vehicle commands');
+})().catch(error=>{console.error(error);process.exitCode=1});
