@@ -1974,7 +1974,7 @@
   }
   let garageReminderTimer=null;
   function checkGarageReminder(){
-    if(typeof Notification==='undefined'||Notification.permission!=='granted')return;
+    if(localStorage.getItem('jetourServicePushEnabled')==='1'||typeof Notification==='undefined'||Notification.permission!=='granted')return;
     const currentMileage=numericReading(liveVehicle?.mileage),rawBaseline=Number(localStorage.getItem(garageMileageKey)),baseline=Number.isFinite(rawBaseline)&&rawBaseline>=0?rawBaseline:0;
     const driven=currentMileage!==null&&currentMileage>=baseline?currentMileage-baseline:null,now=new Date();
     for(let n=1;n<=15;n++){
