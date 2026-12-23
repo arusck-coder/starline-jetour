@@ -2078,7 +2078,8 @@
     const session=latestActiveWarmupSession();
     const unknown=message=>{node.textContent='—:—';if(label)label.textContent=message};
     if(!apiConnected||liveVehicle?.online!==true){unknown('Нет свежих данных StarLine');return}
-    if(liveVehicle?.remoteStart===false){unknown('Двигатель работает');return}
+    if(liveVehicle?.engineRunning!==true){unknown('Двигатель не подтверждён');return}
+    if(liveVehicle?.remoteStart===false&&!session){unknown(warmupsLoaded?'Двигатель работает · время запуска неизвестно':'Синхронизируем таймер StarLine…');return}
     // Only use a timestamp explicitly reported by StarLine, never the time the page was opened.
     const motorEvents=starlineEvents.filter(e=>Number.isFinite(Number(e.timestamp))&&/^двигатель (запущен(?: дистанционно)?|остановлен|заглушен)[.!]?$/i.test(String(e.description||'').trim())).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp));
     const event=motorEvents[0],eventTime=Number(event?.timestamp)*1000;
@@ -2105,7 +2106,7 @@
       if(ok&&liveVehicle?.online===true&&liveVehicle?.engineRunning===true){
         engineCommandState='idle';engineCommandMessage='';
         warmupsLoaded=false;await loadWarmups();
-        if(liveVehicle?.remoteStart!==true)toast('Двигатель работает. StarLine не подтвердил источник запуска.');
+        if(liveVehicle?.remoteStart!==true&&!latestActiveWarmupSession())toast('Двигатель работает. Время запуска пока не подтверждено.');
         render();return;
       }
       engineCommandState='checking';
