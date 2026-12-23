@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v59-start-timer-optics';
+const CACHE = 'jetour-connect-shell-v60-api-budget';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
