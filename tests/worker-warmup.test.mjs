@@ -29,7 +29,7 @@ const all=()=>db.prepare('SELECT * FROM warmup_sessions ORDER BY requested_at DE
 const pair=await Promise.all([start(),start()]);assert.deepEqual(pair.map(x=>x.status).sort(),[200,409]);let r=pair.find(x=>x.status===200);assert.equal(sendCount,1);const id=(await r.json()).session.id;assert.equal(all()[0].status,'requested');
 const pending=await start();assert.equal(pending.status,409);assert.equal((await pending.json()).stage,'engine_start_pending');assert.equal(sendCount,1);
 assert.equal((await status()).status,200);assert.equal(all()[0].status,'requested');
-providerState=1;remote=1;assert.equal((await status()).status,200);assert.equal(all()[0].status,'running');console.log('PASS warmup accepted => pending => confirmed running');
+providerState=1;remote=0;assert.equal((await status()).status,200);assert.equal(all()[0].status,'running');const anchor=all()[0].started_at;assert.ok(anchor);await status();assert.equal(all()[0].started_at,anchor);remote=1;await status();remote=0;await status();assert.equal(all()[0].status,'running');assert.equal(all()[0].started_at,anchor);console.log('PASS accepted start with ignition only, delayed remote flag and stable timer');
 r=await start();assert.equal(r.status,409);assert.equal(sendCount,1);console.log('PASS blocked while already running');
 providerState=0;remote=0;await status();assert.equal(all()[0].status,'finished');console.log('PASS stopped => completed');
 db.prepare('INSERT INTO warmup_sessions(id,status,requested_at,planned_minutes) VALUES (?,?,?,?)').run('old','requested',new Date(Date.now()-180000).toISOString(),15);

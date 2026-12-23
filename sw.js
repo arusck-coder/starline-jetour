@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v60-api-budget';
+const CACHE = 'jetour-connect-shell-v61-warmup-confirm';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
