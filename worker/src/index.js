@@ -42,7 +42,8 @@ async function slResponse(response, stage) {
   }
   return body.desc;
 }
-async function readEventDescription(eventId) {
+async function readEventDescription(eventId,env=null) {
+  if(env?.DB)try{const known=await env.DB.prepare("SELECT description,group_id FROM starline_events WHERE event_id=? AND description NOT LIKE 'Событие StarLine №%' ORDER BY event_timestamp DESC LIMIT 1").bind(eventId).first();if(known?.description)return {description:known.description,groupId:known.group_id??null}}catch{}
   try {
     const response=await fetchWithTimeout(`${STARLINE_API}/json/v3/library/events/${encodeURIComponent(eventId)}`);
     if(!response.ok)return null;
@@ -56,7 +57,7 @@ async function readEventDescription(eventId) {
     return null;
   }
 }
-async function readStarlineEvents(deviceId,cookie,lookbackHours=2,{strict=false}={}) {
+async function readStarlineEvents(deviceId,cookie,lookbackHours=2,{strict=false,env=null}={}) {
   const fail=(stage,providerCode=null,providerMessage="")=>{
     const error=Object.assign(new Error(stage),{stage});
     if(providerCode!==null)error.providerCode=providerCode;
@@ -82,8 +83,8 @@ async function readStarlineEvents(deviceId,cookie,lookbackHours=2,{strict=false}
       return {eventKey:`${deviceId}:${timestamp}:${eventId}`,timestamp,eventId,groupId:Number.isFinite(rawGroup)?rawGroup:null,description:typeof fallback==="string"&&fallback.trim()?fallback.trim():null};
     }).filter(Boolean);
     const ids=[...new Set(rawEvents.filter(event=>!event.description).map(event=>event.eventId))],resolved=new Map();
-    for(let i=0;i<ids.length;i+=10){
-      const batch=await Promise.all(ids.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
+    for(let i=0;i<Math.min(ids.length,10);i+=10){
+      const batch=await Promise.all(ids.slice(i,i+10).map(async id=>[id,await readEventDescription(id,env)]));
       for(const [id,meta] of batch)if(meta)resolved.set(id,meta);
     }
     return rawEvents.map(event=>{const meta=resolved.get(event.eventId);return {...event,groupId:event.groupId??meta?.groupId??null,description:event.description??meta?.description??`Событие StarLine №${event.eventId}`}})
@@ -122,7 +123,7 @@ async function readDeviceTrack(deviceId,cookie,begin,end) {
   return {way:payload.way,mileage:Number(payload.mileage)||0,movingTime:Number(payload.moving_time??payload.travel_time)||0,waitingTime:Number(payload.waiting_time)||0};
 }
 // Read-only capability cache, scoped to the actual StarLine device. Never retry a write.
-const CONTROL_TTL=10*60*1000;
+const CONTROL_TTL=24*60*60*1000;
 const controlCache=new Map();
 async function readControlLibrary(env,deviceId,cookie) {
   const key=String(env.STARLINE_APP_ID)+":"+String(deviceId);
@@ -210,6 +211,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       try { info=await r.json(); }
       catch(error) { throw Object.assign(new Error("user_info_parse"),{stage,providerCode:r.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)}); }
     }
+    if(r.status===429||Number(String(info?.code??"").replace(/[^0-9]/g,""))===429)throw Object.assign(new Error("user_info_api"),{stage:"user_info_api",providerCode:429,providerMessage:"StarLine request limit reached"});
     // StarLine may reject the v2 user_info endpoint while its v1 deviceList
     // endpoint is still available. Keep the existing fallback path for HTTP
     // errors too, instead of failing before trying the compatible endpoint.
@@ -291,7 +293,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
-        readStarlineEvents(deviceId,cookie,2).catch(()=>[]),
+        readStarlineEvents(deviceId,cookie,2,{env}).catch(()=>[]),
         readControlCapabilities(env,deviceId,cookie)
       ]);
       return {
@@ -377,7 +379,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
         lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),
         ...obd,
         ...history,
-        _events:await readStarlineEvents(deviceId,cookie,2),
+        _events:await readStarlineEvents(deviceId,cookie,2,{env}),
         _track:await getTrack(deviceId)
       };
     }
@@ -523,6 +525,22 @@ async function updateWarmupSessions(env, engineRunning, status) {
     for(const session of result.results||[]) await sendWarmupNotification(env,session,"finished","Прогрев завершён",engineRunning?"StarLine подтвердил завершение режима автозапуска. Двигатель работает.":"StarLine подтвердил, что двигатель остановлен.");
   }
 }
+// The cron wakes every minute, but idle cars need only hourly telemetry. Keep
+// minute-by-minute lightweight confirmation only for a recent requested/running session.
+export async function scheduledPollMode(env,now=Date.now()) {
+  if(new Date(now).getUTCMinutes()===0)return "full";
+  if(!env.DB)return "skip";
+  try{
+    const rows=await readWarmupSessions(env);
+    const active=rows.some(x=>{
+      const requested=Date.parse(x.requestedAt||""),started=Date.parse(x.startedAt||"");
+      return x.status==="requested"&&Number.isFinite(requested)&&now-requested>=0&&now-requested<120000
+        || x.status==="running"&&Number.isFinite(started)&&now-started>=0&&now-started<(Math.min(60,Math.max(1,Number(x.plannedMinutes)||15))+5)*60000;
+    });
+    if(active)return "fast";
+  }catch{}
+  return "skip";
+}
 async function readWarmupSessions(env) {
   const result=await env.DB.prepare("SELECT id,status,requested_at AS requestedAt,started_at AS startedAt,stopped_at AS stoppedAt,planned_minutes AS plannedMinutes,engine_temperature_start AS engineTemperatureStart,engine_temperature_end AS engineTemperatureEnd,battery_voltage_start AS batteryVoltageStart,battery_voltage_end AS batteryVoltageEnd FROM warmup_sessions ORDER BY requested_at DESC LIMIT 100").all();
   return result.results||[];
@@ -617,6 +635,7 @@ async function sendCommand(env, action, changes=null) {
     const infoResponse=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
     let info=null;
     try { info=await infoResponse.json(); } catch {}
+    if(infoResponse.status===429||Number(String(info?.code??"").replace(/[^0-9]/g,""))===429)throw Object.assign(new Error("command_device_list"),{stage:"command_device_list",providerCode:429,providerMessage:"StarLine request limit reached"});
     let deviceId=null, selectedDevice=null;
     if(infoResponse.ok&&Number(String(info?.code??"").replace(",",""))===200) {
       const candidates=[...(Array.isArray(info.devices)?info.devices:[]),...(Array.isArray(info.shared_devices)?info.shared_devices:[])];
@@ -645,6 +664,9 @@ async function sendCommand(env, action, changes=null) {
     if(action==="comfort_read")return await comfortRequest(deviceId,headers);
     if(!reportedOnline) throw Object.assign(new Error("device_offline"),{stage:"device_offline",providerMessage:"StarLine reports the vehicle offline"});
     if(action==="comfort_write"){stage="comfort_write";return await comfortRequest(deviceId,headers,changes)}
+    // Engine commands are fixed, documented API operations. The button library is optional
+    // and may be separately throttled; do not make explicit start/stop depend on it.
+    if(!["start","stop"].includes(action)) {
     stage="command_capabilities";
     const library={controls:await readControlLibrary(env,deviceId,cookie)};
     if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)&&["arm","disarm"].includes(action)&&Object.prototype.hasOwnProperty.call(library.controls,"arm")) {
@@ -652,6 +674,7 @@ async function sendCommand(env, action, changes=null) {
     }
     if(!Object.prototype.hasOwnProperty.call(library.controls,command.capability)) {
       throw Object.assign(new Error("command_unsupported"),{stage:"command_unsupported",providerMessage:"This StarLine device does not advertise this command"});
+    }
     }
     stage="command_send";
     const response=await fetchWithTimeout(`${STARLINE_API}/json/v2/device/${encodeURIComponent(deviceId)}/async`,{
@@ -829,7 +852,7 @@ export default {
         // Refresh the journal from StarLine without reading telemetry, tracks, or vehicle controls.
         const status=await getStatus(env,0,null,true);
         const context=status._eventContext;
-        const fresh=await readStarlineEvents(context?.deviceId,context?.cookie,2,{strict:true});
+        const fresh=await readStarlineEvents(context?.deviceId,context?.cookie,2,{strict:true,env});
         if(env.DB)await storeStarlineEvents(env,fresh);
       } catch(error) {
         refreshError={stage:error?.stage||"events_refresh"};
@@ -839,9 +862,9 @@ export default {
       }
       try {
         let events=await readStoredEvents(env,url.searchParams.get("days"));
-        const unresolved=[...new Set(events.filter(event=>String(event.description||"").startsWith("Событие StarLine №")).map(event=>Number(event.eventId)).filter(Number.isFinite))].slice(0,80);
-        for(let i=0;i<unresolved.length;i+=10) {
-          const batch=await Promise.all(unresolved.slice(i,i+10).map(async id=>[id,await readEventDescription(id)]));
+        const unresolved=[...new Set(events.filter(event=>String(event.description||"").startsWith("Событие StarLine №")).map(event=>Number(event.eventId)).filter(Number.isFinite))].slice(0,10);
+        for(let i=0;!refreshError&&i<unresolved.length;i+=10) {
+          const batch=await Promise.all(unresolved.slice(i,i+10).map(async id=>[id,await readEventDescription(id,env)]));
           for(const [id,meta] of batch)if(meta)await env.DB.prepare("UPDATE starline_events SET description=?,group_id=COALESCE(group_id,?) WHERE event_id=? AND description LIKE 'Событие StarLine №%'").bind(meta.description,meta.groupId,id).run();
         }
         if(unresolved.length)events=await readStoredEvents(env,url.searchParams.get("days"));
@@ -904,12 +927,16 @@ export default {
       const required=["STARLINE_APP_ID","STARLINE_APP_SECRET","STARLINE_LOGIN","STARLINE_PASSWORD"];
       const missing=required.filter(name=>!env[name]);
       if(missing.length) throw new Error("Missing required StarLine Worker secrets");
-      const status=await getStatus(env,0);
+      const mode=await scheduledPollMode(env,controller?.scheduledTime??Date.now());
+      if(mode==="skip")return;
+      const status=await getStatus(env,0,null,mode==="fast");
       try{await updateWarmupSessions(env,status.engineRunning,status)}catch(error){console.error("Scheduled warmup sync failed",error?.message||"unknown")}
-      await storeTelemetryReading(env,status);
-      await storeMileageSnapshot(env,status);
-      await storeStarlineEvents(env,status._events);
-      await sendServiceReminders(env,status);
+      if(mode==="full"){
+        await storeTelemetryReading(env,status);
+        await storeMileageSnapshot(env,status);
+        await storeStarlineEvents(env,status._events);
+        await sendServiceReminders(env,status);
+      }
     })());
   }
 };
