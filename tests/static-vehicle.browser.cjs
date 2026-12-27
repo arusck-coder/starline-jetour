@@ -20,7 +20,7 @@ async function liveChecks(browserType,deviceName){
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
   const origin='http://127.0.0.1:'+server.address().port;
-  let armed=false, engineRunning=false, warmupStarted=0, commandCount=0, failCommand=false, climateWrites=0;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
+  let armed=false, engineRunning=false, warmupStarted=0, commandCount=0, failCommand=false, climateWrites=0,cabinTemperature=-2,engineTemperature=-7;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
   await context.addInitScript(()=>localStorage.setItem('jetour-connect-api-key-v1','mock-test-only'));
   await context.route('**/*',async r=>{
     const url=new URL(r.request().url());
@@ -43,7 +43,7 @@ async function liveChecks(browserType,deviceName){
       if(failCommand)return r.fulfill({status:502,json:{error:'StarLine command failed',stage:'command_send',providerCode:504},headers:{'Access-Control-Allow-Origin':origin}});
       return r.fulfill({json:{accepted:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
-    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning,remoteStart:engineRunning&&!warmupStarted,alarm:false,doors:[false,false,false,false],hood:false,trunk:false,mileage:43210,obdTimestamp:Math.floor(Date.now()/1000)},headers:{'Access-Control-Allow-Origin':origin}});
+    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning,remoteStart:engineRunning&&!warmupStarted,cabinTemperature,engineTemperature,alarm:false,doors:[false,false,false,false],hood:false,trunk:false,mileage:43210,obdTimestamp:Math.floor(Date.now()/1000)},headers:{'Access-Control-Allow-Origin':origin}});
     return r.fulfill({json:{events:[],readings:[],sessions:[]},headers:{'Access-Control-Allow-Origin':origin}});
   });
   const page=await context.newPage();page.on('dialog',d=>d.accept());
@@ -116,6 +116,8 @@ async function liveChecks(browserType,deviceName){
   await page.waitForFunction(()=>/^14:[3-5][0-9]$/.test(document.querySelector('#engine-countdown')?.textContent||''),{},{timeout:20000});
   const beforeReload=Number((await page.locator('#engine-countdown').innerText()).split(':').reduce((a,v)=>a*60+Number(v),0));
   await page.reload();await page.waitForFunction(()=>/^\d{2}:\d{2}$/.test(document.querySelector('#engine-countdown')?.textContent||''));
+  cabinTemperature=4;engineTemperature=19;
+  await page.waitForFunction(()=>{const t=document.querySelector('.lg-stats')?.textContent||'';return t.includes('4 °C')&&t.includes('19 °C')},{},{timeout:35000});
   const afterReload=(await page.locator('#engine-countdown').innerText()).split(':').reduce((a,v)=>a*60+Number(v),0);assert.ok(afterReload>0&&afterReload<=beforeReload,'countdown survives reload');
   assert.equal(await page.locator('.engine-timer-card').evaluate(e=>{const r=e.getBoundingClientRect(),stats=document.querySelector('.lg-stats').getBoundingClientRect();return r.top<stats.top}),true);
   await page.locator('.lg-action[data-open="Телеметрия"]').click();
@@ -273,7 +275,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v61-warmup-confirm');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v62-warmup-telemetry');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,10);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
