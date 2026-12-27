@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v62-warmup-telemetry';
+const CACHE = 'jetour-connect-shell-v63-startup-layout';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',

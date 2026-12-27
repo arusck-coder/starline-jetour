@@ -20,7 +20,7 @@ async function liveChecks(browserType,deviceName){
  try {
   const context=await browser.newContext({...devices[deviceName],serviceWorkers:'allow'});
   const origin='http://127.0.0.1:'+server.address().port;
-  let armed=false, engineRunning=false, warmupStarted=0, commandCount=0, failCommand=false, climateWrites=0,cabinTemperature=-2,engineTemperature=-7;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
+  let armed=false, engineRunning=false, warmupStarted=0, commandCount=0, failCommand=false, climateWrites=0,statusCalls=0,failBootStatus=true,cabinTemperature=-2,engineTemperature=-7;let options=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}];
   await context.addInitScript(()=>localStorage.setItem('jetour-connect-api-key-v1','mock-test-only'));
   await context.route('**/*',async r=>{
     const url=new URL(r.request().url());
@@ -43,15 +43,21 @@ async function liveChecks(browserType,deviceName){
       if(failCommand)return r.fulfill({status:502,json:{error:'StarLine command failed',stage:'command_send',providerCode:504},headers:{'Access-Control-Allow-Origin':origin}});
       return r.fulfill({json:{accepted:true},headers:{'Access-Control-Allow-Origin':origin}});
     }
-    if(url.pathname==='/api/status')return r.fulfill({json:{online:true,armed,engineRunning,remoteStart:engineRunning&&!warmupStarted,cabinTemperature,engineTemperature,alarm:false,doors:[false,false,false,false],hood:false,trunk:false,mileage:43210,obdTimestamp:Math.floor(Date.now()/1000)},headers:{'Access-Control-Allow-Origin':origin}});
+    if(url.pathname==='/api/status'){statusCalls++;if(failBootStatus){failBootStatus=false;return r.fulfill({status:503,json:{error:'temporary offline'},headers:{'Access-Control-Allow-Origin':origin}})}return r.fulfill({json:{online:true,armed,engineRunning,remoteStart:engineRunning&&!warmupStarted,cabinTemperature,engineTemperature,alarm:false,doors:[false,false,false,false],hood:false,trunk:false,mileage:43210,obdTimestamp:Math.floor(Date.now()/1000)},headers:{'Access-Control-Allow-Origin':origin}})}
     return r.fulfill({json:{events:[],readings:[],sessions:[]},headers:{'Access-Control-Allow-Origin':origin}});
   });
   const page=await context.newPage();page.on('dialog',d=>d.accept());
   await page.goto(origin+'/starline-jetour/');
-  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await page.goto(origin+'/starline-jetour/');
+  await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await page.waitForFunction(()=>!!navigator.serviceWorker.controller);failBootStatus=true;const bootCalls=statusCalls;await page.goto(origin+'/starline-jetour/');
   const stage=page.locator('.static-vehicle');
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.demo==='false');
   await page.waitForFunction(()=>document.querySelector('.static-vehicle')?.dataset.fresh==='true');
+  assert.ok(statusCalls>=bootCalls+2,'automatic connection recovery without settings');
+  // Simulate an iPhone resuming with stale visualViewport metrics and an old saved vehicle state.
+  await page.evaluate(()=>{const actual=innerHeight;Object.defineProperty(visualViewport,'height',{configurable:true,get:()=>actual-80});window.dispatchEvent(new Event('pageshow'));});
+  await page.waitForTimeout(300);
+  assert.ok(await page.evaluate(()=>Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-height'))-innerHeight)<=2));
+  await page.evaluate(()=>{delete visualViewport.height});
   await page.locator('.home-event.critical').waitFor();
   for(const [width,height] of [[320,568],[375,667],[390,844],[430,932]]){
     await page.setViewportSize({width,height});
@@ -275,7 +281,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v62-warmup-telemetry');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v63-startup-layout');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,10);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
