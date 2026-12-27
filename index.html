@@ -10,7 +10,19 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./assets/app-icon.png">
   <title>Jetour Connect — StarLine</title>
-  <script>(function(){const root=document.documentElement;function sync(){const height=Math.round(window.visualViewport?.height||window.innerHeight||root.clientHeight);if(height>0)root.style.setProperty("--app-height",height+"px")}sync();window.addEventListener("resize",sync,{passive:true});window.addEventListener("orientationchange",()=>setTimeout(sync,80),{passive:true});window.addEventListener("pageshow",sync);window.addEventListener("load",sync,{once:true});window.visualViewport?.addEventListener("resize",sync,{passive:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()})})();</script>
+  <script>(function(){
+    const root=document.documentElement;let settle=[];
+    function sync(){
+      const vv=window.visualViewport;
+      // iOS can briefly report a smaller visual viewport on launch/resume.
+      // The fixed dashboard uses the larger layout viewport at normal zoom.
+      const height=Math.round(Math.max(window.innerHeight||0,root.clientHeight||0,vv?.scale===1?(vv.height||0):0));
+      if(height>0&&root.style.getPropertyValue("--app-height")!==height+"px")root.style.setProperty("--app-height",height+"px");
+    }
+    function stabilize(){sync();requestAnimationFrame(sync);settle.forEach(clearTimeout);settle=[80,250,600,1200].map(ms=>setTimeout(sync,ms))}
+    window.syncJetourViewport=stabilize;
+    sync();window.addEventListener("resize",sync,{passive:true});window.addEventListener("orientationchange",stabilize,{passive:true});window.addEventListener("pageshow",stabilize);window.addEventListener("focus",stabilize);window.addEventListener("load",stabilize,{once:true});window.visualViewport?.addEventListener("resize",sync,{passive:true});document.addEventListener("visibilitychange",()=>{if(!document.hidden)stabilize()});
+  })();</script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <style>
     :root{color-scheme:dark;--bg:#071016;--panel:#0d1820;--panel2:#111f28;--line:#22343e;--muted:#91a4af;--text:#f2f7f8;--green:#00e88a;--cyan:#19cbe0;--amber:#ffbd45;--red:#ff6677}
@@ -1208,7 +1220,7 @@
   let apiKey=localStorage.getItem(apiKeyStore)||'';
   let liveVehicle=null;
   try{liveVehicle=JSON.parse(localStorage.getItem(liveStoreKey)||'null')}catch{liveVehicle=null}
-  let connectionMessage=apiKey?'Ключ сохранён только в этом браузере. Нажмите проверку.':'Ключ будет храниться только в этом браузере.';
+  let connectionMessage=apiKey?'Подключаемся к StarLine автоматически…':'Ключ будет храниться только в этом браузере.';
   let apiConnected=false;
   const defaultSettings={enabled:false,threshold:-18,duration:15};
   let settings={...defaultSettings,...JSON.parse(localStorage.getItem(storeKey)||'{}')};
@@ -1454,7 +1466,7 @@
   }
   function refreshHomeData(){
     if(document.visibilityState!=='visible')return;
-    if(current==='Обзор'&&apiKey&&!eventsLoading&&Date.now()-lastEventsAttempt>=15*60*1000)void loadStarlineEvents();
+    if(current==='Обзор'&&apiKey&&apiConnected&&!eventsLoading&&Date.now()-lastEventsAttempt>=15*60*1000)void loadStarlineEvents();
     if(current==='Обзор'||current==='Телеметрия')void loadOutsideWeather();
   }
   function toast(text){let n=document.querySelector('.notice');if(!n){n=document.createElement('div');n.className='notice';document.body.append(n)}n.textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.remove(),2600)}
@@ -1480,12 +1492,12 @@
   }
   const STATUS_REFRESH_MS=30*60*1000;
   let lastHistorySync=0;
-  let lastStatusAt=0,statusRequest=null,starlineBackoffUntil=0;
+  let lastStatusAt=0,lastFullStatusAt=Number(localStorage.getItem('jetour-last-full-status-at')||0)||0,statusRequest=null,starlineBackoffUntil=0,statusFailureCount=0,statusRetryAt=0,statusKeyRejected=false,lastResumeAt=0;
   async function checkApi(silent=false,fast=false){
-    if(silent&&Date.now()<starlineBackoffUntil)return false;
+    if(silent&&(Date.now()<starlineBackoffUntil||statusKeyRejected))return false;
     if(statusRequest)return statusRequest;
     const field=document.querySelector('#api-key'),button=document.querySelector('#check-api')||document.querySelector('#refresh-status');
-    const entered=(field?.value||apiKey).trim();
+    const entered=(silent?apiKey:(field?.value||apiKey)).trim();
     if(!entered){connectionMessage='Введите APP_ACCESS_KEY из Cloudflare.';render();return false}
     if([...entered].some(char=>char.charCodeAt(0)<=32||char.charCodeAt(0)>126)){connectionMessage='В ключе есть недопустимый символ или перенос строки. Очистите поле и вставьте только ключ, без кавычек.';render();return false}
     if(button){button.disabled=true;if(button.id==='refresh-status')button.setAttribute('aria-busy','true');else button.textContent=silent?'Обновляю…':'Проверяю…'}
@@ -1493,12 +1505,13 @@
     statusRequest=(async()=>{
       try{
         const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(-new Date().getTimezoneOffset()));if(fast)statusUrl.searchParams.set('confirm','1');
-        const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),45000);let response,data;
+        const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),fast?20000:45000);let response,data;
         try{response=await fetch(statusUrl.toString(),{headers:{Authorization:'Bearer '+entered},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}
         catch(error){if(controller.signal.aborted)throw new Error('Запрос к StarLine не завершился за 45 секунд. Проверьте подключение телефона к интернету.');throw error}
         finally{clearTimeout(timeout)}
         if(!response.ok){
           if(Number(data.providerCode??response.status)===429)starlineBackoffUntil=Date.now()+15*60000;
+          statusKeyRejected=response.status===401;
           const safeMessages={app_code:'StarLine не подтвердил App ID/Secret. Проверьте STARLINE_APP_ID и STARLINE_APP_SECRET.',app_token:'StarLine не выдал токен приложения. Проверьте доступ приложения к API.',user_login:'StarLine не принял логин или пароль StarLine Online. Проверьте STARLINE_LOGIN и STARLINE_PASSWORD.',api_auth:'Не удалось создать сессию чтения StarLine. Проверьте доступ приложения к API.',api_session:'StarLine не выдал сессию пользователя.',user_id_rejected:'StarLine API отклонил идентификатор пользователя. Проверьте, что STARLINE_LOGIN и STARLINE_PASSWORD принадлежат аккаунту StarLine Online, где зарегистрирован автомобиль.',no_devices:'StarLine не вернул автомобили этому аккаунту. Проверьте, что автомобиль есть в StarLine Online под этим логином или доступ к нему расшарен.',user_info_api:'StarLine сообщил об ошибке при чтении списка устройств.',user_info_format:'StarLine вернул неизвестный формат списка устройств.'};
           const diagnosticStages={user_info_api:'списка устройств',user_devices_fallback:'резервного списка устройств',device_data_fallback:'данных автомобиля'};
           const providerIssue=data.providerMessage?'Ответ StarLine на этапе '+String(data.stage||'запрос')+' (код '+String(data.providerCode??'—').slice(0,20)+'): '+String(data.providerMessage).slice(0,120):null;
@@ -1509,16 +1522,16 @@
         if(entered!==apiKey){latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;liveBaseline=null;resetWarmupState()}
         handleConfirmedVehicle(data);
         liveVehicle=fast?{...liveVehicle,...data}:data;
-        if(!fast)saveBatteryReading(liveVehicle);
+        if(!fast){lastFullStatusAt=Date.now();localStorage.setItem('jetour-last-full-status-at',String(lastFullStatusAt));saveBatteryReading(liveVehicle)}
         if(!fast&&Date.now()-lastHistorySync>=15*60*1000){lastHistorySync=Date.now();void syncBatteryHistory()}
         localStorage.setItem(liveStoreKey,JSON.stringify(liveVehicle));
         apiKey=entered;
         localStorage.setItem(apiKeyStore,apiKey);
-        apiConnected=true;
+        apiConnected=true;statusFailureCount=0;statusRetryAt=0;statusKeyRejected=false;starlineBackoffUntil=0;
         connectionMessage='Данные StarLine обновлены автоматически.';
         return true
       }catch(error){
-        apiConnected=false;
+        apiConnected=false;statusFailureCount++;statusRetryAt=Math.max(starlineBackoffUntil,Date.now()+Math.min(120000,5000*2**Math.min(5,statusFailureCount-1)));
         connectionMessage=error.message==='Failed to fetch'?'Не удалось связаться с Worker. Проверьте адрес и доступность Worker.':'Не удалось обновить данные: '+error.message;
         if(!silent)toast(connectionMessage);
         return false
@@ -1534,17 +1547,23 @@
     return statusRequest
   }
   function refreshRunning(){
-    if(apiKey&&['Обзор','Телеметрия'].includes(current)&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest)void checkApi(true,true);
+    if(apiKey&&['Обзор','Телеметрия'].includes(current)&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest&&Date.now()>=statusRetryAt)void checkApi(true,true);
   }
   setInterval(refreshRunning,30000);
-  function refreshStatusIfNeeded(){
-    if(liveVehicle?.engineRunning===true&&['Обзор','Телеметрия'].includes(current)){refreshRunning();return}
-    if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=15*60*1000)checkApi(true)
+  function refreshStatusIfNeeded(force=false){
+    if(!apiKey||document.visibilityState!=='visible'||navigator.onLine===false||statusRequest||statusKeyRejected||Date.now()<starlineBackoffUntil)return;
+    const now=Date.now();
+    if(force){if(now-lastResumeAt<5000||now-lastStatusAt<5000)return;lastResumeAt=now;void checkApi(true,!!liveVehicle);return}
+    if(!apiConnected&&now>=statusRetryAt){void checkApi(true,!!liveVehicle);return}
+    if(apiConnected&&now-lastStatusAt>=30000&&liveVehicle?.engineRunning!==true&&now-lastFullStatusAt>=STATUS_REFRESH_MS)void checkApi(true);
   }
-  document.addEventListener('visibilitychange',refreshStatusIfNeeded);
-  document.addEventListener('visibilitychange',refreshHomeData);
+  function resumeVehicle(){if(document.visibilityState==='visible'){window.syncJetourViewport?.();refreshStatusIfNeeded(true);refreshHomeData()}}
+  document.addEventListener('visibilitychange',resumeVehicle);
+  window.addEventListener('pageshow',resumeVehicle);
+  window.addEventListener('focus',resumeVehicle);
+  window.addEventListener('online',()=>{statusRetryAt=0;refreshStatusIfNeeded()});
+  setInterval(()=>refreshStatusIfNeeded(),5000);
   setInterval(refreshHomeData,60*1000);
-  setInterval(()=>{if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=STATUS_REFRESH_MS)checkApi(true)},STATUS_REFRESH_MS);
 
   const mobilePages=['Обзор','Команды','Карта','События','Настройки'].map(n=>[n,'',n==='Обзор'?'Авто':n]);
   function buttons(){
@@ -1556,7 +1575,7 @@
     mobile.innerHTML=mobilePages.map(([name,icon,label])=>`<button type="button" data-page="${name}" class="${name===activeMobilePage?'active':''}" aria-current="${name===activeMobilePage?'page':'false'}"><span>${navIcons[name]}</span><b>${label}</b></button>`).join('');
   }
   function titleFor(name){return name==='Комфорт'?'Блок комфорта':name==='Обзор'?'Мой автомобиль':name==='Телеметрия'?'Состояние':name==='Статистика'?'Статистика':name.startsWith('График:')?hourly[name.slice(7)].title:name}
-  function showPage(name,remember){document.documentElement.classList.toggle('dashboard-open',name==='Обзор');const previous=current;if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();if(name==='Комфорт'&&previous!==name)void loadClimate(!climateChanges().length);window.scrollTo({top:0,behavior:'smooth'})}
+  function showPage(name,remember){document.documentElement.classList.toggle('dashboard-open',name==='Обзор');const previous=current;if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();if(name==='Обзор'){window.syncJetourViewport?.();refreshStatusIfNeeded(true)}if(name==='Комфорт'&&previous!==name)void loadClimate(!climateChanges().length);window.scrollTo({top:0,behavior:'smooth'})}
   function setPage(name){showPage(name,true)}
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
@@ -2147,7 +2166,7 @@
  const updatedHome=document.createElement('template');updatedHome.innerHTML=overview();
  const updatedVehicle=updatedHome.content.querySelector('.vehicle-render');
  if(vehicleFrame&&updatedVehicle)updatedVehicle.replaceWith(vehicleFrame);
- content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoading&&Date.now()-warmupLastAttempt>=30000)loadWarmups();if(apiConnected&&climateAttemptedKey!==apiKey&&!climateBusy)void loadClimate();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded&&Date.now()-warmupLastAttempt>=30000)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
+ content.replaceChildren(updatedHome.content);void loadOutsideWeather();if(apiKey&&apiConnected&&!eventsLoaded&&!eventsLoading)loadStarlineEvents();if(apiConnected&&liveVehicle?.engineRunning===true&&!warmupsLoading&&Date.now()-warmupLastAttempt>=30000)loadWarmups();if(apiConnected&&climateAttemptedKey!==apiKey&&!climateBusy)void loadClimate();updateEngineCountdown()}else if(current==='Команды'){content.innerHTML=commandMenu()}else if(current==='Гараж'){content.innerHTML=garage()}else if(current==='Прогревы'){content.innerHTML=warmups();if(apiConnected&&!warmupsLoading&&!warmupsLoaded&&Date.now()-warmupLastAttempt>=30000)loadWarmups();}else if(current==='Сценарии')content.innerHTML=scenarios();else if(current==='Телеметрия'){content.innerHTML=statePage();}else if(current==='Статистика')content.innerHTML=telemetry();else if(current.startsWith('График:'))content.innerHTML=chart(current.split(':')[1]);else if(current==='Ещё')content.innerHTML=more();else if(current==='Настройки')content.innerHTML=settingsHub();else if(current==='Подключение')content.innerHTML=connectionSettings();else if(current==='Карта'){content.innerHTML=mapPage();if(apiKey){loadStarlineTrack();loadMileageHistory();}}else if(current==='Комфорт'){content.innerHTML=comfortPage();}else if(current==='События'){content.innerHTML=eventsPage();if(!eventsLoaded&&!eventsLoading)loadStarlineEvents();}else content.innerHTML=`<div class="screen-grid"><section class="screen-card"><h2>Автомобиль</h2><div class="item"><span>Модель</span><b>Jetour X70 Plus</b></div><div class="item"><span>Охранный комплекс</span><b>StarLine S96 v2</b></div><div class="item"><span>Подключение</span><span class="tag">Доступ ожидается</span></div></section><section class="screen-card"><h2>О приложении</h2><p>Jetour Connect · демонстрационный интерфейс</p><span class="tag">Реальные команды отключены</span></section></div>`}
   document.addEventListener('click',e=>{
     const preset=e.target.closest('[data-preset]');if(preset){climatePreset=preset.dataset.preset;setPage('Комфорт');return}
     const action=e.target.closest('[data-comfort-action]');
@@ -2178,9 +2197,9 @@
     return;
   }
   if(e.target.id==='refresh-warmups'){warmupsLoaded=false;warmupLastAttempt=0;checkApi().then(()=>loadWarmups());return}
-  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){resetWarmupState();apiKey='';apiConnected=false;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
-  buttons();render();
-  if(apiKey)checkApi(true);
+  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){resetWarmupState();apiKey='';apiConnected=false;statusKeyRejected=false;statusFailureCount=0;statusRetryAt=0;starlineBackoffUntil=0;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
+  buttons();render();window.syncJetourViewport?.();
+  if(apiKey)refreshStatusIfNeeded(true);
 })();
 </script>
 <script>if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;window.location.reload()}});window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update()).catch(()=>{}))}</script>
