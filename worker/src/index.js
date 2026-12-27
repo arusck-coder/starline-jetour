@@ -38,7 +38,7 @@ async function slResponse(response, stage) {
   }
   if(!response.ok || Number(body?.state)!==1) {
     const providerMessage=String(body?.message||body?.error||body?.desc||body?.codestring||"StarLine rejected request").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
-    throw Object.assign(new Error(stage),{stage,providerCode:body?.code??body?.state??response.status,providerMessage});
+    throw Object.assign(new Error(stage),{stage,providerCode:response.status===429?429:body?.code??body?.state??response.status,providerMessage});
   }
   return body.desc;
 }
@@ -190,7 +190,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
     const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
     stage="api_auth";
     const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
-    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage});
+    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status});
     let authData;
     try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
     stage="api_session";
@@ -289,7 +289,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie}};
+      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(device.ctemp),engineTemperature:numeric(device.etemp),lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie}};
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
@@ -357,7 +357,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=data.device_id??basicDevice.device_id;
-      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie}};
+      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(common.ctemp),engineTemperature:numeric(common.etemp),lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie}};
       const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
       const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
@@ -881,7 +881,7 @@ export default {
       try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(env.DB) { try { await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Warmup sync failed",error?.message||"unknown error"); } if(!fast)try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
-        const diagnostic=(stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+        const diagnostic=(Number(error?.providerCode)===429||stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
         return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
       }
     }
