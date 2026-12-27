@@ -31,6 +31,11 @@ const path=require('node:path');
     assert.equal(payload.online,true);
     assert.ok(calls.some(url=>url.endsWith('/user/test-user/user_info')));
     assert.ok(calls.some(url=>url.endsWith('/user/test-user/deviceList')));
+    const beforeFast=calls.length;
+    const fastResponse=await worker.fetch(new Request('https://worker.example/api/status?confirm=1',{headers:{origin:'https://arusck-coder.github.io',authorization:'Bearer test-key'}}),{ALLOWED_ORIGIN:'https://arusck-coder.github.io',APP_ACCESS_KEY:'test-key',STARLINE_APP_ID:'id',STARLINE_APP_SECRET:'secret',STARLINE_LOGIN:'login',STARLINE_PASSWORD:'password'});
+    const fast=await fastResponse.json();
+    assert.equal(fastResponse.status,200);assert.equal(fast.cabinTemperature,21);assert.equal(fast.engineTemperature,23);
+    assert.ok(!calls.slice(beforeFast).some(p=>/ctrls_library|getObdData|obd_params|events/.test(p)),'fast status skips extra telemetry endpoints');
     console.log('PASS: user_info HTTP 503 uses read-only deviceList fallback and returns vehicle status; no real StarLine calls or commands');
   }finally{global.fetch=originalFetch}
 })().catch(error=>{console.error(error);process.exitCode=1});

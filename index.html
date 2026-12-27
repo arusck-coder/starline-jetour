@@ -1534,11 +1534,11 @@
     return statusRequest
   }
   function refreshRunning(){
-    if(apiKey&&current==='Обзор'&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest)void checkApi(true,true);
+    if(apiKey&&['Обзор','Телеметрия'].includes(current)&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest)void checkApi(true,true);
   }
-  setInterval(refreshRunning,60000);
+  setInterval(refreshRunning,30000);
   function refreshStatusIfNeeded(){
-    if(liveVehicle?.engineRunning===true&&current==='Обзор'){refreshRunning();return}
+    if(liveVehicle?.engineRunning===true&&['Обзор','Телеметрия'].includes(current)){refreshRunning();return}
     if(apiKey&&document.visibilityState==='visible'&&Date.now()-lastStatusAt>=15*60*1000)checkApi(true)
   }
   document.addEventListener('visibilitychange',refreshStatusIfNeeded);
