@@ -369,3 +369,43 @@ body .lg-home .static-vehicle[data-view="front-quarter"] .vehicle-render{--studi
 
 /* Anchor both fixed elements to the same measured iPhone viewport, not a stale layout bottom. */
 @media(max-width:650px){html.dashboard-open body #mobile-nav.bottom-nav{top:calc(var(--app-height,100dvh) - 66px - max(12px,env(safe-area-inset-bottom,0px)))!important;bottom:auto!important}}
+
+.home-event-text .sync-time{font-size:11px;line-height:1.15;color:#b1bfcc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync-time[data-stale=true]{color:#ffcb83}
+.sync-time:empty,.home-event-meta:has(time:empty){display:none}
+body .lg-home .drive-readout.engine-timer-card{
+  min-width:0;margin:0!important;padding:2px 9px!important;gap:1px;
+  grid-template-columns:minmax(0,1fr);justify-content:start;align-content:center;
+  border-radius:15px;min-height:76px;
+}
+body .lg-home .drive-readout.engine-timer-card #engine-countdown{font:400 clamp(18px,46cqh,42px)/1 system-ui;font-variant-numeric:tabular-nums}
+body .lg-home .drive-readout.engine-timer-card small:first-child{font-size:clamp(11px,16cqh,14px)!important;line-height:1.1}
+body .lg-home .drive-readout.engine-timer-card #engine-countdown-label{font-size:11px!important;line-height:1.1}
+@media(max-width:650px){
+  html.dashboard-open body .lg-home .drive-readout.engine-timer-card{container-type:size;min-height:0}
+  html:not(.dashboard-open) body main.main{
+    height:calc(var(--app-height,100dvh) - 74px - max(12px,env(safe-area-inset-bottom,0px)))!important;
+    min-height:0!important;overflow-y:auto!important;padding-bottom:12px!important;
+    scroll-padding-block:74px 12px;
+  }
+  html:not(.dashboard-open) body{overflow:hidden}
+  html.dashboard-open body .lg-home .lg-action b{font-size:12px!important}
+}
+@media(orientation:landscape) and (max-height:500px) and (max-width:1024px){
+  html.dashboard-open :is(.app,main.main){min-height:0!important}
+  html.dashboard-open body .lg-home .drive-readout.engine-timer-card{container-type:size;min-height:0}
+  html.dashboard-open body main.main{padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))!important}
+  html.dashboard-open body .wordmark,html.dashboard-open body .footer{display:none!important}
+  html.dashboard-open body .top.home-live-header{height:58px!important;min-height:0!important;margin:0!important;padding:2px!important}
+  html.dashboard-open body .lg-home{display:grid!important;max-width:none!important;width:100%!important;grid-template-columns:42% minmax(0,1fr);gap:8px;align-items:center;margin:0!important;padding:0!important}
+  html.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]),html.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) :is(.static-vehicle,.vehicle-visual){display:contents!important}
+  html.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .vehicle-render{grid-area:1/1/3/2;width:min(100%,290px)!important;justify-self:center;max-width:290px;margin:0!important}
+  html.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .lg-actions{grid-area:1/2;grid-template-rows:70px 54px;gap:4px;padding:0}
+  html.dashboard-open body .lg-home .jetour-drive-card:not([data-view=top]) .lg-action{min-height:0;gap:2px;padding:0}
+  html.dashboard-open body .lg-home .lg-stats{grid-area:2/2;height:72px!important;margin:0!important;padding:4px!important;min-height:0!important}
+  html.dashboard-open body .lg-home .lg-comfort-card{grid-area:3/1/4/3;min-height:44px;margin:0!important}
+  body #mobile-nav.bottom-nav{position:static!important;display:grid!important;grid-template-columns:repeat(5,1fr);margin:4px auto;padding:0 10px env(safe-area-inset-bottom,0px)!important;width:100%!important;height:auto!important;max-width:620px}
+  body #mobile-nav.bottom-nav button{background:transparent;color:#ddd;border:0;min-height:44px}
+  body #mobile-nav.bottom-nav button.active{background:#ffffff20;border-radius:20px}
+  body #mobile-nav.bottom-nav button span{display:none}
+}
