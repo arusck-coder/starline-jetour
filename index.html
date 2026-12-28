@@ -14,8 +14,8 @@
     const root=document.documentElement;let settle=[];
     function sync(){
       const vv=window.visualViewport;
-      // Follow the visible area as Safari shows or hides its toolbars. Ignore pinch zoom.
-      const height=Math.round(vv?.scale===1 && vv.height>0 ? vv.height : window.innerHeight||root.clientHeight);
+      // On resume visualViewport can be stale even at normal zoom. Prefer the window.
+      const height=Math.round(window.innerHeight||root.clientHeight||vv?.height||0);
       if(height>0&&root.style.getPropertyValue("--app-height")!==height+"px")root.style.setProperty("--app-height",height+"px");
     }
     function stabilize(){sync();requestAnimationFrame(sync);settle.forEach(clearTimeout);settle=[80,250,600,1200].map(ms=>setTimeout(sync,ms))}
@@ -1216,6 +1216,8 @@
   const apiKeyStore='jetour-connect-api-key-v1';
   const liveStoreKey='jetour-connect-live-v1';
   const workerUrl='https://jetour1.arusck.workers.dev';
+  const successKey='jetour-last-status-success';
+  let lastSuccess=Number(localStorage.getItem(successKey))||0;
   let apiKey=localStorage.getItem(apiKeyStore)||'';
   let liveVehicle=null;
   try{liveVehicle=JSON.parse(localStorage.getItem(liveStoreKey)||'null')}catch{liveVehicle=null}
@@ -1441,8 +1443,6 @@
     const rows=items.map(({event,description,kind})=>'<article class="events-entry '+kind+'" data-event-kind="'+kind+'"><div class="events-entry-marker">'+eventIcon(kind,description)+'</div><div class="events-entry-body"><div class="events-entry-meta"><span>'+labels[kind]+'</span><time>'+escapeHtml(stamp(event))+'</time></div><p>'+escapeHtml(description)+'</p></div></article>').join('');
     return '<div class="events-screen"><section class="events-hero"><div class="events-hero-top"><div><h2>История автомобиля</h2><p>StarLine и команды приложения · 30 дней</p></div><button type="button" class="events-refresh" id="refresh-events" aria-label="Обновить журнал" '+(eventsLoading?'disabled':'')+'>'+eventIcon('refresh')+'</button></div><div class="events-summary"><div><strong>'+(eventsLoaded?items.length:'—')+'</strong><span>Всего событий</span></div><div class="'+(alarms?'has-alarms':'')+'"><strong>'+(eventsLoaded?alarms:'—')+'</strong><span>Тревоги и ошибки</span></div><div class="'+(warnings?'has-warnings':'')+'"><strong>'+(eventsLoaded?warnings:'—')+'</strong><span>Предупреждения</span></div></div></section><section class="events-log"><div class="events-log-head"><h3>Лента событий</h3></div>'+(eventsError?'<p class="events-load-error" role="status">'+escapeHtml(eventsError)+'</p>':'')+(!eventsLoaded||eventsLoading?'<div class="events-empty"><span class="events-loader"></span><b>Загружаем журнал</b><small>Получаем данные StarLine</small></div>':items.length?'<div class="events-timeline">'+rows+'</div>':'<div class="events-empty"><span class="events-empty-icon">'+eventIcon('history')+'</span><b>'+(eventsError?'Журнал недоступен':'Пока нет событий')+'</b><small>'+(eventsError?'Проверьте подключение StarLine и обновите журнал.':'Новые записи появятся после получения данных от StarLine.')+'</small></div>')+'<p class="events-footnote">События StarLine дополнены фактическими результатами команд приложения.</p></section></div>';
   }
-  const successKey='jetour-last-status-success';
-  let lastSuccess=Number(localStorage.getItem(successKey))||0;
   function statusCaption(){
     if(!apiKey)return '';
     const clock=ms=>formatTime(ms/1000);
