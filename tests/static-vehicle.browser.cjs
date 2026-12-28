@@ -112,7 +112,7 @@ async function liveChecks(browserType,deviceName){
   // External start with only an old pending session: no invented countdown.
   engineRunning=true;
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('#engine-countdown-label')?.textContent.includes('время запуска неизвестно'));
+  await page.waitForFunction(()=>document.querySelector('#engine-countdown-label')?.textContent.includes('Время запуска неизвестно'));
   assert.equal(await page.locator('#engine-countdown').innerText(),'—:—');
   engineRunning=false;
   await page.reload();
@@ -281,7 +281,7 @@ async function check(browserType,deviceName){
   await img.evaluate(i=>i.decode());
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   fs.mkdirSync(path.join(root,'test-results'),{recursive:true});await page.screenshot({path:path.join(root,'test-results',browserType.name()+'-mobile.png')});
-  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v63-startup-layout');return (await c.keys()).map(x=>x.url)});
+  const entries=await page.evaluate(async()=>{const c=await caches.open('jetour-connect-shell-v64-iphone-resume');return (await c.keys()).map(x=>x.url)});
   assert.equal(entries.filter(x=>x.includes('/assets/vehicle/')).length,10);
   // Chromium supports browser-context offline emulation. In headless WebKit the
   // same setting can abort a navigation before the active service worker runs.
