@@ -14,9 +14,8 @@
     const root=document.documentElement;let settle=[];
     function sync(){
       const vv=window.visualViewport;
-      // iOS can briefly report a smaller visual viewport on launch/resume.
-      // The fixed dashboard uses the larger layout viewport at normal zoom.
-      const height=Math.round(Math.max(window.innerHeight||0,root.clientHeight||0,vv?.scale===1?(vv.height||0):0));
+      // Follow the visible area as Safari shows or hides its toolbars. Ignore pinch zoom.
+      const height=Math.round(vv?.scale===1 && vv.height>0 ? vv.height : window.innerHeight||root.clientHeight);
       if(height>0&&root.style.getPropertyValue("--app-height")!==height+"px")root.style.setProperty("--app-height",height+"px");
     }
     function stabilize(){sync();requestAnimationFrame(sync);settle.forEach(clearTimeout);settle=[80,250,600,1200].map(ms=>setTimeout(sync,ms))}
@@ -1393,7 +1392,7 @@
       eventsError=data.refreshError?starlineEventsErrorMessage(data.refreshError):'';
       eventsLoaded=true;return !data.refreshError;
     }catch(error){if(requestKey===apiKey){eventsError=starlineEventsErrorMessage(error);eventsLoaded=true}return false}
-    finally{eventsLoading=false;if(current==='События')render();else if(current==='Обзор')renderHomeHeader()}
+    finally{eventsLoading=false;if(current==='События')render();else if(current==='Обзор'){renderHomeHeader();updateEngineCountdown()}}
   }
   function classifyVehicleEvent(description){
     const text=String(description||'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
@@ -1442,6 +1441,17 @@
     const rows=items.map(({event,description,kind})=>'<article class="events-entry '+kind+'" data-event-kind="'+kind+'"><div class="events-entry-marker">'+eventIcon(kind,description)+'</div><div class="events-entry-body"><div class="events-entry-meta"><span>'+labels[kind]+'</span><time>'+escapeHtml(stamp(event))+'</time></div><p>'+escapeHtml(description)+'</p></div></article>').join('');
     return '<div class="events-screen"><section class="events-hero"><div class="events-hero-top"><div><h2>История автомобиля</h2><p>StarLine и команды приложения · 30 дней</p></div><button type="button" class="events-refresh" id="refresh-events" aria-label="Обновить журнал" '+(eventsLoading?'disabled':'')+'>'+eventIcon('refresh')+'</button></div><div class="events-summary"><div><strong>'+(eventsLoaded?items.length:'—')+'</strong><span>Всего событий</span></div><div class="'+(alarms?'has-alarms':'')+'"><strong>'+(eventsLoaded?alarms:'—')+'</strong><span>Тревоги и ошибки</span></div><div class="'+(warnings?'has-warnings':'')+'"><strong>'+(eventsLoaded?warnings:'—')+'</strong><span>Предупреждения</span></div></div></section><section class="events-log"><div class="events-log-head"><h3>Лента событий</h3></div>'+(eventsError?'<p class="events-load-error" role="status">'+escapeHtml(eventsError)+'</p>':'')+(!eventsLoaded||eventsLoading?'<div class="events-empty"><span class="events-loader"></span><b>Загружаем журнал</b><small>Получаем данные StarLine</small></div>':items.length?'<div class="events-timeline">'+rows+'</div>':'<div class="events-empty"><span class="events-empty-icon">'+eventIcon('history')+'</span><b>'+(eventsError?'Журнал недоступен':'Пока нет событий')+'</b><small>'+(eventsError?'Проверьте подключение StarLine и обновите журнал.':'Новые записи появятся после получения данных от StarLine.')+'</small></div>')+'<p class="events-footnote">События StarLine дополнены фактическими результатами команд приложения.</p></section></div>';
   }
+  const successKey='jetour-last-status-success';
+  let lastSuccess=Number(localStorage.getItem(successKey))||0;
+  function statusCaption(){
+    if(!apiKey)return '';
+    const clock=ms=>formatTime(ms/1000);
+    const stamp=lastSuccess?((new Date(lastSuccess).toDateString()===new Date().toDateString()?'':new Date(lastSuccess).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' ')+clock(lastSuccess)):'';
+    if(Date.now()<starlineBackoffUntil)return (stamp?'Данные '+stamp+' · ':'')+'Пауза до '+clock(starlineBackoffUntil);
+    if(statusKeyRejected)return 'Проверьте ключ StarLine';
+    if(!apiConnected||!liveVehicle?.online)return stamp?'Сохранено в '+stamp:'Нет свежих данных';
+    return 'Обновлено в '+stamp;
+  }
   function renderHomeHeader(){
     const header=document.querySelector('.top'),slot=document.querySelector('.top-live');
     if(!header||!slot)return;
@@ -1461,8 +1471,9 @@
     const temperature=outsideWeather.temperature;
     const fresh=outsideWeather.updatedAt&&!outsideWeather.error&&Date.now()-Date.parse(outsideWeather.updatedAt)<45*60*1000;
     const weather=Number.isFinite(temperature)?(temperature>0?'+':'')+temperature.toFixed(1)+'°':'—°';
+    const caption=statusCaption();
     const weatherLabel=Number.isFinite(temperature)&&!fresh?'Барнаул · ранее':'Барнаул';
-    slot.innerHTML='<button type="button" class="home-event '+kind+'" data-open="'+(apiKey?'События':'Подключение')+'" aria-label="'+escapeHtml(label+': '+description+(time?' · '+time:''))+'"><span class="home-event-icon">'+eventIcon(kind,description)+'</span><span class="home-event-text"><span class="home-event-meta"><b>'+escapeHtml(label)+'</b><time>'+escapeHtml(time)+'</time></span><span class="home-event-description">'+escapeHtml(description)+'</span></span></button><div class="home-weather"><a class="home-weather-value" href="https://www.gismeteo.ru/weather-barnaul-4720/now/" target="_blank" rel="noopener noreferrer" aria-label="Барнаул: '+escapeHtml(weather)+'; открыть Gismeteo"><strong>'+escapeHtml(weather)+'</strong><span>'+escapeHtml(weatherLabel)+'</span></a><a class="home-weather-source" href="https://open-meteo.com/en/license" target="_blank" rel="noopener noreferrer" title="Источник Open-Meteo · CC BY 4.0, отображение до десятых">Open-Meteo</a></div>';
+    slot.innerHTML='<button type="button" class="home-event '+kind+'" data-open="'+(apiKey?'События':'Подключение')+'" aria-label="'+escapeHtml(label+': '+description+(time?' · '+time:'')+' '+caption)+'"><span class="home-event-icon">'+eventIcon(kind,description)+'</span><span class="home-event-text"><span class="home-event-meta"><b>'+escapeHtml(label)+'</b><time>'+escapeHtml(time)+'</time></span><span class="home-event-description">'+escapeHtml(description)+'</span><span class="sync-time" data-stale="'+(!apiConnected||!liveVehicle?.online)+'">'+escapeHtml(caption)+'</span></span></button><div class="home-weather"><a class="home-weather-value" href="https://www.gismeteo.ru/weather-barnaul-4720/now/" target="_blank" rel="noopener noreferrer" aria-label="Барнаул: '+escapeHtml(weather)+'; открыть Gismeteo"><strong>'+escapeHtml(weather)+'</strong><span>'+escapeHtml(weatherLabel)+'</span></a><a class="home-weather-source" href="https://open-meteo.com/en/license" target="_blank" rel="noopener noreferrer" title="Источник Open-Meteo · CC BY 4.0, отображение до десятых">Open-Meteo</a></div>';
   }
   function refreshHomeData(){
     if(document.visibilityState!=='visible')return;
@@ -1502,15 +1513,20 @@
     if([...entered].some(char=>char.charCodeAt(0)<=32||char.charCodeAt(0)>126)){connectionMessage='В ключе есть недопустимый символ или перенос строки. Очистите поле и вставьте только ключ, без кавычек.';render();return false}
     if(button){button.disabled=true;if(button.id==='refresh-status')button.setAttribute('aria-busy','true');else button.textContent=silent?'Обновляю…':'Проверяю…'}
     connectionMessage=silent?'Автоматически обновляю данные StarLine…':'Проверяю связь с Worker…';
+    const requestedAt=Date.now();
     statusRequest=(async()=>{
       try{
         const statusUrl=new URL(workerUrl+'/api/status');statusUrl.searchParams.set('tzOffset',String(-new Date().getTimezoneOffset()));if(fast)statusUrl.searchParams.set('confirm','1');
         const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),fast?20000:45000);let response,data;
         try{response=await fetch(statusUrl.toString(),{headers:{Authorization:'Bearer '+entered},cache:'no-store',signal:controller.signal});data=await response.json().catch(()=>({}));}
-        catch(error){if(controller.signal.aborted)throw new Error('Запрос к StarLine не завершился за 45 секунд. Проверьте подключение телефона к интернету.');throw error}
+        catch(error){if(controller.signal.aborted)throw new Error('Запрос к StarLine не завершился за '+(fast?20:45)+' секунд. Проверьте подключение телефона к интернету.');throw error}
         finally{clearTimeout(timeout)}
         if(!response.ok){
-          if(Number(data.providerCode??response.status)===429)starlineBackoffUntil=Date.now()+15*60000;
+          if(response.status===429||Number(data.providerCode)===429){
+            const retry=response.headers.get('Retry-After');
+            const wait=Number(retry)>0?Number(retry)*1000:Date.parse(retry)-Date.now();
+            starlineBackoffUntil=Date.now()+(wait>0?wait:15*60000);
+          }
           statusKeyRejected=response.status===401;
           const safeMessages={app_code:'StarLine не подтвердил App ID/Secret. Проверьте STARLINE_APP_ID и STARLINE_APP_SECRET.',app_token:'StarLine не выдал токен приложения. Проверьте доступ приложения к API.',user_login:'StarLine не принял логин или пароль StarLine Online. Проверьте STARLINE_LOGIN и STARLINE_PASSWORD.',api_auth:'Не удалось создать сессию чтения StarLine. Проверьте доступ приложения к API.',api_session:'StarLine не выдал сессию пользователя.',user_id_rejected:'StarLine API отклонил идентификатор пользователя. Проверьте, что STARLINE_LOGIN и STARLINE_PASSWORD принадлежат аккаунту StarLine Online, где зарегистрирован автомобиль.',no_devices:'StarLine не вернул автомобили этому аккаунту. Проверьте, что автомобиль есть в StarLine Online под этим логином или доступ к нему расшарен.',user_info_api:'StarLine сообщил об ошибке при чтении списка устройств.',user_info_format:'StarLine вернул неизвестный формат списка устройств.'};
           const diagnosticStages={user_info_api:'списка устройств',user_devices_fallback:'резервного списка устройств',device_data_fallback:'данных автомобиля'};
@@ -1527,6 +1543,8 @@
         localStorage.setItem(liveStoreKey,JSON.stringify(liveVehicle));
         apiKey=entered;
         localStorage.setItem(apiKeyStore,apiKey);
+        lastSuccess=Date.now();
+        localStorage.setItem(successKey,String(lastSuccess));
         apiConnected=true;statusFailureCount=0;statusRetryAt=0;statusKeyRejected=false;starlineBackoffUntil=0;
         connectionMessage='Данные StarLine обновлены автоматически.';
         return true
@@ -1536,7 +1554,7 @@
         if(!silent)toast(connectionMessage);
         return false
       }finally{
-        lastStatusAt=Date.now();
+        lastStatusAt=requestedAt;
         statusRequest=null;
         render();
         const activeButton=document.querySelector('#check-api'),refreshButton=document.querySelector('#refresh-status');
@@ -1546,22 +1564,26 @@
     })();
     return statusRequest
   }
-  function refreshRunning(){
-    if(apiKey&&['Обзор','Телеметрия'].includes(current)&&document.visibilityState==='visible'&&liveVehicle?.engineRunning===true&&engineCommandState==='idle'&&!statusRequest&&Date.now()>=statusRetryAt)void checkApi(true,true);
-  }
-  setInterval(refreshRunning,30000);
   function refreshStatusIfNeeded(force=false){
-    if(!apiKey||document.visibilityState!=='visible'||navigator.onLine===false||statusRequest||statusKeyRejected||Date.now()<starlineBackoffUntil)return;
     const now=Date.now();
-    if(force){if(now-lastResumeAt<5000||now-lastStatusAt<5000)return;lastResumeAt=now;void checkApi(true,!!liveVehicle);return}
-    if(!apiConnected&&now>=statusRetryAt){void checkApi(true,!!liveVehicle);return}
-    if(apiConnected&&now-lastStatusAt>=30000&&liveVehicle?.engineRunning!==true&&now-lastFullStatusAt>=STATUS_REFRESH_MS)void checkApi(true);
+    if(!apiKey||document.visibilityState!=='visible'||navigator.onLine===false||statusRequest||statusKeyRejected||now<starlineBackoffUntil||now<statusRetryAt)return;
+    if(engineCommandState!=='idle'||armCommandState!=='idle')return;
+    if(force){
+      if(now-lastResumeAt<5000||(apiConnected&&now-lastSuccess<5000))return;
+      lastResumeAt=now;
+    }else if(apiConnected){
+      if(!['Обзор','Телеметрия','Комфорт','Прогревы'].includes(current))return;
+      const interval=liveVehicle?.engineRunning===true?30000:5*60000;
+      if(now-lastStatusAt<interval)return;
+    }
+    const fast=!!liveVehicle&&(force||liveVehicle.engineRunning===true||now-lastFullStatusAt<STATUS_REFRESH_MS);
+    void checkApi(true,fast);
   }
   function resumeVehicle(){if(document.visibilityState==='visible'){window.syncJetourViewport?.();refreshStatusIfNeeded(true);refreshHomeData()}}
   document.addEventListener('visibilitychange',resumeVehicle);
   window.addEventListener('pageshow',resumeVehicle);
   window.addEventListener('focus',resumeVehicle);
-  window.addEventListener('online',()=>{statusRetryAt=0;refreshStatusIfNeeded()});
+  window.addEventListener('online',()=>{statusRetryAt=0;refreshStatusIfNeeded(true)});
   setInterval(()=>refreshStatusIfNeeded(),5000);
   setInterval(refreshHomeData,60*1000);
 
@@ -1570,12 +1592,13 @@
     const desktop=document.getElementById('nav');
     desktop.innerHTML=pages.map(([name,icon])=>`<button data-page="${name}" class="${name===current?'active':''}">${icon} &nbsp; ${name}</button>`).join('');
     const mobile=document.getElementById('mobile-nav');
-    const activeMobilePage=['Команды','Карта'].includes(current)?current:current.startsWith('График:')||current==='Статистика'?'Телеметрия':current==='События'?'События':current==='Обзор'?'Обзор':'Настройки';
+    const rootPage=pageStack.find(page=>mobilePages.some(([name])=>name===page));
+    const activeMobilePage=rootPage||(mobilePages.some(([name])=>name===current)?current:'Настройки');
     const navIcons={Команды:'<svg viewBox="0 0 32 32"><path d="M4 4h9v9H4zM19 4h9v9h-9zM4 19h9v9H4zM19 19h9v9h-9z"/></svg>',Карта:'<svg viewBox="0 0 32 32"><path d="M27 13q0 7-11 17Q5 20 5 13a11 11 0 1 1 22 0Z"/><circle cx="16" cy="13" r="4"/></svg>',Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/><circle cx="16" cy="16" r="11"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Обзор:'<svg viewBox="0 0 32 32"><path d="M3 20l2-7 5-5h12l5 5 2 7v4h-3a4 4 0 0 1-8 0h-4a4 4 0 0 1-8 0H3z"/><circle cx="10" cy="24" r="3"/><circle cx="22" cy="24" r="3"/></svg>',Комфорт:'<svg viewBox="0 0 32 32"><path d="M16 3v26M7 8l18 16M25 8 7 24M4 16h24"/></svg>',Ещё:'<svg viewBox="0 0 32 32"><circle cx="6" cy="16" r="2"/><circle cx="16" cy="16" r="2"/><circle cx="26" cy="16" r="2"/></svg>',Телеметрия:'<svg viewBox="0 0 32 32"><path d="M2 17h6l4-11 7 22 5-14 3 3h3"/></svg>',События:'<svg viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 1-10 5"/><path d="M5 4v7h7M16 9v8l5 3"/></svg>',Гараж:'<svg viewBox="0 0 32 32"><path d="M4 13h24v15H4zM2 13l14-9 14 9M12 28v-9h8v9"/></svg>',Прогревы:'<svg viewBox="0 0 32 32"><path d="M9 27c-4-5 4-7 0-12M16 27c-4-5 4-7 0-12M23 27c-4-5 4-7 0-12"/></svg>',Статистика:'<svg viewBox="0 0 32 32"><path d="M5 27V17M12 27V11M19 27V5M26 27V2"/></svg>',Настройки:'<svg viewBox="0 0 32 32"><path d="M13 3h6l1 4 3 2 4-1 3 5-3 3v4l3 3-3 5-4-1-3 2-1 4h-6l-1-4-3-2-4 1-3-5 3-3v-4l-3-3 3-5 4 1 3-2z"/><circle cx="16" cy="17" r="5"/></svg>'};
     mobile.innerHTML=mobilePages.map(([name,icon,label])=>`<button type="button" data-page="${name}" class="${name===activeMobilePage?'active':''}" aria-current="${name===activeMobilePage?'page':'false'}"><span>${navIcons[name]}</span><b>${label}</b></button>`).join('');
   }
   function titleFor(name){return name==='Комфорт'?'Блок комфорта':name==='Обзор'?'Мой автомобиль':name==='Телеметрия'?'Состояние':name==='Статистика'?'Статистика':name.startsWith('График:')?hourly[name.slice(7)].title:name}
-  function showPage(name,remember){document.documentElement.classList.toggle('dashboard-open',name==='Обзор');const previous=current;if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();if(name==='Обзор'){window.syncJetourViewport?.();refreshStatusIfNeeded(true)}if(name==='Комфорт'&&previous!==name)void loadClimate(!climateChanges().length);window.scrollTo({top:0,behavior:'smooth'})}
+  function showPage(name,remember){document.documentElement.classList.toggle('dashboard-open',name==='Обзор');const previous=current;if(remember&&name!==current)pageStack.push(current);current=name;title.textContent=titleFor(name);backButton.hidden=tabPages.includes(name);buttons();render();if(name==='Обзор'){window.syncJetourViewport?.();refreshStatusIfNeeded(true)}if(name==='Комфорт'&&previous!==name)void loadClimate(!climateChanges().length);document.querySelector('main.main').scrollTop=0;window.scrollTo(0,0)}
   function setPage(name){showPage(name,true)}
   function setTab(name){pageStack.length=0;showPage(name,false)}
   function goBack(){showPage(pageStack.pop()||'Обзор',false)}
@@ -1782,7 +1805,7 @@
   function saveComfortSettings(){localStorage.setItem(comfortSettingsKey,JSON.stringify(comfortSettings))}
   const climateIds={steering:'eng_steering_wheel_heater',glass:'eng_window_mirror_heater',seats:'eng_seat_heater',auto:'eng_climate_cfg_auto',temperature:'eng_climate_cfg',cooler:'eng_seat_cooler'};
   let climateOptions=null,climateDraft={},climateBusy=false,climateMessage='',climateKey=null,climateAttemptedKey=null,climatePreset=null,climateStep=0;
-  let climateTheme=localStorage.getItem('jetour-climate-theme')||(/Android/i.test(navigator.userAgent)?'android':'ios');
+  let climateTheme=localStorage.getItem('jetour-climate-theme')||'ios';
   const climateDemo=()=>!apiKey;
   function climateDemoOptions(){const defaults=Object.entries(climateIds).filter(([key])=>key!=='cooler').map(([key,id])=>({id,enabled:false,...(key==='temperature'?{modifier:{min:15,max:29,step:1,value:22}}:{})}));try{const saved=JSON.parse(localStorage.getItem('jetour-climate-demo')||'null');if(Array.isArray(saved)){for(const o of defaults){const prev=saved.find(x=>x.id===o.id);if(typeof prev?.enabled==='boolean')o.enabled=prev.enabled;if(o.modifier&&Number.isInteger(prev?.modifier?.value)&&prev.modifier.value>=15&&prev.modifier.value<=29)o.modifier.value=prev.modifier.value}}}catch{}return defaults}
   function climateData(options){
@@ -2098,20 +2121,20 @@
     const unknown=message=>{node.textContent='—:—';if(label)label.textContent=message};
     if(!apiConnected||liveVehicle?.online!==true){unknown('Нет свежих данных StarLine');return}
     if(liveVehicle?.engineRunning!==true){unknown('Двигатель не подтверждён');return}
-    if(liveVehicle?.remoteStart===false&&!session){unknown(warmupsLoaded?'Двигатель работает · время запуска неизвестно':'Синхронизируем таймер StarLine…');return}
+    if(liveVehicle?.remoteStart===false&&!session){unknown(warmupsLoaded?'Время запуска неизвестно':'Уточняем время…');return}
     // Only use a timestamp explicitly reported by StarLine, never the time the page was opened.
     const motorEvents=starlineEvents.filter(e=>Number.isFinite(Number(e.timestamp))&&/^двигатель (запущен(?: дистанционно)?|остановлен|заглушен)[.!]?$/i.test(String(e.description||'').trim())).sort((a,b)=>Number(b.timestamp)-Number(a.timestamp));
     const event=motorEvents[0],eventTime=Number(event?.timestamp)*1000;
     const eventIsStart=liveVehicle?.remoteStart===true&&/запущен|запуск/i.test(event?.description||'')&&eventTime<=Date.now()&&Date.now()-eventTime<15*60000;
     const fromEvent=eventIsStart&&(!session||eventTime>Date.parse(session.startedAt)+60000);
-    if(!session&&!fromEvent){unknown(warmupsLoaded?'Двигатель работает · время запуска неизвестно':'Синхронизируем таймер StarLine…');return}
+    if(!session&&!fromEvent){unknown(warmupsLoaded?'Время запуска неизвестно':'Уточняем время…');return}
     const timer=fromEvent?{startedAt:new Date(eventTime).toISOString(),plannedMinutes:15}:warmupTimerForSession(session),parsed=Date.parse(timer.startedAt);
     const total=Number(timer.plannedMinutes)*60;
     if(!Number.isFinite(parsed)||!Number.isFinite(total)||total<=0||parsed>Date.now()+5000){unknown('Время запуска неизвестно');return}
     const remaining=Math.ceil((parsed+total*1000-Date.now())/1000);
-    if(remaining<=0){unknown('Двигатель работает · время окончания неизвестно');return}
+    if(remaining<=0){unknown('Время окончания неизвестно');return}
     node.textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');
-    if(label)label.textContent=(fromEvent?'По журналу StarLine · ':'Прогрев · ')+Math.ceil(total/60)+' мин (расчёт)';
+    if(label)label.textContent=(fromEvent?'По журналу · ':'Прогрев · ')+Math.ceil(total/60)+' мин (расчёт)';
 
   }
   setInterval(updateEngineCountdown,1000);
@@ -2161,7 +2184,7 @@
     }
     if(token===engineMonitorToken){engineCommandState='idle';engineCommandMessage='StarLine не подтвердил остановку двигателя. Проверьте состояние.';render()}
   }
-  function render(){document.documentElement.classList.toggle('dashboard-open',current==='Обзор');renderHomeHeader();const badge=document.querySelector('.badge'),footer=document.querySelector('.footer'),demo=document.querySelector('.demo');if(demo)demo.innerHTML=apiConnected?'<strong>● STARLINE ПОДКЛЮЧЁН</strong>Данные автомобиля получены через StarLine.':'<strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.';if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastStatusAt/1000)+' · автообновление каждые 30 минут при открытом приложении':liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){
+  function render(){document.documentElement.classList.toggle('dashboard-open',current==='Обзор');renderHomeHeader();const badge=document.querySelector('.badge'),footer=document.querySelector('.footer'),demo=document.querySelector('.demo');if(demo)demo.innerHTML=apiConnected?'<strong>● STARLINE ПОДКЛЮЧЁН</strong>Данные автомобиля получены через StarLine.':'<strong>● ДЕМО-РЕЖИМ</strong>Показания условные. StarLine ещё не подключён.';if(badge)badge.textContent=apiConnected?'● StarLine · данные свежие':liveVehicle?'● Нет связи · показания сохранены':'● Демо · без подключения';if(footer)footer.textContent=apiConnected?'Данные обновлены '+formatTime(lastSuccess/1000):liveVehicle?'Показаны сохранённые данные. '+(apiKey?connectionMessage:'Для обновления подключите StarLine в настройках.'):'Демонстрационный интерфейс · подключите StarLine в настройках';if(current==='Обзор'){
  const vehicleFrame=content.querySelector('.vehicle-render');
  const updatedHome=document.createElement('template');updatedHome.innerHTML=overview();
  const updatedVehicle=updatedHome.content.querySelector('.vehicle-render');
@@ -2197,7 +2220,7 @@
     return;
   }
   if(e.target.id==='refresh-warmups'){warmupsLoaded=false;warmupLastAttempt=0;checkApi().then(()=>loadWarmups());return}
-  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){resetWarmupState();apiKey='';apiConnected=false;statusKeyRejected=false;statusFailureCount=0;statusRetryAt=0;starlineBackoffUntil=0;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
+  if(e.target.id==='load-track'){loadStarlineTrack();return}if(e.target.id==='refresh-mileage'){loadMileageHistory();return}if(e.target.id==='refresh-events'){loadStarlineEvents();return}if(e.target.id==='refresh-status'){checkApi();return}if(e.target.id==='check-api'){checkApi();return}if(e.target.id==='clear-api'){resetWarmupState();apiKey='';apiConnected=false;statusKeyRejected=false;statusFailureCount=0;statusRetryAt=0;starlineBackoffUntil=0;liveBaseline=null;latestVehicleNotice=null;starlineEvents=[];eventsLoaded=false;eventsError='';connectionMessage='Ключ удалён из этого браузера.';localStorage.removeItem(apiKeyStore);localStorage.removeItem(successKey);lastSuccess=0;render();return}if(e.target.id==='save-warm'){const threshold=Number(document.querySelector('#threshold').value),duration=Number(document.querySelector('#duration').value);if(!Number.isFinite(threshold)||threshold < -40||threshold>10){toast('Укажите температуру от −40 до +10 °C');return}if(!Number.isInteger(duration)||duration<5||duration>60){toast('Укажите длительность от 5 до 60 минут');return}settings.duration=duration;localStorage.setItem(storeKey,JSON.stringify(settings));toast('Длительность сохранена')}});
   buttons();render();window.syncJetourViewport?.();
   if(apiKey)refreshStatusIfNeeded(true);
 })();
