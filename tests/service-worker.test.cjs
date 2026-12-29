@@ -18,3 +18,21 @@ const fs=require('node:fs');const path=require('node:path');const vm=require('no
  assert.equal(await request('https://test.example/path','same-origin','POST'),undefined);
  console.log('PASS: service worker install, scope-safe eviction, push and click listeners, offline/503 navigation fallback, no caching of remote requests or POST');
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+
+// The production polling function is executed against a fake clock: no network or vehicle calls.
+{
+ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const start=html.indexOf('  function refreshStatusIfNeeded('),end=html.indexOf('  function resumeVehicle()',start);
+ assert.ok(start>=0&&end>start);
+ let now=1000000;const calls=[];
+ const ctx={Date:{now:()=>now},document:{visibilityState:'visible'},navigator:{onLine:true},apiKey:'mock',statusRequest:null,statusKeyRejected:false,starlineBackoffUntil:0,statusRetryAt:0,lastResumeAt:0,lastStatusAt:now-120000,lastFullStatusAt:now-120000,apiConnected:true,liveVehicle:{engineRunning:false},engineCommandState:'idle',armCommandState:'idle',STATUS_REFRESH_MS:1800000,IDLE_STATUS_MS:120000,RUNNING_STATUS_MS:30000,checkApi:(...args)=>calls.push(args)};
+ vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ ctx.refreshStatusIfNeeded();assert.deepEqual(calls.pop(),[true,true]);
+ ctx.liveVehicle.engineRunning=true;ctx.lastStatusAt=now-30000;ctx.refreshStatusIfNeeded();assert.deepEqual(calls.pop(),[true,true]);
+ ctx.statusRetryAt=now+1000;ctx.refreshStatusIfNeeded();assert.equal(calls.length,0);
+ ctx.statusRetryAt=0;ctx.apiConnected=false;ctx.refreshStatusIfNeeded();assert.deepEqual(calls.pop(),[true,true]);
+ ctx.starlineBackoffUntil=now+1000;ctx.refreshStatusIfNeeded(true);assert.equal(calls.length,0);
+ console.log('PASS idle 2 min, running 30 sec, automatic recovery and rate-limit backoff');
+}

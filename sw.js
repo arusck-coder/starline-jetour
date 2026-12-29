@@ -1,5 +1,5 @@
 /* Only the Jetour app's own cache is managed here. */
-const CACHE = 'jetour-connect-shell-v64-auth-reuse';
+const CACHE = 'jetour-connect-shell-v65-status-recovery';
 const PREFIX = 'jetour-connect-shell-';
 const SHELL = [
   './',
@@ -43,7 +43,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     if (request.mode === 'navigate') {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, {cache:"no-store"});
         if (response.ok) await cache.put('./index.html', response.clone()).catch(() => {});
         if (response.status < 500) return response;
         return await cache.match('./index.html') || response;
