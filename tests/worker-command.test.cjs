@@ -7,7 +7,7 @@ const {createHash}=require('node:crypto');
  Object.defineProperty(globalThis,'crypto',{configurable:true,value:{subtle:{digest:async(algo,bytes)=>Uint8Array.from(createHash(algo.replace('-','').toLowerCase()).update(bytes).digest()).buffer}}});
  const worker=(await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))).default;
  const env={APP_ACCESS_KEY:'test',ALLOWED_ORIGIN:'https://test.example',STARLINE_APP_ID:'mock',STARLINE_APP_SECRET:'mock',STARLINE_LOGIN:'mock',STARLINE_PASSWORD:'mock'};
- let controls, sent, requests, armed=false, failSend=false, deviceSeq=0, rateLimited=false;
+ let controls, sent, requests, armed=false, failSend=false, deviceSeq=0, rateLimited=false,loginFailures=0,loginFailureCode=502;
  let climate=[{id:'eng_seat_heater',enabled:false},{id:'eng_steering_wheel_heater',enabled:false},{id:'eng_climate_cfg',enabled:true,modifier:{min:15,max:29,step:1,value:22}}],climateWrites=[],ignoreWrite=false;
  function reset(c){controls=c;sent=[];requests=[];failSend=false;rateLimited=false;deviceSeq++}
  function reply(obj,status=200,headers={}){return new Response(JSON.stringify(obj),{status,headers})}
@@ -15,7 +15,7 @@ const {createHash}=require('node:crypto');
    const url=new URL(input),p=url.pathname;requests.push(p);
    if(p.endsWith('/getCode/'))return reply({state:1,desc:{code:'mock-code'}});
    if(p.endsWith('/getToken/'))return reply({state:1,desc:{token:'mock-token'}});
-   if(p.endsWith('/user/login/')){assert.equal(new Headers(init.headers).get('token'),'mock-token');return reply({state:1,desc:{user_token:'mock-user-token'}})}
+   if(p.endsWith('/user/login/')){assert.equal(new Headers(init.headers).get('token'),'mock-token');if(loginFailures>0){loginFailures--;return reply({state:0},loginFailureCode)}return reply({state:1,desc:{user_token:'mock-user-token'}})}
    if(p.endsWith('/auth.slid'))return reply({user_id:'mock-user'},200,{'set-cookie':'slnet=mock-cookie; Path=/'});
    if(p.endsWith('/user_info'))return reply({code:200,devices:[{device_id:'mock-vehicle-'+deviceSeq,status:1,car_state:{arm:armed?1:0,ign:0,r_start:0,alarm:0}}],shared_devices:[]});
    if(p.endsWith('/supported_comfort_options'))return reply({code:'200,',comfort_options:climate});
@@ -28,6 +28,8 @@ const {createHash}=require('node:crypto');
  reset({arm_start:{},arm_stop:{},arm:{}});assert.equal((await command('arm')).status,200);assert.deepEqual(sent,[{type:'arm_start',value:1}]);
  reset({arm:{}});assert.equal((await command('arm')).status,200);rateLimited=true;assert.equal((await command('disarm')).status,200);assert.equal(requests.filter(p=>p.endsWith('/ctrls_library')).length,1);assert.deepEqual(sent,[{type:'arm',value:1},{type:'arm',value:0}]);
  reset({ign_start:{}});rateLimited=true;let limited=await command('start');assert.equal(limited.status,200);assert.deepEqual(sent,[{type:'ign_start',value:1}]);assert.equal(requests.filter(p=>p.endsWith('/ctrls_library')).length,0);
+ reset({ign_start:{}});loginFailures=2;loginFailureCode=503;let failedLogin=await command('start');assert.equal(failedLogin.status,502);assert.equal((await failedLogin.json()).providerCode,503);assert.equal(sent.length,0);assert.equal(requests.filter(p=>p.endsWith('/user/login/')).length,2);
+ reset({ign_start:{}});loginFailures=1;loginFailureCode=429;failedLogin=await command('start');assert.equal((await failedLogin.json()).providerCode,429);assert.equal(sent.length,0);assert.equal(requests.filter(p=>p.endsWith('/user/login/')).length,1);
  reset({ign_stop:{}});rateLimited=true;assert.equal((await command('stop')).status,200);assert.deepEqual(sent,[{type:'ign_stop',value:1}]);assert.equal(requests.filter(p=>p.endsWith('/ctrls_library')).length,0);
  reset({poke:{}});let response=await command('arm');assert.equal(response.status,502);assert.equal((await response.json()).stage,'command_unsupported');assert.equal(sent.length,0);
  reset({arm:{}});failSend=true;response=await command('arm');assert.equal(response.status,502);assert.equal((await response.json()).stage,'command_send');assert.equal(sent.length,1);
