@@ -173,7 +173,7 @@ async function readSupportedComfortOptions(deviceId,cookie) {
     return null;
   }
 }
-async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
+async function openStarLineSession(env) {
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -190,14 +190,24 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
     const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
     stage="api_auth";
     const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
-    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status});
+    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
     let authData;
-    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
+    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"Invalid response"}); }
     stage="api_session";
     const userId=authData.user_id;
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-    const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    return {userId,cookie};
+  } catch(error) {
+    if(error?.stage)throw error;
+    throw Object.assign(new Error(stage),{stage});
+  }
+}
+async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false, session=null) {
+  let stage="app_code";
+  try {
+    const {userId,cookie}=session??await openStarLineSession(env);
+    const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     stage="user_info_fetch";
     let r;
     try {
@@ -598,7 +608,7 @@ function validComfortChanges(changes){
   return Array.isArray(changes)&&changes.length>0&&changes.length<=COMFORT_IDS.size&&new Set(changes.map(x=>x?.id)).size===changes.length&&changes.every(x=>x&&COMFORT_IDS.has(x.id)&&typeof x.enabled==="boolean"&&(x.id==="eng_climate_cfg"?Number.isInteger(x.value):x.value===undefined));
 }
 
-async function sendCommand(env, action, changes=null) {
+async function sendCommand(env, action, changes=null, session=null) {
   const commands={
     signal:{type:"poke",value:1,capability:"poke"},
     arm:{type:"arm_start",value:1,capability:"arm_start"},
@@ -610,27 +620,7 @@ async function sendCommand(env, action, changes=null) {
   if(!command&&action!=="comfort_read"&&action!=="comfort_write") throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
   let stage="app_code";
   try {
-    const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
-    codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-    const code=await slResponse(await fetchWithTimeout(codeUrl),stage);
-    stage="app_token";
-    const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
-    tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-    const app=await slResponse(await fetchWithTimeout(tokenUrl),stage);
-    stage="user_login";
-    const loginUrl=new URL(STARLINE_ID+"/user/login/");
-    loginUrl.searchParams.set("token",app.token);
-    const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
-    stage="api_auth";
-    const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
-    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
-    let authData;
-    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"Invalid response"}); }
-    stage="api_session";
-    const userId=authData.user_id;
-    const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-    if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    const {userId,cookie}=session??await openStarLineSession(env);
     const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
     stage="command_device_list";
     const infoResponse=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
@@ -900,11 +890,13 @@ export default {
         await readWarmupSessions(env);
         lock=await acquireWarmupStartLock(env);
         if(!lock)return json({error:"Warmup request already pending",stage:"engine_start_pending"},409,allowed);
-        const status=await getStatus(env,0,null,true);
+        // Keep credentials local to this locked request. Never retry a vehicle command.
+        const loginSession=await openStarLineSession(env);
+        const status=await getStatus(env,0,null,true,loginSession);
         if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
-        const command=await sendCommand(env,"start");holdLock=true;
+        const command=await sendCommand(env,"start",null,loginSession);holdLock=true;
         let session=null;try{session=await createWarmupSession(env,duration)}catch(error){console.error("Accepted warmup: history write failed",error?.message||"unknown")}
         return json({accepted:true,command,session,...(!session?{warning:"Warmup command accepted; history unavailable"}:{})},200,allowed);
       } catch(error) {
