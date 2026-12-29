@@ -7,7 +7,7 @@ const {default:worker,scheduledPollMode}=await import('data:text/javascript;base
 Object.defineProperty(globalThis,'crypto',{configurable:true,value:{randomUUID,subtle:{digest:async(algo,bytes)=>Uint8Array.from(createHash(algo.replace('-','').toLowerCase()).update(bytes).digest()).buffer}}});
 const db=new DatabaseSync(':memory:');
 db.exec(`CREATE TABLE warmup_sessions (id TEXT PRIMARY KEY NOT NULL,status TEXT NOT NULL CHECK(status IN ('requested','running','finished')),requested_at TEXT NOT NULL,started_at TEXT,stopped_at TEXT,planned_minutes INTEGER NOT NULL,engine_temperature_start REAL,engine_temperature_end REAL,battery_voltage_start REAL,battery_voltage_end REAL)`);
-let failInsert=false,providerState=0,sendCount=0,remote=0,cabin=-2,engineTemp=-7,routes=[],deviceId='mock-vehicle',rateLimited=false,limitSend=false;
+let loginFailure=false,failInsert=false,providerState=0,sendCount=0,remote=0,cabin=-2,engineTemp=-7,routes=[],deviceId='mock-vehicle',rateLimited=false,limitSend=false;
 const env={APP_ACCESS_KEY:'test',ALLOWED_ORIGIN:'https://test.example',STARLINE_APP_ID:'mock',STARLINE_APP_SECRET:'mock',STARLINE_LOGIN:'mock',STARLINE_PASSWORD:'mock',
  DB:{prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {async run(){if(failInsert&&sql.startsWith('INSERT INTO warmup_sessions'))throw Error('D1 failure');return stmt.run(...args)},async all(){return {results:stmt.all(...args)}},async first(){return stmt.get(...args)}}},async run(){return stmt.run()},async all(){return {results:stmt.all()}}}}}};
 function reply(obj,status=200,headers={}){return new Response(JSON.stringify(obj),{status,headers})}
@@ -15,7 +15,7 @@ globalThis.fetch=async (input,init={})=>{
  const u=new URL(input),p=u.pathname;routes.push(p);
  if(p.endsWith('/getCode/'))return reply({state:1,desc:{code:'mock-code'}});
  if(p.endsWith('/getToken/'))return reply({state:1,desc:{token:'mock-token'}});
- if(p.endsWith('/user/login/'))return reply({state:1,desc:{user_token:'mock-user-token'}});
+ if(p.endsWith('/user/login/'))return loginFailure?new Response('Bad Gateway',{status:502}):reply({state:1,desc:{user_token:'mock-user-token'}});
  if(p.endsWith('/auth.slid'))return reply({user_id:'mock-user'},200,{'set-cookie':'slnet=mock-cookie; Path=/'});
  if(p.endsWith('/user_info'))return reply({code:200,devices:[{device_id:deviceId,status:1,ctemp:cabin,etemp:engineTemp,car_state:{arm:0,ign:providerState,r_start:remote,alarm:0}}],shared_devices:[]});
  if(p.endsWith('/ctrls_library'))return rateLimited?reply({code:429},429):reply({code:'200',controls:{ign_start:{},ign_stop:{}}});
@@ -26,7 +26,20 @@ const request=(path,body)=>worker.fetch(new Request('https://worker.example'+pat
 const start=()=>request('/api/warmup/start',{duration:15});
 const status=()=>request('/api/status?confirm=1');
 const all=()=>db.prepare('SELECT * FROM warmup_sessions ORDER BY requested_at DESC').all();
-const pair=await Promise.all([start(),start()]);assert.deepEqual(pair.map(x=>x.status).sort(),[200,409]);let r=pair.find(x=>x.status===200);assert.equal(sendCount,1);const id=(await r.json()).session.id;assert.equal(all()[0].status,'requested');
+loginFailure=true;
+const failed=await start();
+assert.equal(failed.status,502);
+const failure=await failed.json();
+assert.equal(failure.stage,'user_login');
+assert.equal(failure.providerCode,502);
+assert.equal(sendCount,0);
+assert.equal(all().length,0);
+assert.equal(routes.filter(p=>p.endsWith('/user/login/')).length,1);
+loginFailure=false;
+routes=[];
+const pair=await Promise.all([start(),start()]);assert.deepEqual(pair.map(x=>x.status).sort(),[200,409]);let r=pair.find(x=>x.status===200);assert.equal(sendCount,1);const accepted=await r.json();assert.ok(!JSON.stringify(accepted).includes('mock-cookie'));const id=accepted.session.id;assert.equal(all()[0].status,'requested');
+assert.equal(routes.filter(p=>p.endsWith('/user/login/')).length,1);
+assert.equal(routes.filter(p=>p.endsWith('/auth.slid')).length,1);
 const pending=await start();assert.equal(pending.status,409);assert.equal((await pending.json()).stage,'engine_start_pending');assert.equal(sendCount,1);
 assert.equal((await status()).status,200);assert.equal(all()[0].status,'requested');
 providerState=1;remote=0;assert.equal((await status()).status,200);assert.equal(all()[0].status,'running');const firstReading=await (await status()).json();assert.equal(firstReading.cabinTemperature,-2);assert.equal(firstReading.engineTemperature,-7);cabin=4;engineTemp=19;const nextReading=await (await status()).json();assert.equal(nextReading.cabinTemperature,4);assert.equal(nextReading.engineTemperature,19);assert.equal(routes.filter(p=>p.endsWith('/ctrls_library')).length,0);const anchor=all()[0].started_at;assert.ok(anchor);await status();assert.equal(all()[0].started_at,anchor);remote=1;await status();remote=0;await status();assert.equal(all()[0].status,'running');assert.equal(all()[0].started_at,anchor);console.log('PASS accepted start with ignition only, delayed remote flag and stable timer');
