@@ -215,10 +215,20 @@ async function authenticateStarline(env) {
   }
 }
 
-async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
+// Cache completed session values only (never in-flight cross-request promises).
+// A short TTL reduces repeated login traffic from status, journal and cron reads.
+let readAuthCache=null;
+async function readAuth(env, fresh=false) {
+  const identity=await digest("SHA-256",JSON.stringify([env.STARLINE_APP_ID,env.STARLINE_APP_SECRET,env.STARLINE_LOGIN,env.STARLINE_PASSWORD]));
+  if(!fresh&&readAuthCache?.identity===identity&&Date.now()<readAuthCache.expiresAt)return {...readAuthCache.session,cached:true};
+  const session=await authenticateStarline(env);
+  readAuthCache={identity,session,expiresAt:Date.now()+90000};
+  return {...session,cached:false};
+}
+async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false, freshAuth=false) {
   let stage="app_code";
   try {
-    const {userId,cookie}=await authenticateStarline(env);
+    const {userId,cookie,cached}=await readAuth(env,freshAuth);
     const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     stage="user_info_fetch";
     let r;
@@ -232,6 +242,11 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       stage="user_info_parse";
       try { info=await r.json(); }
       catch(error) { throw Object.assign(new Error("user_info_parse"),{stage,providerCode:r.status,providerMessage:String(error?.message||"Invalid JSON").slice(0,120)}); }
+    }
+    const infoCode=Number(String(info?.code??"").replace(/[^0-9]/g,""));
+    if(cached&&([401,403].includes(r.status)||[401,403].includes(infoCode)||String(info?.codestring||"").toLowerCase()==="bad user id")){
+      readAuthCache=null;
+      return getStatus(env,timezoneOffset,trackPeriod,fast,true);
     }
     if(r.status===429||Number(String(info?.code??"").replace(/[^0-9]/g,""))===429)throw Object.assign(new Error("user_info_api"),{stage:"user_info_api",providerCode:429,providerMessage:"StarLine request limit reached"});
     // StarLine may reject the v2 user_info endpoint while its v1 deviceList
@@ -311,7 +326,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(device.ctemp),engineTemperature:numeric(device.etemp),lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie,userId}};
+      if(fast) return {...Object.fromEntries(Object.entries({battery:numeric(device.battery),...normalizeObd(device.obd_params||device.obd||device)}).filter(([,v])=>v!==null)),online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(device.ctemp),engineTemperature:numeric(device.etemp),lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie,userId}};
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
@@ -379,7 +394,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=data.device_id??basicDevice.device_id;
-      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(common.ctemp),engineTemperature:numeric(common.etemp),lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie,userId}};
+      if(fast) return {...Object.fromEntries(Object.entries({battery:String(common.battery_type||"").toLowerCase()==="volt"?numeric(common.battery):null,...normalizeObd(data.obd||data.obd_params||data)}).filter(([,v])=>v!==null)),online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(common.ctemp),engineTemperature:numeric(common.etemp),lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie,userId}};
       const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
       const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
@@ -417,11 +432,15 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
     throw Object.assign(new Error(stage),{stage});
   }
 }
+async function ensureMileageTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS mileage_snapshots (hour_key TEXT PRIMARY KEY NOT NULL, odometer_km REAL NOT NULL, recorded_at TEXT NOT NULL)").run();
+}
 async function storeMileageSnapshot(env,status) {
   if(!env.DB)throw new Error("D1 database binding DB is not configured");
   const raw=status?.mileage;
   const mileage=raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(Number(raw))?Number(raw):null;
   if(mileage===null||mileage<0||mileage>2000000)return false;
+  await ensureMileageTable(env);
   const now=new Date();
   const hourKey=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),now.getUTCHours())).toISOString();
   await env.DB.prepare("INSERT INTO mileage_snapshots (hour_key,odometer_km,recorded_at) VALUES (?,?,?) ON CONFLICT(hour_key) DO UPDATE SET odometer_km=MAX(mileage_snapshots.odometer_km,excluded.odometer_km),recorded_at=excluded.recorded_at")
@@ -432,6 +451,7 @@ async function storeMileageSnapshot(env,status) {
 }
 async function readMileageHistory(env,days=30,offsetMinutes=0) {
   if(!env.DB)throw new Error("D1 database binding DB is not configured");
+  await ensureMileageTable(env);
   const bounded=Math.max(1,Math.min(365,Number(days)||30));
   const offset=Math.max(-840,Math.min(840,Number(offsetMinutes)||0));
   const since=new Date(Date.now()-(bounded+1)*86400000).toISOString();
@@ -881,7 +901,7 @@ export default {
     if(statusRoute) {
       const timezoneOffset=Number(url.searchParams.get("tzOffset")||0);
       const fast=url.searchParams.get("confirm")==="1";
-      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(env.DB) { try { await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Warmup sync failed",error?.message||"unknown error"); } if(!fast)try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
+      try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(env.DB) { try { await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Warmup sync failed",error?.message||"unknown error"); } if(!fast)try { await Promise.allSettled([storeTelemetryReading(env,status),storeMileageSnapshot(env,status),storeStarlineEvents(env,status._events)]).then(results=>{for(const r of results)if(r.status==="rejected")console.error("History write failed",r.reason?.message||"unknown")}); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
         const diagnostic=(error?.providerCode!==undefined||stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
@@ -903,7 +923,7 @@ export default {
         await readWarmupSessions(env);
         lock=await acquireWarmupStartLock(env);
         if(!lock)return json({error:"Warmup request already pending",stage:"engine_start_pending"},409,allowed);
-        const status=await getStatus(env,0,null,true);
+        const status=await getStatus(env,0,null,true,true);
         if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
@@ -936,11 +956,10 @@ export default {
       const status=await getStatus(env,0,null,mode==="fast");
       try{await updateWarmupSessions(env,status.engineRunning,status)}catch(error){console.error("Scheduled warmup sync failed",error?.message||"unknown")}
       if(mode==="full"){
-        await storeTelemetryReading(env,status);
-        await storeMileageSnapshot(env,status);
-        await storeStarlineEvents(env,status._events);
-        await sendServiceReminders(env,status);
+        const writes=await Promise.allSettled([storeTelemetryReading(env,status),storeMileageSnapshot(env,status),storeStarlineEvents(env,status._events),sendServiceReminders(env,status)]);
+        for(const result of writes)if(result.status==="rejected")console.error("Scheduled history/reminder failed",result.reason?.message||"unknown");
       }
     })());
   }
 };
+
