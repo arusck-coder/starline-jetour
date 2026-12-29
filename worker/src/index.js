@@ -38,7 +38,7 @@ async function slResponse(response, stage) {
   }
   if(!response.ok || Number(body?.state)!==1) {
     const providerMessage=String(body?.message||body?.error||body?.desc||body?.codestring||"StarLine rejected request").replace(/[\\u0000-\\u001f\\u007f]/g," ").trim().slice(0,120);
-    throw Object.assign(new Error(stage),{stage,providerCode:response.status===429?429:body?.code??body?.state??response.status,providerMessage});
+    throw Object.assign(new Error(stage),{stage,providerCode:response.status===429||Number(body?.code)===429?429:!response.ok?response.status:body?.code??body?.state??response.status,providerMessage});
   }
   return body.desc;
 }
@@ -173,7 +173,9 @@ async function readSupportedComfortOptions(deviceId,cookie) {
     return null;
   }
 }
-async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
+// Authentication has no vehicle side effects. Retry only one transient login failure
+// with fresh app tokens; never retry a vehicle command or a rate-limit/credential rejection.
+async function authenticateStarlineOnce(env) {
   let stage="app_code";
   try {
     const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
@@ -187,17 +189,37 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
     const loginUrl=new URL(STARLINE_ID+"/user/login/");
     loginUrl.searchParams.set("token",app.token);
     const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
+    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form},10000),stage);
     stage="api_auth";
     const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
-    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status});
+    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
     let authData;
     try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage}); }
     stage="api_session";
     const userId=authData.user_id;
     const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-    const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    return {userId,cookie};
+  } catch(error) {
+    if(error?.stage)throw error;
+    const timeout=error?.name==="AbortError";
+    throw Object.assign(new Error(stage),{stage,providerCode:timeout?504:502,providerMessage:timeout?"StarLine authentication timed out":"StarLine authentication connection failed"});
+  }
+}
+async function authenticateStarline(env) {
+  try{return await authenticateStarlineOnce(env)}
+  catch(error){
+    if(error?.stage!=="user_login"||![502,503,504].includes(Number(error.providerCode)))throw error;
+    await new Promise(resolve=>setTimeout(resolve,300));
+    return authenticateStarlineOnce(env);
+  }
+}
+
+async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
+  let stage="app_code";
+  try {
+    const {userId,cookie}=await authenticateStarline(env);
+    const getTrack=async deviceId=>trackPeriod?readDeviceTrack(deviceId,cookie,trackPeriod.begin,trackPeriod.end):null;
     stage="user_info_fetch";
     let r;
     try {
@@ -289,7 +311,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       const state=device.car_state||{};
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=device.device_id??device.id;
-      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(device.ctemp),engineTemperature:numeric(device.etemp),lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie}};
+      if(fast) return {online:Number(device.status)===1?true:Number(device.status)===2?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(device.ctemp),engineTemperature:numeric(device.etemp),lastUpdate:numeric(device.ts_activity),_eventContext:{deviceId,cookie,userId}};
       const [obd,history,events,controlCapabilities]=await Promise.all([
         readFuel(deviceId,cookie,device.obd_params||device.obd||device).catch(()=>({fuelLiters:null,fuelPercent:null,fuelTimestamp:null,mileage:null,obdErrors:null,obdTimestamp:null})),
         readDailyMileage(deviceId,cookie,timezoneOffset).catch(()=>({dailyMileage:null})),
@@ -357,7 +379,7 @@ async function getStatus(env, timezoneOffset=0, trackPeriod=null, fast=false) {
       }
       const ignition=boolValue(state.ign), remoteStart=boolValue(state.r_start);
       const deviceId=data.device_id??basicDevice.device_id;
-      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(common.ctemp),engineTemperature:numeric(common.etemp),lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie}};
+      if(fast) return {online:Number(data.status)===1?true:Number(data.status)===2?false:String(basicDevice.status||"").toLowerCase()==="online"?true:String(basicDevice.status||"").toLowerCase()==="offline"?false:null,armed:boolValue(state.arm),alarm:boolValue(state.alarm),doors:boolValue(state.door),hood:boolValue(state.hood),trunk:boolValue(state.trunk),engineRunning:ignition===true||remoteStart===true?true:ignition===false&&remoteStart===false?false:null,remoteStart,cabinTemperature:numeric(common.ctemp),engineTemperature:numeric(common.etemp),lastUpdate:numeric(common.ts)||numeric(data.activity_ts)||numeric(data.ts_activity),_eventContext:{deviceId,cookie,userId}};
       const obd=await readFuel(deviceId,cookie,data.obd||data.obd_params||data);
       const history=await readDailyMileage(deviceId,cookie,timezoneOffset);
       return {
@@ -598,7 +620,7 @@ function validComfortChanges(changes){
   return Array.isArray(changes)&&changes.length>0&&changes.length<=COMFORT_IDS.size&&new Set(changes.map(x=>x?.id)).size===changes.length&&changes.every(x=>x&&COMFORT_IDS.has(x.id)&&typeof x.enabled==="boolean"&&(x.id==="eng_climate_cfg"?Number.isInteger(x.value):x.value===undefined));
 }
 
-async function sendCommand(env, action, changes=null) {
+async function sendCommand(env, action, changes=null, session=null) {
   const commands={
     signal:{type:"poke",value:1,capability:"poke"},
     arm:{type:"arm_start",value:1,capability:"arm_start"},
@@ -610,27 +632,7 @@ async function sendCommand(env, action, changes=null) {
   if(!command&&action!=="comfort_read"&&action!=="comfort_write") throw Object.assign(new Error("unsupported_command"),{stage:"unsupported_command"});
   let stage="app_code";
   try {
-    const codeUrl=new URL(STARLINE_ID+"/application/getCode/");
-    codeUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET)});
-    const code=await slResponse(await fetchWithTimeout(codeUrl),stage);
-    stage="app_token";
-    const tokenUrl=new URL(STARLINE_ID+"/application/getToken/");
-    tokenUrl.search=new URLSearchParams({appId:env.STARLINE_APP_ID,secret:await digest("MD5",env.STARLINE_APP_SECRET+code.code)});
-    const app=await slResponse(await fetchWithTimeout(tokenUrl),stage);
-    stage="user_login";
-    const loginUrl=new URL(STARLINE_ID+"/user/login/");
-    loginUrl.searchParams.set("token",app.token);
-    const form=new URLSearchParams({login:env.STARLINE_LOGIN,pass:await digest("SHA-1",env.STARLINE_PASSWORD)});
-    const user=await slResponse(await fetchWithTimeout(loginUrl,{method:"POST",headers:{token:app.token},body:form}),stage);
-    stage="api_auth";
-    const auth=await fetchWithTimeout(STARLINE_API+"/json/v2/auth.slid",{method:"POST",headers:{"content-type":"application/json","user-agent":"JetourConnect/1.0"},body:JSON.stringify({slid_token:user.user_token})});
-    if(!auth.ok) throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"StarLine API authorization failed"});
-    let authData;
-    try { authData=await auth.json(); } catch { throw Object.assign(new Error("api_auth"),{stage,providerCode:auth.status,providerMessage:"Invalid response"}); }
-    stage="api_session";
-    const userId=authData.user_id;
-    const cookie=(auth.headers.get("set-cookie")||"").match(/slnet=([^;]+)/)?.[1];
-    if(!userId||!cookie) throw Object.assign(new Error("api_session"),{stage});
+    const {userId,cookie}=session||await authenticateStarline(env);
     const headers={cookie:`slnet=${cookie}`,"user-agent":"JetourConnect/1.0"};
     stage="command_device_list";
     const infoResponse=await fetchWithTimeout(`${STARLINE_API}/json/v2/user/${encodeURIComponent(userId)}/user_info`,{headers});
@@ -660,6 +662,7 @@ async function sendCommand(env, action, changes=null) {
       deviceId=selectedDevice?.device_id??null;
     }
     if(!deviceId) throw Object.assign(new Error("no_devices"),{stage:"no_devices"});
+    if(session?.deviceId!=null&&String(session.deviceId)!==String(deviceId))throw Object.assign(new Error("device_changed"),{stage:"device_changed"});
     const reportedOnline=Number(selectedDevice?.status)===1
       || String(selectedDevice?.status||"").toLowerCase()==="online";
     if(action==="comfort_read")return await comfortRequest(deviceId,headers);
@@ -881,7 +884,7 @@ export default {
       try { const status=await getStatus(env,Number.isFinite(timezoneOffset)?timezoneOffset:0,null,fast); if(env.DB) { try { await updateWarmupSessions(env,status.engineRunning,status); } catch(error) { console.error("Warmup sync failed",error?.message||"unknown error"); } if(!fast)try { await storeTelemetryReading(env,status); await storeMileageSnapshot(env,status); await storeStarlineEvents(env,status._events); } catch(error) { console.error("Telemetry/event history write failed",error?.message||"unknown error"); } } const {_events,_eventContext,...publicStatus}=status; return json(publicStatus,200,allowed); }
       catch(error) {
         const stage=typeof error?.stage==="string"?error.stage:"unknown";
-        const diagnostic=(Number(error?.providerCode)===429||stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
+        const diagnostic=(error?.providerCode!==undefined||stage==="user_info_api"||stage==="user_info_http"||stage.endsWith("_fallback"))?{providerCode:error?.providerCode??null,providerMessage:error?.providerMessage||null}:{};
         return json({error:"StarLine connection failed",stage,...diagnostic},502,allowed);
       }
     }
@@ -904,7 +907,7 @@ export default {
         if(status.online!==true) return json({error:"Vehicle is offline according to StarLine",stage:"device_offline"},409,allowed);
         if(status.engineRunning===true) return json({error:"Engine is already running",stage:"engine_already_running"},409,allowed);
         if(status.engineRunning!==false) return json({error:"StarLine cannot confirm the engine is stopped",stage:"engine_state_unknown"},409,allowed);
-        const command=await sendCommand(env,"start");holdLock=true;
+        const command=await sendCommand(env,"start",null,status._eventContext);holdLock=true;
         let session=null;try{session=await createWarmupSession(env,duration)}catch(error){console.error("Accepted warmup: history write failed",error?.message||"unknown")}
         return json({accepted:true,command,session,...(!session?{warning:"Warmup command accepted; history unavailable"}:{})},200,allowed);
       } catch(error) {
